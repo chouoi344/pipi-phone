@@ -4,6 +4,103 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const {applyFaceLock,faceLockLines}=require('../lib/engine/photo-core.cjs');
 
+test('0.16.3 全身和近景共用同一套身份说明，侧面只补充角度，组照不混入新模板',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const role={faceReferences:['正脸','左侧','右侧'],bodyReferences:['体态']};
+  const [shot]=core.buildShotPrompts({role,rawPrompt:'本人穿绿毛衣端着咖啡，正面全身照。',privateRequest:true});
+  const [close]=core.buildShotPrompts({role,rawPrompt:'近景自拍',privateRequest:true});
+  assert.deepEqual(shot.references,['正脸','左侧','右侧','体态']);
+  assert.equal(shot.prompt.split('\n')[0],close.prompt.split('\n')[0]);
+  assert.equal(shot.prompt.split('\n').at(-1),close.prompt.split('\n').at(-1));
+  assert.match(shot.prompt,/^严格保持参考图1对应人物的长相。.*参考图2、3只补主参考图看不到的脸部角度和遮挡细节，不能把几张脸合成一个新长相/);
+  assert.match(shot.prompt,/参考图1：角色身份：主脸锚点，权重最高/);
+  assert.match(shot.prompt,/身份复核：即使换了角度和表情，仍能从五官和下颌认出参考图1里的本人。$/);
+  assert.doesNotMatch(shot.prompt,/【出镜人物】|【人物核对】|未指定新造型|年龄感|【随附图片】/);
+  assert.equal(core.mediaSummary(shot.prompt),'本人穿绿毛衣端着咖啡，正面全身照。');
+  assert.equal(applyFaceLock(shot.prompt,shot.faceIndices),shot.prompt);
+  const group=core.withGroupReference(shot.prompt);
+  assert.equal(core.withGroupReference(group),group);
+  const kept=core.reindexReferencePrompt(group,[0,1,2,4]);
+  assert.equal(kept.split('严格保持参考图').length,2);
+  assert.match(kept,/身份复核：.*参考图1里的本人。\n最后一张参考图为本组首张成片，.*原始身份图继续决定人物长相，.*$/);
+  assert.doesNotMatch(core.reindexReferencePrompt(shot.prompt,[3]),/主脸锚点|身份复核/);
+});
+
+test('全身合照达到上限仍保留合影身份复核和首张衔接说明',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const role={faceReferences:['本人']};
+  const [shot]=core.buildShotPrompts({role,userImage:'同伴',userText:'一起拍全身合照',rawPrompt:'扎起头发，换上白衬衫。'.padEnd(8300,'好')});
+  const prompt=core.withGroupReference(shot.prompt);
+  assert.equal(prompt.length,8000);
+  assert.match(prompt,/扎起头发，换上白衬衫/);
+  assert.match(prompt,/身份复核：角色对照参考图1，另一人对照参考图2，各自应能单独认出。\n最后一张参考图为本组首张成片/);
+  assert.equal(core.withGroupReference(prompt),prompt);
+});
+
+test('旧全身照的组照说明只保留一次，重新编号时不重复添加人物要求',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const old='【出镜人物】参考图1提供角色的脸型、五官比例和相对位置。以主脸图为准，准确还原脸部轮廓、下巴形状、双眼间距和口鼻位置。主脸只用于本人，合照中其他人的长相各自独立。全身取景时，主脸图是角色本人唯一的长相依据。保持原有眉眼形状、鼻唇轮廓、下颌线和面部质感，按本张角度和遮挡还原可见细节。参考图2补足侧面或遮挡区域。仅补主脸图看不到的部分，不混合多张脸的五官。表情与视线响应本次动作，光线和风格由拍摄要求决定。\n具体画面（模型补充）：扎起头发，窗边全身照\n【人物核对】角色对应参考图1。即使人物在画面中较小，仍应能从可见的眉眼、五官比例和下颌认出主脸图里的本人。';
+  assert.equal(core.mediaSummary(old),'扎起头发，窗边全身照');
+  const group=core.withGroupReference(old);
+  const revised=applyFaceLock(group,[2,3]);
+  assert.equal(revised.split('严格保持参考图').length,2);
+  assert.equal(revised.split('身份复核：').length,2);
+  assert.equal(revised.split('最后一张参考图为本组首张成片').length,2);
+  assert.match(revised,/严格保持参考图2对应人物的长相/);
+  assert.match(revised,/扎起头发，窗边全身照/);
+  assert.doesNotMatch(revised,/参考图1|全身取景时/);
+});
+
+test('全身只对本张生效，保留画风、远景、遮挡及无脸图的选择',()=>{
+  const core=require('../lib/engine/photo-core.cjs'),role={faceReferences:['主脸']};
+  const make=opts=>core.buildShotPrompts({role,...opts})[0].prompt;
+  const shots=core.buildShotPrompts({role,count:2,kind:'outfit',userText:'第一张半身。第二张全身。'});
+  assert.doesNotMatch(shots[0].prompt,/用足够的拍摄距离/);
+  assert.match(shots[1].prompt,/用足够的拍摄距离/);
+  assert.doesNotMatch(shots[1].prompt,/只补主参考图/);
+  const back=make({stylePrompt:'水彩画',rawPrompt:'远景，背影全身照，人物很小'});
+  assert.match(back,/水彩画/);
+  assert.match(back,/远景，背影全身照，人物很小/);
+  assert.doesNotMatch(back,/面向镜头|正对镜头|放大人物/);
+  for(const opts of [
+    {kind:'outfit',rawPrompt:'半身穿搭'},{kind:'selfie',rawPrompt:'近景自拍'},
+    {kind:'outfit',userText:'不用拍全身',rawPrompt:'窗边的穿搭'}
+  ])assert.doesNotMatch(make(opts),/用足够的拍摄距离/);
+  for(const opts of [
+    {rawPrompt:'全身照',role:{bodyReferences:['身材']}}, {rawPrompt:'全身照',userText:'不要人物'},
+    {rawPrompt:'全身照',kind:'edit',userImage:'原图'}, {rawPrompt:'拍一位陌生人的全身照',othersOnly:true}
+  ])assert.doesNotMatch(make(opts),/严格保持参考图|身份复核/);
+});
+
+test('已有成片的短版人物说明可重新编号，合照角色和同伴的参考图各自独立',()=>{
+  const core=require('../lib/engine/photo-core.cjs');
+  const head='【出镜人物】参考图1提供角色的脸型、五官比例和相对位置。参考图2补足侧面或遮挡区域。同伴取自参考图4，分别绘制两人的面部特征与服装。表情与视线响应本次动作，光线和风格由拍摄要求决定。';
+  const saved=head+'\n窗边合照\n【人物核对】角色对应参考图1，同伴对应参考图4。';
+  const current=applyFaceLock(saved,[1,2,3],{multiPerson:true});
+  assert.equal(core.mediaSummary(current),'窗边合照');
+  assert.equal(current.split('严格保持参考图').length,2);
+  assert.match(current,/两个人的脸和衣服分别对应，不能互换/);
+  assert.match(current,/同框的另一人按参考图3识别/);
+  assert.doesNotMatch(current,/参考图4/);
+  const queued=saved.replace('窗边合照',[
+    '【随附图片】','参考图1：角色身份：正面特征与面部比例','参考图2：角色身份：其他角度的面部细节',
+    '参考图3：角色体态：身形、肩宽与四肢比例，忽略穿着和姿势',
+    '参考图4：用户身份或互动参考：独立识别合影对象或互动元素','【图片说明结束】','具体画面（模型补充）：窗边合照'
+  ].join('\n'));
+  const resumed=core.reindexReferencePrompt(queued,[0,1,3]);
+  assert.equal(core.mediaSummary(resumed),'窗边合照');
+  assert.match(resumed,/参考图3：用户身份或互动参考/);
+  assert.match(resumed,/同框的另一人按参考图3识别/);
+  assert.doesNotMatch(resumed,/参考图4|角色体态|【随附图片】|【出镜人物】/);
+  const shot=core.buildShotPrompts({role:{faceReferences:['主脸','侧面'],bodyReferences:['身材']},userImage:'同伴',rawPrompt:'两人合照'})[0];
+  assert.deepEqual(shot.references,['主脸','侧面','身材','同伴']);
+  const withoutBody=core.reindexReferencePrompt(shot.prompt,[0,1,3]);
+  assert.match(withoutBody,/双眼间距和口鼻位置/);
+  assert.match(withoutBody,/同框的另一人按参考图3识别/);
+  assert.doesNotMatch(withoutBody,/参考图4|角色体态/);
+  assert.equal(core.withGroupReference(withoutBody).split('严格保持参考图').length,2);
+});
+
 test('拍照描述的第一句就算像人物提示，也不能直接丢掉',()=>{
   const [head,tail]=faceLockLines([2]);
   for(const request of [

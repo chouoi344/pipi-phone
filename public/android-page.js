@@ -557,7 +557,7 @@
         desktop.onclose=()=>{if(desktopCards.get(role.id)===desktop)desktopCards.delete(role.id);};
         desktop.onclick=()=>{
           if(desktopCards.get(role.id)!==desktop)return;
-          if(session===sessionGen)adapter.openChat(role.id);
+          if(session===sessionGen)window.PipiPageState.openChat(role.id,adapter.sessionScope?.());
           window.focus();closeDesktop(role.id);
         };
       }finally{
@@ -974,7 +974,7 @@
   const storageKey = 'pipi.android-page.v1', maxAge = 7 * 86400000;
   const pageNames = new Set(['chats', 'chat', 'contacts', 'discover', 'me']);
   let adapter, scope = '', saved = null, restored = false, saveTimer, storageWarned = false;
-  let pendingChat = '', pickedPhoto = null, idleSave = 0, generation = 0, feedHealthy = false, legacyRead = false, uiSaved = false;
+  let pendingChat = null, pickedPhoto = null, idleSave = 0, generation = 0, feedHealthy = false, legacyRead = false, uiSaved = false;
   let clearing=Promise.resolve(true);
   const view = () => document.getElementById('view');
   const pageKey = page => JSON.stringify([page.name, page.arg]);
@@ -1043,7 +1043,7 @@
     const previousScope = scope;
     unreadSignature=lastReconciled='';
     generation++; clearTimeout(saveTimer); if(idleSave){if(window.cancelIdleCallback)window.cancelIdleCallback(idleSave);else clearTimeout(idleSave);idleSave=0;} endGesture(); window.PipiChatNotice.clear();
-    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = '';notificationCursor=null;lastCursorSent='';lastSavedUiJson='';lastSavedUiScope='';
+    window.PipiViewStack?.active()?.reset(); pickedPhoto = null; saved = null; scope = ''; restored = false; pendingChat = null;notificationCursor=null;lastCursorSent='';lastSavedUiJson='';lastSavedUiScope='';
     if(!preserveCache){
       try { localStorage.removeItem(storageKey); } catch {}
       nativeCommand({action:'clear',...(previousScope?{scope:previousScope}:{})});
@@ -1148,10 +1148,16 @@
     window.prompt('pipi-session:' + token,value);
   }
   let lastSavedUiJson = '', lastSavedUiScope = '', uiWritesInFlight = 0;
+  function bindChatScope(value) {
+    scope=value;
+    if(!pendingChat)return;
+    if(pendingChat.scope&&pendingChat.scope!==value)pendingChat=null;
+    else pendingChat.scope=value;
+  }
   function hydrate(value, ui) {
     if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) return false;
     if (scope && scope !== value) { generation++; saved = null; restored = false; lastSavedUiJson = ''; lastSavedUiScope = ''; adapter?.clear(); }
-    scope = value; saved = ui ? cleanCheckpoint(ui) : null; uiSaved = Boolean(ui);
+    bindChatScope(value); saved = ui ? cleanCheckpoint(ui) : null; uiSaved = Boolean(ui);
     if (saved) {
       const normalized = {...saved, chats:saved.chats.map(({messages,...chat})=>chat)};
       delete normalized.contacts; delete normalized.version; delete normalized.scope; delete normalized.at;
@@ -1167,14 +1173,19 @@
       window.PipiChatNotice.clear({clearDelivered:true});
     } else if(cache&&cache.scope!==value&&!cached)window.PipiChatNotice.clear({clearDelivered:true});
     if(cache&&cache.scope!==value)try{localStorage.removeItem(storageKey);}catch{}
-    scope = value; if (!saved && cache?.scope === value) saved = cache;
+    bindChatScope(value); if (!saved && cache?.scope === value) saved = cache;
     if(!cached){
       nativeCommand({action:'begin', scope});
       window.PipiChatNotice.requestPersistentStorage?.();
     }
   }
   function clearSession(options) {
-    const requestedChat = pendingChat,completion=forgetDeviceCache(options); pendingChat = requestedChat;return completion;
+    // Only a cold launch or a temporary cache-preserving disconnect may
+    // carry a tap across this reset. Signing out ends the old request.
+    const requestedChat = !scope||options?.preserveCache ? pendingChat : null;
+    const completion=forgetDeviceCache(options);
+    pendingChat=requestedChat;
+    return completion;
   }
   function checkpoint(scheduleIdle = true) {
     clearTimeout(saveTimer);
@@ -1248,31 +1259,45 @@
     if (restored || !scope) return null;
     restored = true; return saved ? cleanCheckpoint(saved) : null;
   }
-  function leaving() { checkpoint(); }
+  function leaving() { pendingChat=null; checkpoint(); }
   function endGesture() { window.PipiViewStack?.active()?.back('cancel'); }
   function back(stage, progress = 0, edge = 'left') {
     return window.PipiViewStack?.active()?.back(stage, progress, edge) === true;
   }
-  function openChat(roleId) {
+  function openChat(roleId,expectedScope) {
     if (typeof roleId !== 'string' || !roleId || roleId.length > 200) return false;
-    if (!adapter?.ready()||adapter.notificationReady?.()===false) { pendingChat = roleId; return false; }
+    if(expectedScope&&scope&&expectedScope!==scope)return false;
+    const request={roleId,scope:expectedScope||scope,cold:!restored};
+    pendingChat=request;
+    if (!adapter?.ready()||adapter.notificationReady?.()===false) return false;
     if(adapter.notificationTarget?.(roleId)===false&&adapter.refreshNotificationTarget){
       // The push can arrive before the matching state update in an open tab.
       // Hold read receipts for the previous conversation during this lookup.
-      const originalScope=scope,originalRoute=adapter.route?.();
-      pendingChat=roleId;
+      const originalRoute=adapter.route?.();
+      request.refreshing=true;
       const finish=failed=>{
-        if(pendingChat!==roleId||scope!==originalScope)return;
-        pendingChat='';
+        if(pendingChat!==request)return;
+        request.refreshing=false;
+        if(adapter.notificationReady?.()===false)return;
+        pendingChat=null;
         if(originalRoute!==adapter.route?.())return;
-        if(adapter.notificationTarget(roleId))openChat(roleId);
+        if(adapter.notificationTarget(roleId))openChat(roleId,request.scope);
         else adapter.warn?.(failed?'暂时无法打开这条消息，请联网后到聊天列表查看':'这条通知对应的聊天已不存在');
       };
       void adapter.refreshNotificationTarget().then(()=>finish(false),()=>finish(true));
       return true;
     }
-    pendingChat='';
-    const opened = adapter.openChat(roleId, {cold:!restored});
+    return openPendingChat();
+  }
+  function openPendingChat() {
+    const {roleId,cold,scope:expectedScope}=pendingChat;
+    pendingChat=null;
+    if(expectedScope&&scope!==expectedScope)return false;
+    if(adapter.notificationTarget?.(roleId)===false){
+      adapter.warn?.('这条通知对应的聊天已不存在');
+      return false;
+    }
+    const opened = adapter.openChat(roleId, {cold});
     if (opened) window.PipiChatNotice.dismiss();
     return opened;
   }
@@ -1304,12 +1329,7 @@
     return true;
   }
   function ready() {
-    if (pendingChat&&adapter?.ready()&&adapter.notificationReady?.()!==false) {
-      const roleId=pendingChat;
-      pendingChat='';
-      if(adapter.notificationTarget?.(roleId)===false)adapter.warn?.('这条通知对应的聊天已不存在');
-      else adapter.openChat(roleId,{cold:true});
-    }
+    if (pendingChat&&!pendingChat.refreshing&&adapter?.ready()&&adapter.notificationReady?.()!==false) openPendingChat();
     restored = true;
     void finishPickedPhoto();
     scheduleCheckpoint();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path'),net=require('node:net');
 const S=require('../lib/state.cjs'),Voice=require('../lib/engine/modules/voice.cjs'),P=require('../lib/providers.cjs'),A=require('../lib/engine/actions.cjs');
 const mp3=fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/tone.mp3'));
@@ -59,11 +60,11 @@ test('emotion uses documented fields and model-specific capability, preserving c
   }
   const s=state(f.base,'openai','gpt-4o-mini-tts');s.settings.ai.models[0].extraBody.instructions='保留原有音色要求';await P.speak(s,'原文',{emotion:'happy',demoModel:true});assert.equal(f.seen.at(-1).body.instructions,'保留原有音色要求');
 });
-test('emotional mode has no voice tool, ordinary modes keep optional emotion and role/global off stay closed',async t=>{
+test('all enabled modes expose the same voice tool, optional emotion and role/global off stay closed',async t=>{
   const f=await fixture(t),s=state(f.base),r=s.roles[0],definition=()=>A.definitions(s,r).find(tool=>tool.function.name==='send_voice');
   assert.equal(definition().function.parameters.properties.emotion.type,'string');assert.deepEqual(definition().function.parameters.required,['text']);
-  r.voiceMode='emotional';assert.equal(definition(),undefined);
-  r.voiceMode='global';s.settings.modules.voice={defaultMode:'emotional'};assert.equal(definition(),undefined);
+  r.voiceMode='emotional';assert.ok(definition());
+  r.voiceMode='global';s.settings.modules.voice={defaultMode:'emotional'};assert.ok(definition());
   s.settings.modules.voice.defaultMode='only_tool';assert.ok(definition());
   r.voiceMode='off';assert.equal(definition(),undefined);r.voiceMode='only_tool';s.settings.modules.voice.enabled=false;assert.equal(definition(),undefined);assert.equal(f.seen.length,0);
 });
@@ -74,19 +75,21 @@ test('旧好友继承默认语音设置，原生服务必须有好友或模型�
     const offered=()=>A.definitions(s,role).some(tool=>tool.function.name==='send_voice');
     assert.equal(offered(),false,template);tts.voice='default';assert.equal(offered(),true,template);
     tts.voice='';role.voiceId='friend';assert.equal(offered(),true,template);
-    for(const defaultMode of ['off','emotional']){s.settings.modules.voice={defaultMode};assert.equal(offered(),false,template);}
+    for(const defaultMode of ['off','emotional']){s.settings.modules.voice={defaultMode};assert.equal(offered(),defaultMode!=='off',template);}
   }
 });
-test('emotional synthesis chooses real caring context, honors text-only requests and records failure for text fallback',async t=>{
+test('explicit speech honors text-only requests and records failure for text fallback',async t=>{
   const f=await fixture(t),s=state(f.base),r=s.roles[0];r.voiceMode='emotional';
-  for(const [text,userText]of [['这个函数返回一个数字。','解释函数'],['[轻笑]','想你了'],['晚安，早点休息。','不要发语音'],['抱抱你。','现在不方便听语音'],['看这里 https://example.com','我难过'],['句子'.repeat(600),'我失眠了']])assert.equal(await Voice.emotionalReply(s,r,{text,userText,demoModel:true}),null);
+  for(const [text,userText]of [['晚安，早点休息。','不要发语音'],['抱抱你。','现在不方便听语音'],['句子'.repeat(600),'我失眠了']])
+    assert.equal((await sendVoice(s,r,{text,userText,demoModel:true})).type,'text');
+  await assert.rejects(sendVoice(s,r,{text:'[轻笑]',userText:'想你了',demoModel:true}),/不能为空/);
   assert.equal(f.seen.length,0);
-  const result=await Voice.emotionalReply(s,r,{text:'别怕，我在这里。[耳语]慢慢说。',userText:'有点害怕',demoModel:true,mutate:fn=>fn(s)});
+  const result=await sendVoice(s,r,{text:'别怕，我在这里。[耳语]慢慢说。',userText:'有点害怕',demoModel:true,mutate:fn=>fn(s)});
   assert.equal(result.type,'voice');assert.equal(result.content,'别怕，我在这里。慢慢说。');assert.equal(result.meta.transcript,result.content);assert.match(result.meta.audio,/^data:audio\/mpeg/);assert.equal(f.seen.length,1);
   const speak=P.speak;P.speak=async()=>{throw Error('本地故障注入');};
-  try{assert.equal(await Voice.emotionalReply(s,r,{text:'抱抱你，慢慢说。',userText:'难过',mutate:fn=>fn(s)}),null);assert.equal(s.engine.data.voice.lastError.message,'本地故障注入');}
+  try{assert.equal((await sendVoice(s,r,{text:'抱抱你，慢慢说。',userText:'难过'})).type,'text');assert.equal(s.engine.data.voice.lastError.message,'本地故障注入');}
   finally{P.speak=speak;}
-  const controller=new AbortController();controller.abort();await assert.rejects(Voice.emotionalReply(s,r,{text:'抱抱你。',signal:controller.signal,demoModel:true}),{name:'AbortError'});
+  const controller=new AbortController();controller.abort();await assert.rejects(sendVoice(s,r,{text:'抱抱你。',signal:controller.signal,demoModel:true}),{name:'AbortError'});
 });
 test('display copies, manual moments and backups preserve user-written tags; assistant voice controls are cleaned',()=>{
   const s=S.initial();S.apply(s,'role.save',{name:'纯文本边界'});const r=s.roles[0],raw='【语音】是个按钮[轻笑]今晚吃（花甲）[照片]，表情[开心]也保留。（以上是你发的一条语音）[叹气]';

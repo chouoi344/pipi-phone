@@ -28,13 +28,13 @@ function fixture({capabilities=['text'],capacity=128000}={}){
   return {state,role,roleId,config,api,requests,add,options:{roleId,getState:()=>structuredClone(state),mutate:fn=>({value:fn(state),state:structuredClone(state)}),modelApi:api,now:()=>AT}};
 }
 
-test('both prompt entrances preserve exact bound persona, user identity and relation; only explicit summary changes the stable system',async()=>{
+test('both prompt entrances preserve exact bound persona and relation without legacy identity; only explicit summary changes the stable system',async()=>{
   const f=fixture(),s=f.state;
   s.rolePersonas=[{id:'bound',name:'txt',userIdentity:'用户身份甲\n独立用户资料',prompt:'  完整TXT正文\n末行留白  '}];f.role.rolePersonaId='bound';
   s.rolePersonas.push({id:'other',name:'other',prompt:'PRIVATE_OTHER_PERSONA'});
   const initial=P.system(s,f.role).content;assert.equal(Providers.context(s,f.role)[0].content,initial);
   assert.ok(initial.startsWith('# 角色设定\n角色设定：'+s.rolePersonas[0].prompt));
-  assert.match(initial,/用户身份：用户身份甲\n独立用户资料\n关系：约定关系/);
+  assert.match(initial,/关系：约定关系/);assert.doesNotMatch(initial,/用户身份甲|独立用户资料/);
   assert.match(initial,/通过手机线上交流/);assert.doesNotMatch(initial,/默认直接说话，不加动作、神态或心理旁白/);
   assert.doesNotMatch(initial,/PRIVATE_OTHER|<turn_context>|当前时间|未填写|未设置/);
   f.add('user','初次消息');await P.run(f.options);
@@ -150,7 +150,7 @@ test('real legacy HTTP completion sends the shared stable system, bound identity
     if(modern)s.settings.ai.sources[0].baseUrl=baseUrl;else{delete s.settings.ai;s.settings.providers={chat:{baseUrl,key:'synthetic-test-key',model:'legacy-local',mode:'custom'}};}
     assert.equal(await Providers.completion(s,f.role,{targetId:target.id}),'本机正常回答。');
     const body=bodies.at(-1);assert.equal(body.messages.filter(message=>message.role==='system').length,1);assert.equal(body.messages[0].content,Providers.context(s,f.role)[0].content);
-    assert.match(body.messages[0].content,/用户身份\n保留用户资料\n关系：约定关系/);assert.doesNotMatch(body.messages[0].content,/<turn_context>|OWN_MEDIA|当前时间/);
+    assert.match(body.messages[0].content,/关系：约定关系/);assert.doesNotMatch(JSON.stringify(body),/保留用户资料/);assert.doesNotMatch(body.messages[0].content,/<turn_context>|OWN_MEDIA|当前时间/);
     assert.doesNotMatch(block(body.messages),/OWN_MEDIA/);assert.equal(plain(body.messages.at(-1).content),'最新用户内容');assert.doesNotMatch(JSON.stringify(body),/cache_control|system_reminder|例问|例答|示例对话/);
   }
   assert.equal(bodies.length,2);

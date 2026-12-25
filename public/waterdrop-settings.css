@@ -681,7 +681,6 @@ html[data-skin="waterdrop"] .phone-shell #lm-import-exec-form .lm-scope-row {bac
 html[data-skin="waterdrop"] #lm-import-exec-form .lm-scope-row small {color:var(--wd-muted)}
 
 /* Stage 2: multi-protocol channel, URL preview, test sheet, station results, slot states */
-html[data-skin="waterdrop"] .model-ui .provider-url-preview code{background:rgba(255,255,255,.52);color:var(--wd-ink)}
 html[data-skin="waterdrop"] .model-ui .provider-url-tip{color:#86520e}
 html[data-skin="waterdrop"] .model-ui .provider-url-fix{border:1px solid rgba(217,119,16,.36);background:rgba(255,244,226,.86);color:#7c3e04}
 html[data-skin="waterdrop"] .model-ui .provider-fix-btn{background:#cc6206;color:#fff}
@@ -718,7 +717,6 @@ html[data-skin="waterdrop"] body #overlay .memory-detail-title,
 html[data-skin="waterdrop"] body #overlay .memory-detail-body,
 html[data-skin="waterdrop"] body #overlay .draft-review-text{color:var(--wd-ink)}
 html[data-skin="waterdrop"] body #overlay .draft-review-recover{color:var(--accent-dark)}
-html[data-skin="waterdrop"] body #overlay .chat-export-sheet .form-field input[type="date"]{border:1px solid rgba(255,255,255,.36);border-radius:14px;background:rgba(255,255,255,.52);color:var(--wd-ink)}
 html[data-skin="waterdrop"] body .view .cell:disabled,
 html[data-skin="waterdrop"] body .view .cell[aria-disabled="true"]{opacity:1;cursor:default}
 html[data-skin="waterdrop"] body .view .cell:disabled:active,

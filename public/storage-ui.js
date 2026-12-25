@@ -6,7 +6,9 @@
   const labels=new Map(choices.map(item=>[item.value,item.label]));
   let storage=null,draft,loading=false,saving=false,error='',sequence=0,timer;
   let nativeCache=null,nativeClearing=false,nativeError='';
-  const nativeAvailable=()=>window.PipiNativeHost?.platform==='android'&&window.PipiNativeHost.capabilities.mediaCompress&&typeof window.PipiNativeHost.requestMediaCache==='function'&&typeof window.PipiNativeHost.clearMediaCache==='function';
+  // The native media cache holds remote copies only. In local mode the
+  // Android host refuses cache commands because media are local originals.
+  const nativeAvailable=()=>window.PipiNativeHost?.platform==='android'&&!P()?.isLocalMode?.()&&window.__pipiLocalMode!==true&&window.PipiNativeHost.capabilities.mediaCompress&&typeof window.PipiNativeHost.requestMediaCache==='function'&&typeof window.PipiNativeHost.clearMediaCache==='function';
   const active=()=>document.querySelector('#view')?.dataset.route==='storage';
   const bytes=value=>{if(value===0)return '0 MB';const units=['B','KB','MB','GB','TB'],unit=Math.min(units.length-1,Math.floor(Math.log(value)/Math.log(1024)));return (value/1024**unit).toLocaleString('zh-CN',{maximumFractionDigits:2})+' '+units[unit];};
   const date=value=>new Date(value).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});

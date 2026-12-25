@@ -42,8 +42,7 @@
         // Only repeat background requests rejected before any mutation.
         const delay=Number(response.headers?.get?.('Retry-After'));
         await response.json().catch(()=>{});
-        // A read marker can race a pending foreground sync for the same
-        // replenished token. Let the visible chat refresh first.
+        // Older servers share one allowance for read markers and foreground sync.
         await wait((delay>0?delay:3)*1000+(readAction?250:0),params.signal);
       }
     }

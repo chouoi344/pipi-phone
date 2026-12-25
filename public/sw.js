@@ -285,7 +285,9 @@ self.addEventListener('notificationclick',event=>{
         return;
       }catch{}
     }
-    await self.clients?.openWindow?.(roleId?'/#'+new URLSearchParams({pipiOpenChat:roleId}):'/');
+    const target=new URLSearchParams({pipiOpenChat:roleId});
+    if(scope)target.set('pipiOpenScope',scope);
+    await self.clients?.openWindow?.(roleId?'/#'+target:'/');
   })());
 });
 self.addEventListener('message',event=>{

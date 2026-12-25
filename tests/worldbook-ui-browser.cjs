@@ -24,6 +24,62 @@ const tavern={name:'临空市 · 世界观',entries:{
   2:{comment:'沿革',key:['海边'],content:'山'.repeat(1400)},
   3:{comment:'航线',key:['/码头[0-9]{2,3}/i'],content:'港口。',extensions:{scan_depth:5,depth:4}}
 }};
+test('共用人设的好友可以单独取消、重新勾选，刷新后名单与实际生效范围一致',async t=>{
+  const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
+  const dir=await fs.mkdtemp(path.join(root,'wb-card-'));
+  let app,browser;
+  t.after(async()=>{
+    try{await browser?.close();}finally{
+      try{await app?.close();}finally{
+        assert.equal(path.dirname(dir),root);assert.match(path.basename(dir),/^wb-card-\w{6}$/);
+        await fs.rm(dir,{recursive:true,maxRetries:3});
+      }
+    }
+  });
+  t.mock.method(globalThis,'fetch',async()=>({ok:false}));
+  const s=seed(),errors=[];
+  S.apply(s,'worldbook.save',{name:'校园设定',scope:'roles',entries:[{title:'校庆',constant:true,content:'九月校庆'}]});
+  const book=s.worldbooks[0];
+  S.apply(s,'rolePersona.save',{name:'阿宁',prompt:'同班同学',worldbookIds:[book.id]});
+  const id=s.rolePersonas[0].id;
+  S.apply(s,'role.save',{id:s.roles[0].id,rolePersonaId:id,remark:'阿宁 · 校园线'});
+  S.apply(s,'role.save',{name:'阿宁',rolePersonaId:id,remark:'阿宁 · 工作线',outreachEnabled:false,momentsAutoEnabled:false});
+  app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>structuredClone(s),mediaTimers:false,
+    resetPassword:false,fcm:{credentialFile:''},updates:{updateDir:''},providerUrlAllowlist:[]});
+  const origin='http://127.0.0.1:'+(await app.listen()).port;
+  browser=await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE,headless:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(5000);
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  const setup=await page.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{displayName:'隔离测试',password:'Test-only-143-abc'}});
+  assert.equal(setup.status(),200);
+  await page.addInitScript(()=>localStorage.setItem('pipi.first-use-notice.seen','1'));
+  const loc=selector=>page.locator(selector);
+  await page.goto(origin);await loc('#view[data-route=chats]').waitFor();
+  await page.evaluate(()=>Pipi.showView('me'));await loc('#view [data-action=role-personas]').tap();
+  await loc('#view[data-route=role-personas]').waitFor();
+  await page.evaluate(id=>Pipi.showView('role-persona-detail',id),id);
+  await loc('#view[data-route=role-persona-detail]').waitFor();
+  assert.doesNotMatch(await loc('#view').innerText(),/我的身份/);
+  for(const [step,checked] of [true,false,true].entries()){
+    if(step){await page.reload();await page.waitForFunction(()=>window.Pipi?.getState()?.roles?.length===2);}
+    await page.evaluate(id=>Pipi.showView('worldbook-detail',id),book.id);
+    await loc('#view [data-wb-action=edit-scope]').tap();
+    const choices=loc('#overlay [name=roleIds]');
+    await choices.first().waitFor({state:'attached'});
+    assert.deepEqual(await choices.evaluateAll(items=>items.map(e=>e.checked)),[true,checked]);
+    const state=await (await page.request.get(origin+'/api/state')).json();
+    assert.deepEqual(state.roles.map(role=>WB.resolveForRole(state,role.id).matched.length),[1,Number(checked)]);
+    if(process.env.PIPI_SCOPE_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_SCOPE_SHOTS,'scope-'+step+'.png'),animations:'disabled'});
+    if(step===2)break;
+    await loc('#overlay .rp-friend').nth(1).tap();
+    await loc('#overlay .modal-submit').tap();
+    await loc('#overlay .modal-submit').waitFor({state:'detached'});
+  }
+  assert.deepEqual(errors,[]);
+});
+
 test('世界书 · 空书架、酒馆导入、词条编辑与独立触发预览，三皮肤双视口',async t=>{
   const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
   const dir=await fs.mkdtemp(path.join(root,'wb-ui-')),errors=[],requests=[];

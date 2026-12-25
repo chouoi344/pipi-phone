@@ -24,8 +24,6 @@
 #overlay .draft-review-text{display:block;min-height:48px;padding:14px 16px;margin:0;font-size:15px;line-height:1.6;color:var(--ink-primary);white-space:pre-wrap;overflow-wrap:anywhere;cursor:default}
 #overlay .draft-review-recover{min-height:48px;color:var(--accent-dark);font-weight:500}
 #overlay .draft-review-discard{min-height:48px}
-#overlay .chat-export-sheet .modal-body{padding:12px 16px 24px}
-#overlay .chat-export-sheet .form-field input[type="date"]{min-height:44px;width:100%}
 /* High-legibility disabled cells across classic/moon/waterdrop */
 #view .cell:disabled,
 .view-stack-layer .cell:disabled,

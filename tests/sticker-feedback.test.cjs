@@ -24,7 +24,7 @@ test('无含义表情送达后可从气泡下补标注，已标注的图不提�
 test('已入聊天记录的消息显示回复失败，重试针对回复',()=>{
   const deps={route:{arg:'r'},state:{messages:[{roleId:'r',id:'m',sender:'user',status:'error',error:'服务超时'}]}};
   let sheet;
-  vm.runInNewContext(appFunction('confirmRetry','chat-actions')+"confirmRetry('m');",{deps,actionSheet:(caption,actions)=>{sheet={caption,actions};}});
+  vm.runInNewContext(appFunction('retryableReply','chat-actions')+appFunction('confirmRetry','chat-actions')+"confirmRetry('m');",{deps,actionSheet:(caption,actions)=>{sheet={caption,actions};}});
   assert.match(sheet.caption,/消息已送达.*回复失败.*服务超时/);
   assert.equal(sheet.actions[0].label,'重试回复');
 });

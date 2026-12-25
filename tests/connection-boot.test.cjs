@@ -9,6 +9,24 @@ function appFunction(name){
   return source.slice(start,source.indexOf('\n  }',start)+4);
 }
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
+for(const skip of ['','cancel','account','401','429','503'])test('startup retries just the status read on a momentary network loss '+(skip||'once'),async()=>{
+  const calls=[],gate={controller:new AbortController(),cancelled:false},paused=[];
+  const ctx=vm.createContext({performance,authEpoch:1,state:null,sessionScope:'',window:{},pendingLogout:()=>'',restoreLocalSession:async()=>false,
+    configurePublicStatus(){},restoreLocalModeNavigation(){},reconcilePendingLogout:async s=>s,renderAuth(){calls.push('login');},
+    setTimeout(fn,ms){paused.push(ms);if(skip==='cancel')gate.controller.abort();if(skip==='account')ctx.authEpoch++;fn();},
+    api:async(path,body,method,internal,opts)=>{
+      calls.push(path);assert.equal(body,undefined);
+      if(calls.length===1)throw Object.assign(Error('interrupted'),Number(skip)?{status:Number(skip)}:{code:'NETWORK_ERROR'});
+      assert.equal(opts.signal,gate.controller.signal);
+      return {authenticated:false};
+    }});
+  vm.runInContext(appFunction('startSession'),ctx);
+  const start=ctx.startSession(1,gate);
+  if(Number(skip))await assert.rejects(start,{status:Number(skip)});
+  else await start;
+  assert.deepEqual(calls,skip?['/api/status']:['/api/status','/api/status','login']);
+  assert.deepEqual(paused,Number(skip)?[]:[500]);
+});
 test('a 30 second stalled boot unlocks retry and its late status cannot overwrite the next session',async()=>{
   const slow=Promise.withResolvers(),calls=[],timers=new Map();let attempt=0;
   const ctx=vm.createContext({performance,AbortController,authEpoch:0,bootAttemptId:0,scheduleConnectionRecovery(){},bootRetryTimer:null,bootBlocked:false,bootProblem:'',state:null,sessionScope:'',localUiRestored:false,lastStatus:null,

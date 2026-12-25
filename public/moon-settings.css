@@ -1134,7 +1134,6 @@ html[data-skin="moon"] #lm-import-exec-form .lm-scope-row small {color: var(--mo
 /* Stage 2: multi-protocol channel, URL preview, test sheet, station results, slot states */
 html[data-skin="moon"] .model-ui .provider-protocol-static,
 html[data-skin="moon"] .model-ui .edit-field-picker .pipi-picker-trigger .cell-value,
-html[data-skin="moon"] .model-ui .provider-url-preview,
 html[data-skin="moon"] .model-ui .provider-nokey-note,
 html[data-skin="moon"] .model-ui .relay-purpose-name,
 html[data-skin="moon"] .model-ui .relay-purpose-state.is-preserved,
@@ -1144,10 +1143,6 @@ html[data-skin="moon"] .model-ui .edit-field-picker .pipi-picker-trigger .cell-t
 html[data-skin="moon"] .model-ui .model-test-head strong,
 html[data-skin="moon"] .model-ui .model-test-result-detail,
 html[data-skin="moon"] .model-ui .model-test-kv {color: var(--moon-ink)}
-html[data-skin="moon"] .model-ui .provider-url-preview code {
-  background: var(--moon-field);
-  color: var(--moon-ink);
-}
 html[data-skin="moon"] .model-ui .provider-url-tip {color: #8b5614}
 html[data-skin="moon"] .model-ui .provider-url-fix {
   background: #f6ead6;
@@ -1272,12 +1267,6 @@ html[data-skin="moon"] #overlay .draft-review-text {
 }
 html[data-skin="moon"] #overlay .draft-review-recover {
   color: var(--moon-accent);
-}
-html[data-skin="moon"] #overlay .chat-export-sheet .form-field input[type="date"] {
-  background: var(--moon-field);
-  color: var(--moon-ink);
-  border: 1px solid var(--moon-line);
-  border-radius: 10px;
 }
 html[data-skin="moon"] .view .cell:disabled,
 html[data-skin="moon"] .view .cell[aria-disabled="true"] {

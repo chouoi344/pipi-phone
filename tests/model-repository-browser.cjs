@@ -609,7 +609,7 @@ test('三套皮肤修改地址时显示新密钥提示，撤销地址恢复原�
     const url=card.locator('[name=baseUrl]'),key=card.locator('[name=key]'),note=card.locator('.provider-key-note');
     await url.fill('https://a.test/v1/chat/completions');await url.blur();
     assert.match(await card.innerText(),/接口协议/);
-    assert.match(await card.locator('[data-provider-preview]').innerText(),/chat\/completions\/chat\/completions/);
+    assert.doesNotMatch(await card.innerText(),/实际请求|chat\/completions\/chat\/completions/);
     assert.equal(await card.locator('[data-provider-fix-url]').innerText(),'一键修正');
     assert.equal(await key.getAttribute('placeholder'),'请填入新地址的 API Key');
     await note.waitFor();assert.match(await note.innerText(),/接口地址已修改/);
@@ -678,7 +678,8 @@ test('六栏新增模板、独立渠道、语音调用方式、主聊与回退�
     const form=loc('[data-provider-form]'),url=form.locator('[name=baseUrl]');
     assert.equal(await url.inputValue(),template==='compatible'?'':'https://api.siliconflow.cn/v1');
     if(template==='compatible')await url.fill(baseUrl);
-    assert.ok((await form.locator('[data-provider-preview]').innerText()).includes((await url.inputValue())+'/rerank'));
+    assert.doesNotMatch(await form.innerText(),/实际请求/);
+    assert.equal(await form.locator('[data-provider-preview]').isVisible(),false);
     if(template==='silicon')await url.fill(baseUrl); // Use the isolated origin allowed by the fixture.
     const id=await form.getAttribute('data-provider-form'),key=form.locator('[name=key]');
     await key.fill('mock-only');await key.blur();
@@ -726,7 +727,7 @@ test('旧千问语音渠道仍可查看、编辑、保留当前协议和删除�
   const {page,stored,errors}=await isolated(t,{initialState});
   const tap=selector=>page.locator(selector).tap();
   await tap('[data-model-category=tts]');await tap('[data-provider-toggle=alpha-tts]');
-  assert.match(await page.locator('[data-provider-preview]').innerText(),/multimodal-generation/);
+  assert.doesNotMatch(await page.locator('#view').innerText(),/实际请求|multimodal-generation/);
   await tap('[data-card-model-edit=tts]');await tap('#overlay .model-parameters summary');
   assert.deepEqual(await page.locator('#overlay [name=protocol]').evaluate(el=>JSON.parse(el.dataset.pickerOptions).map(row=>row[0])),
     ['auto','openai-speech','minimax','breezeblue','elevenlabs','qwen-tts']);

@@ -9,7 +9,10 @@ async function run(){
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'station3-')),errors=[];
   const browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
   const s=S.initial();S.apply(s,'role.save',{name:'小夏',momentsAutoEnabled:false,outreachEnabled:false});
-  const r=s.roles[0],roleId=r.id,early=S.message(s,r,'user','云朵很白');
+  s.settings.timezone='Asia/Tokyo';
+  const r=s.roles[0],roleId=r.id,midnight=Date.parse('2026-01-03T00:00:00+08:00');
+  const early=S.message(s,r,'user','云朵很白','text',{createdAt:midnight-60000});
+  S.message(s,r,'assistant','跨天的回复','text',{createdAt:midnight,meta:{quote:S.quote(s,r.id,early.id)}});
   for(let i=0;i<100;i++)S.message(s,r,'user','普通记录 '+i);
   S.apply(s,'moment.create',{content:'纸鸢动态'});const post=s.moments[0];
   const friendPost={...structuredClone(post),id:randomUUID(),authorId:r.id,content:'好友权限联动'};
@@ -35,7 +38,7 @@ async function run(){
     };
     await act('memory.save',{roleId,content:'纸鸢回忆'});
     async function open(url,cookies,offline=false){
-      const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'});
+      const page=await browser.newPage({viewport:{width:390,height:844},timezoneId:'Asia/Shanghai',serviceWorkers:'block',reducedMotion:'reduce'});
       current=page;page.setDefaultTimeout(9000);page.on('pageerror',e=>errors.push(e.message));
       await page.context().addCookies(cookies.map(c=>({name:c.split('=')[0],value:c.split('=')[1],url})));
       if(offline)await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{get:()=>false}));
@@ -79,13 +82,16 @@ async function run(){
     assert.equal(await draft.inputValue(),'保留草稿');await page.locator('.modal-back').click();
     console.log('PASS C21 permission revoked while open hides content and keeps unsent draft');
     await show(page,'chat-info',roleId);
-    assert.ok(await page.getByRole('button',{name:/强提醒/}).isDisabled());
+    assert.equal(await page.getByRole('button',{name:/强提醒/}).count(),0);
     await shot('chat-info');
-    await page.locator('#view [data-action=export-chat]').click();
-    const download=page.waitForEvent('download');await page.locator('.modal-submit').click();
-    const text=await fs.readFile(await (await download).path(),'utf8');
-    assert.match(text,/云朵很白/);assert.doesNotMatch(text,/纸鸢|apiKey|settings|token|password/i);
-    console.log('PASS C15/C20 disabled button and downloaded readable TXT');
+    const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#view [data-action=export-chat]').click()]);
+    assert.equal(await page.locator('#overlay input[type=date]').count(),0);
+    assert.equal(download.suggestedFilename(),'聊天记录-小夏.txt');
+    const text=await fs.readFile(await download.path(),'utf8');
+    assert.match(text,/2026-01-02 23:59:00  主人\n云朵很白\n\n2026-01-03 00:00:00  小夏\n引用｜云朵很白\n跨天的回复/);
+    assert.equal((text.match(/普通记录 \d+/g)||[]).length,100);
+    assert.doesNotMatch(text,/纸鸢|apiKey|settings|token|password/i);
+    console.log('PASS C15/C20 direct full TXT download, device timezone and cross-day quote');
     await show(page,'wallet');await page.evaluate(()=>PipiFeatures.walletBills());
     for(const [i,tx] of payments.entries()){
       const row=page.locator('[data-wallet-transaction="'+tx.id+'"]');await row.waitFor();
@@ -136,7 +142,10 @@ async function run(){
     await shot('offline-history');
     console.log('PASS C05/C16 paired loopback offline beyond 81 and real filters');
     await show(p,'account-security');assert.ok(await p.locator('[data-account-password]').isDisabled());
-    await show(p,'backup');assert.ok(await p.locator('[data-action=restore-backup]').isDisabled());await shot('paired-backup');
+    await show(p,'backup');
+    assert.equal(await p.locator('[data-action=restore-backup]').count(),0);
+    await p.locator('#view a[href="/__android/standalone"]').filter({hasText:'切换到独立单机模式'}).waitFor();
+    await shot('paired-backup');
     await show(p,'engine-functions');await p.locator('[data-module=outreach]').first().waitFor();
     assert.ok(await p.locator('#view [data-module=outreach]').first().isDisabled());await shot('paired-functions');
     await show(p,'chat-info',roleId);await p.locator('[data-action=review-drafts]').click();

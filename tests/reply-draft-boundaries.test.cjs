@@ -205,7 +205,8 @@ test('正式正文边界保护独白、引语、心理描写、普通围栏与�
     assert.equal(R.dialogueText({content:prefix+answer}),answer);
     assert.equal(R.dialogueText({content:'上一行\n'+prefix+answer}),'上一行\n'+answer);
   }
-  assert.equal(R.dialogueText({content:'先分析用户意图。根据人设用温柔的口吻回复。'+draft+'\n\n'+answer}),answer);
+  assert.equal(R.dialogueText({content:'先分析用户意图。根据人设用温柔的口吻回复。'+draft+'\n\n'+answer}),'');
+  assert.equal(R.dialogueText({content:'先分析用户意图。根据人设用温柔的口吻回复。'+draft+'\n\n正式回复：'+answer}),answer);
   assert.equal(R.visibleText({content:'用户想要问候，我应该按人设回答。正式回复：'+answer}),answer);
   assert.equal(R.visibleText({content:'{"reasoning_content":"'+draft}),'');
   assert.equal(R.visibleText({content:[part('最终回'),part('复：'+answer)]}),answer);

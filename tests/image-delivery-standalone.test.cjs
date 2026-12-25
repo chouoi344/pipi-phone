@@ -12,9 +12,11 @@ test.after(()=>{net.Socket.prototype.connect=originalConnect;if(oldPrivate===und
 async function until(check,label){const end=Date.now()+7000;while(Date.now()<end){if(check())return;await delay(5);}throw Error('Timed out: '+label);}
 async function fixture(t,{answer,waitingText='我拍一下给你看。',segments=true,photo=true,failImage=false,withPat=false,previousWaiting='',otherRoleWaiting=''}={}){
   const requests=[],directory=fs.mkdtempSync(path.join(root,'image-delivery-fixture-'));let state=S.initial(),chatCalls=0,runtime;
-  const server=http.createServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=JSON.parse(Buffer.concat(chunks).toString()||'{}');requests.push({url:req.url,model:body.model});
+  const server=http.createServer(async(req,res)=>{try{const chunks=[];for await(const chunk of req)chunks.push(chunk);const body=JSON.parse(Buffer.concat(chunks).toString()||'{}');requests.push({url:req.url,model:body.model,feedback:body.messages?.at(-1)?.content?.startsWith?.('[发送结果]'),tools:body.tools?.length});
     if(req.url==='/v1/images/generations'){if(failImage){res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:'Synthetic image generation failure'}}));return;}res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({data:[{b64_json:image}]}));return;}
-    assert.equal(req.url,'/v1/chat/completions');chatCalls++;const message=photo&&chatCalls===1?{role:'assistant',content:answer,tool_calls:[{id:'fixed-image-call',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'scene',description:'A synthetic tiny image',waitText:waitingText})}},...(withPat?[{id:'fixed-pat-call',type:'function',function:{name:'pat_user',arguments:'{}'}}]:[])]}:{role:'assistant',content:answer};
+    assert.equal(req.url,'/v1/chat/completions');chatCalls++;
+    // A repeated waiting line must never be displayed twice.
+    const message=photo&&chatCalls>1?{role:'assistant',content:waitingText}:photo&&chatCalls===1?{role:'assistant',content:answer,tool_calls:[{id:'fixed-image-call',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'scene',description:'A synthetic tiny image',waitText:waitingText})}},...(withPat?[{id:'fixed-pat-call',type:'function',function:{name:'pat_user',arguments:'{}'}}]:[])]}:{role:'assistant',content:answer};
     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({id:'fixed-http-response',object:'chat.completion',model:body.model,choices:[{index:0,message,finish_reason:message.tool_calls?'tool_calls':'stop'}],usage:{prompt_tokens:20,completion_tokens:8,total_tokens:28}}));
   }catch(error){res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({error:{message:error.message}}));}});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -31,7 +33,10 @@ async function fixture(t,{answer,waitingText='我拍一下给你看。',segments
   t.after(async()=>{try{await runtime.close();}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));require('../lib/engine/memory-store.cjs').close(directory);fs.writeFileSync(path.join(directory,'result.json'),JSON.stringify({test:t.name,requests,messages:state.messages.map(({roleId,sender,type,content,meta})=>({roleId,sender,type,content,meta})),runs:Object.values(E.data(state).runs).map(({status,answer,segments,delivered})=>({status,answer,segments,delivered}))},null,2));}});
   const message=mutate(s=>S.message(s,S.role(s,roleId),'user',photo?'请画一张小图发给我':'请解释页面上的文字','text',{status:'pending'})).value;
   runtime.enqueue(roleId,message.id);await until(()=>!runtime.isBusy(roleId)&&!runtime.backgroundBusy,'original runtime and photo finish');assert.equal(state.messages.find(m=>m.id===message.id).status,'sent',state.messages.find(m=>m.id===message.id).error);
-  if(photo)assert.equal(requests.filter(request=>request.url.endsWith('/chat/completions')).length,1,'A photo turn must not request an additional LLM response');
+  if(photo){
+    const chat=requests.filter(r=>r.url.endsWith('/chat/completions'));assert.equal(chat.length,2);
+    assert.equal(chat[1].feedback,true);assert.ok(!chat[1].tools);
+  }
   return {get state(){return state;},requests,get replies(){return state.messages.filter(m=>(m.sender==='assistant'||m.sender==='system'&&/图片生成失败/.test(m.content))&&m.roleId===roleId).map(m=>m.type==='image'?'image':m.content);},async nextTextTurn(nextAnswer){
     photo=false;answer=nextAnswer;chatCalls=0;
     const next=mutate(s=>S.message(s,S.role(s,roleId),'user','这是下一轮普通聊天','text',{status:'pending'})).value;
@@ -77,7 +82,7 @@ test('a prefix on a later split sentence is removed without changing the surroun
   const f=await fixture(t,{answer:'这张换个角度。（图片）你看窗边！'});assert.deepEqual(f.replies,['这张换个角度。','你看窗边！','我拍一下给你看。','image']);
 });
 test('a tool-only photo reply does not need an extra empty or repeated waiting bubble',async t=>{
-  const f=await fixture(t,{answer:'（图片）我拍一下给你看。'});assert.deepEqual(f.replies,['我拍一下给你看。','image']);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,1);
+  const f=await fixture(t,{answer:'（图片）我拍一下给你看。'});assert.deepEqual(f.replies,['我拍一下给你看。','image']);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
 });
 
 const screenshotWaiting='刚才还在喊绝交，一转头就理直气壮点上菜了？等着。';
@@ -86,7 +91,7 @@ const screenshotNew='胆子越来越大了。\n要求提得挺顺口。\n看够�
 for(const segments of [true,false])test('screenshot exact waiting sentences and photo marker do not repeat after real image delivery, split='+segments,async t=>{
   const f=await fixture(t,{waitingText:screenshotWaiting,answer:screenshotAnswer,withPat:true,segments});
   assert.deepEqual(f.replies,[...(segments?screenshotNew.split('\n'):[screenshotNew]),...(segments?['刚才还在喊绝交，一转头就理直气壮点上菜了？','等着。']:[screenshotWaiting]),'image']);
-  assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,1);assert.equal(f.requests.filter(r=>r.url.endsWith('/images/generations')).length,1);
+  assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);assert.equal(f.requests.filter(r=>r.url.endsWith('/images/generations')).length,1);
 });
 test('exact waiting sentences quoted or explicitly discussed during a photo turn remain ordinary dialogue',async t=>{
   const answer='“'+screenshotWaiting+'”这句话是引用。\n你刚才说，等着。\n（图片）这个标签只是一个占位符。';
@@ -101,7 +106,8 @@ test('no image action preserves natural dialogue while stripping fake inline and
 });
 test('a real follow-up after failed generation preserves repeated waiting words while stripping fake inline photo labels',async t=>{
   const answer='等着。\n（图片）要求提得挺顺口。\n（图片）';
-  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'图片生成失败','等着。\n要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,2);
+  const f=await fixture(t,{waitingText:screenshotWaiting,answer:'',failImage:true,segments:false});await f.nextTextTurn(answer);assert.deepEqual(f.replies,[screenshotWaiting,'图片生成失败','等着。\n要求提得挺顺口。']);assert.equal(f.state.messages.filter(m=>m.type==='image').length,0);assert.equal(f.requests.filter(r=>r.url.endsWith('/chat/completions')).length,3);
+  assert.equal(f.requests.filter(r=>r.feedback).length,1);
 });
 test('waiting text from an earlier turn is not a deduplication source for this new photo',async t=>{
   const f=await fixture(t,{previousWaiting:screenshotWaiting,waitingText:'这次我换个角度。',answer:screenshotWaiting,withPat:true,segments:false});assert.deepEqual(f.replies,[screenshotWaiting,screenshotWaiting,'这次我换个角度。','image']);

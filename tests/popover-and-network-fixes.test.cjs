@@ -22,7 +22,7 @@ test('life-basic keeps the voice switch without a picker, popover or voice list 
   assert.match(html,/data-basic-voice-toggle[^>]*disabled/);
   assert.match(html,/获取天气/);
   assert.doesNotMatch(html,/允许生图|data-role-image-toggle|关联世界书/);
-  assert.match(html,/data-role-prompt|data-persona-library/);
+  assert.doesNotMatch(html,/data-role-prompt|data-persona-library|在人设卡中设置音色/);
   assert.match(html,/未填写城市。请先绑定人设卡/);
   assert.doesNotMatch(html,/<select\b|pipi-picker-trigger|语音合成模型|popover|角色人设|所在城市|老设定|old-voice/);
   const bound={...role,rolePersonaId:'persona'};

@@ -275,6 +275,8 @@ input[type="checkbox"].switch.weui-switch::before{display:none}
 .message-delivery>.message-failure{position:absolute;right:100%;top:50%;margin:-22px 0 0;padding:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;line-height:1;color:#fff;font-size:12px;font-weight:700;border-radius:50%;background:transparent;isolation:isolate}
 .message-delivery>.message-failure::before{content:"";position:absolute;top:13px;right:13px;bottom:13px;left:13px;z-index:-1;border-radius:50%;background:#d93630}
 .chat-selecting .message-delivery>.message-failure{visibility:hidden}
+.chat-messages .message-delivery>.message-failure.reply-stopped{font-size:15px}
+.chat-messages .message-delivery>.message-failure.reply-stopped::before{background:#657482}
 .message-error{font-size:10px;line-height:1.6;color:#be6b67;margin-top:5px;max-width:230px}
 .demo-tag{display:inline-block;font-size:9px;color:#8c8c8c;background:#e4e4e4;padding:0 4px;border-radius:2px;line-height:15px;vertical-align:1px;margin-left:5px}
 .system-message{text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}

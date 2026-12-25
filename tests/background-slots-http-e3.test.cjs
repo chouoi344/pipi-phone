@@ -14,7 +14,7 @@ test('真实 HTTP：四位好友可同时回复，其余好友依次补位，后
   const model=http.createServer(async(req,res)=>{
     let raw='';for await(const chunk of req)raw+=chunk;
     const body=JSON.parse(raw),channel=body.messages?.[0]?.content?.includes('10个字段')?'background':'foreground';
-    assert.equal(body.model,'foreground');assert.equal(body.stream,true);assert.equal(body.stream_options,undefined);
+    assert.equal(body.model,'foreground');assert.equal(body.stream,channel==='background');assert.equal(body.stream_options,undefined);
     if(!Object.hasOwn(pending,channel)){res.writeHead(400);res.end();return;}
     pending[channel].push(()=>{
       res.writeHead(200,{'Content-Type':'application/json'});

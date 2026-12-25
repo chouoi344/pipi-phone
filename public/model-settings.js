@@ -308,14 +308,13 @@
       const info=MP().preview({baseUrl:raw,protocol,kind:draft.kind,template:value.template,model,
         imageProtocol:first?.imageProtocol||templateById(value.template)?.imageProtocol,
         voiceProtocol:first?.protocol||'auto',voice,extraBody:first?.extraBody||{}});
-      const urlLine=`<p class="provider-url-preview"><span>实际请求：</span><code>${esc(info.url)}</code></p>`;
       if(info.suggestedBaseUrl){
-        return urlLine+`<div class="provider-url-fix" role="status"><span class="provider-url-fix-text">检测到地址含完整接口路径，建议改为基址 <code>${esc(info.suggestedBaseUrl)}</code></span><button type="button" class="provider-fix-btn" data-provider-fix-url="${esc(info.suggestedBaseUrl)}">一键修正</button></div>`;
+        return `<div class="provider-url-fix" role="status"><span class="provider-url-fix-text">检测到地址含完整接口路径，建议改为基址 <code>${esc(info.suggestedBaseUrl)}</code></span><button type="button" class="provider-fix-btn" data-provider-fix-url="${esc(info.suggestedBaseUrl)}">一键修正</button></div>`;
       }
       const parsed=new URL(info.baseUrl);
       const pathlessTip=protocol==='openai-compatible'&&parsed.pathname==='/'&&!['azure-tts','gpt-sovits','custom-http'].includes(value.template)
         ?'<p class="provider-url-tip">多数中转站地址以 /v1 结尾，如测试报错可尝试补上</p>':'';
-      return urlLine+pathlessTip;
+      return pathlessTip;
     }catch{
       return '';
     }

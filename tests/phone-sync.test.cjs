@@ -687,7 +687,13 @@ for(const paired of [true,false])for(const capacity of ['50000','64MiB']){
       assert.equal(w.balanceCents,balance+175+75);assert.equal(w.roleBalances[r.id],roleBalance+115+30);
       assert.equal(w.credits.length,credits+2);
       for(const tx of [incoming,outgoing,manual,returned])assert.equal(w.transactions.find(it=>it.id===tx.id).status,tx===manual?'received':'returned');
-      assert.equal(device.app.db.prepare('SELECT count(*) AS n FROM messages').get().n,count);
+      assert.equal(device.app.db.prepare('SELECT count(*) AS n FROM messages').get().n,count+4);
+      for(const tx of [incoming,outgoing,manual,returned]){
+        const receipt=w.transactions.find(it=>it.id===tx.id).receiptMessageId;
+        const message=JSON.parse(device.app.db.prepare('SELECT json FROM messages WHERE id=?').get(receipt).json);
+        assert.equal(message.meta.transactionId,tx.id);
+        assert.equal(message.meta.action,tx===manual?'receive':tx===returned?'return':'expire');
+      }
     };
     inspect();await device.stop();device=await open();await wake(device);inspect();
   });
@@ -732,7 +738,8 @@ test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free 
   const secret='API_KEY_SENTINEL_'+hex();
   s.settings.ai.sources.push({id:'fixture',kind:'chat',name:'测试',baseUrl:relay,key:secret,builtin:false});
   const at=Date.now()-500;
-  const before=S.message(s,r,'user','范围之前','text',{createdAt:at-1});
+  const before=S.message(s,r,'user','冬季消息','text',{createdAt:Date.parse('2025-01-01T08:00:00Z')});
+  S.message(s,r,'assistant','夏季消息','text',{createdAt:Date.parse('2025-07-01T08:00:00Z'),meta:{quote:S.quote(s,r.id,before.id)}});
   S.message(s,other,'assistant','另一位好友','text',{createdAt:at});
   const line=S.message(s,r,'user','公开正文','text',{createdAt:at,meta:{password:secret,token:secret}});
   S.message(s,r,'assistant','','voice',{createdAt:at,meta:{transcript:'语音转写',quote:S.quote(s,r.id,line.id),audio:secret}});
@@ -742,9 +749,19 @@ test('Station 3 C10/C17/C20 actual HTTP retry, owner checks and credential-free 
   stored.writeState(server.app.db,s);
   await act('message.recall',{id:hidden.id});
   refill();
-  const {text}=await server.api('/api/messages/export?roleId='+r.id+'&from='+at+'&to='+(at+1));
-  for(const expected of ['公开正文','语音转写','引用｜公开正文','[消息已撤回]'])assert.ok(text.includes(expected));
-  for(const forbidden of [secret,'另一位好友','范围之前','范围之后','撤回私密文字',before.id])assert.ok(!text.includes(forbidden));
+  const url='/api/messages/export?roleId='+r.id;
+  for(const range of ['&from='+at,'&to='+(at+1),'&from='+at+'&to='+(at+1)]){
+    const rejected=await server.api(url+range,undefined,400);
+    assert.equal(rejected.text,undefined);assert.match(rejected.error,/刷新/);
+  }
+  await server.api(url+'&timeZone=Invalid%2FZone',undefined,400);
+  const {text}=await server.api(url+'&timeZone=America%2FLos_Angeles');
+  for(const expected of ['2025-01-01 00:00:00','2025-07-01 01:00:00','引用｜冬季消息','夏季消息','公开正文','语音转写','引用｜公开正文','[消息已撤回]','范围之后'])assert.ok(text.includes(expected),expected);
+  for(const forbidden of [secret,'另一位好友','撤回私密文字',before.id])assert.ok(!text.includes(forbidden));
+  refill();
+  const search=await server.api('/api/messages/search?roleId='+r.id+'&from='+at+'&to='+(at+1));
+  assert.ok(search.messages.some(m=>m.content==='公开正文'));
+  assert.ok(search.messages.every(m=>m.createdAt===at&&m.roleId===r.id));
   const memorySource=status=>server.api('/api/messages/source?kind=memory&id=source-card&roleId='+r.id,undefined,status);
   assert.equal((await memorySource()).item.content,'可读记忆');
   assert.equal((await source('moment',friendPost.id)).item.id,friendPost.id);

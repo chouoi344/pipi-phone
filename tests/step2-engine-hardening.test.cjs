@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const {checkAbort}=require('../public/network-request.js');
 const test=require('node:test'),assert=require('node:assert/strict');
 const {setTimeout:wait,setImmediate:turn}=require('node:timers/promises');
@@ -121,12 +122,12 @@ function voiceState(){
 }
 test('emotional voice has a 12s local timeout and returns text fallback without an outer signal',async t=>{
   const state=voiceState();simulateTimeout(t,[12000]);t.mock.method(AI,'speak',async(_s,_t,{signal})=>aborting(signal));
-  const result=await Voice.emotionalReply(state,state.roles[0],{text:'别怕，我在这里。',userText:'我害怕',mutate:fn=>fn(state)});
-  assert.equal(result,null);assert.match(state.engine.data.voice.lastError.message,/timeout/);
+  const result=await sendVoice(state,state.roles[0],{text:'别怕，我在这里。',userText:'我害怕',mutate:fn=>fn(state)});
+  assert.equal(result.type,'text');assert.equal(result.content,'别怕，我在这里。');assert.match(state.engine.data.voice.lastError.message,/timeout/);
 });
 
 test('emotional voice rethrows the caller cancellation instead of recording a local failure',async t=>{
   const state=voiceState(),controller=new AbortController();t.mock.method(AI,'speak',async(_s,_t,{signal})=>{controller.abort();return aborting(signal);});
-  await assert.rejects(Voice.emotionalReply(state,state.roles[0],{text:'别怕，我在这里。',signal:controller.signal,mutate:fn=>fn(state)}),{name:'AbortError'});
+  await assert.rejects(sendVoice(state,state.roles[0],{text:'别怕，我在这里。',signal:controller.signal,mutate:fn=>fn(state)}),{name:'AbortError'});
   assert.equal(state.engine.data.voice.lastError,undefined);
 });

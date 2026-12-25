@@ -405,7 +405,7 @@ for(const broken of [false,true]){
     await f.draw('text');
     assert.equal(f.calls.length,1);
     assert.equal(f.calls[0].route,'/v1/images/generations');
-    assert.doesNotMatch(f.calls[0].prompt,/参考图|角色体态|【人物核对】/);
+    assert.doesNotMatch(f.calls[0].prompt,/参考图|角色体态|身份复核/);
     assert.deepEqual(f.role.bodyReferences,[f.missing]);
   });
   test('必需改图保护：'+scenario+' 返回 422 且不发送请求',async t=>{
@@ -439,10 +439,10 @@ test('补充脸或主脸损坏时拒绝提交，修复后主脸、体态和合�
   for(const [i,{images,prompt}] of f.calls.entries()){
     const expected=refs.slice(0,4+i).map(ref=>Media.resolveImageBytes(dir,require('../lib/engine/model-images.cjs').cached(dir,ref).url).buffer);
     assert.deepEqual(images,expected);
-    assert.match(prompt,/【出镜人物】参考图1.*参考图2补足/);
-    assert.match(prompt,/参考图1：角色身份：正面特征与面部比例.*\n参考图2：角色身份：其他角度的面部细节.*\n参考图3：角色体态.*\n参考图4：角色体态/);
+    assert.match(prompt,/严格保持参考图1.*参考图2只补/);
+    assert.match(prompt,/参考图1：角色身份：主脸锚点.*\n参考图2：角色身份：补充脸部角度.*\n参考图3：角色体态.*\n参考图4：角色体态/);
     assert.doesNotMatch(prompt,/参考图6|参考图undefined/);
-    if(i){assert.match(prompt,/同伴对应参考图5/);assert.match(prompt,/参考图5：用户身份或互动参考/);}
+    if(i){assert.match(prompt,/另一人对照参考图5/);assert.match(prompt,/参考图5：用户身份或互动参考/);assert.match(prompt,/参考图5是用户本次提供的图片/);}
     else assert.doesNotMatch(prompt,/参考图5/);
   }
 });
@@ -467,6 +467,25 @@ test('已缓存主脸损坏时自拍、合照和等长损坏改图均拒绝且�
   assert.equal(f.calls.length,0);
 });
 
+test('全身组照缺可选图后按旧版核对主脸，再追加首张只延续穿搭和环境的说明',async t=>{
+  const f=await restoredPortrait(t),dataDir=f.ctx.dataDir;
+  const [main,side,first]=await Promise.all([1,2,3].map(async i=>Media.saveImage(dataDir,await require('sharp')({
+    create:{width:24,height:32,channels:3,background:{r:60,g:25*i,b:190}}
+  }).png().toBuffer())));
+  const core=require('../lib/engine/photo-core.cjs');
+  const role={faceReferences:[main,side],bodyReferences:[f.missing]};
+  const [shot]=core.buildShotPrompts({role,rawPrompt:'全身照，扎起头发，换上白衬衫'});
+  const prompt=core.withGroupReference(shot.prompt);
+  await require('../lib/providers.cjs').generateImage(f.ctx.getState(),prompt,{dataDir,references:[...shot.references,first]});
+  assert.equal(f.calls.length,1);
+  const sent=f.calls[0];
+  assert.equal(sent.images.length,3);
+  assert.match(sent.prompt,/扎起头发，换上白衬衫/);
+  assert.doesNotMatch(sent.prompt,/角色体态/);
+  assert.equal(sent.prompt.split('最后一张参考图为本组首张成片').length,2);
+  assert.match(sent.prompt,/身份复核：.*参考图1里的本人。\n最后一张参考图为本组首张成片，.*原始身份图继续决定人物长相，.*$/);
+});
+
 test('长合照保留完整尾行，缺首脸，四图上游只保留重排后的参考图4',async t=>{
   const f=await restoredPortrait(t),dataDir=f.ctx.dataDir;
   const [a,b,body,userImage]=await Promise.all([1,2,3,4].map(async i=>Media.saveImage(dataDir,await require('sharp')({
@@ -477,13 +496,13 @@ test('长合照保留完整尾行，缺首脸，四图上游只保留重排后�
     role,userImage,userText:'一起拍合照'.padEnd(7999,'好'),rawPrompt:'一起拍合照'
   });
   assert.equal(shot.prompt.length,8000);
-  assert.match(shot.prompt,/【人物核对】角色对应参考图1，同伴对应参考图5。$/);
+  assert.match(shot.prompt,/身份复核：角色对照参考图1，另一人对照参考图5，各自应能单独认出。$/);
   await require('../lib/providers.cjs').generateImage(f.ctx.getState(),shot.prompt,{dataDir,references:shot.references});
   assert.equal(f.calls.length,1);
   const {prompt,images}=f.calls[0];
   assert.equal(images.length,4);
   assert.equal(prompt.includes('参考图5'),false);
-  assert.deepEqual(prompt.match(/^【人物核对】.*$/gm),['【人物核对】角色对应参考图1，同伴对应参考图4。']);
+  assert.deepEqual(prompt.match(/^身份复核.*$/gm),['身份复核：角色对照参考图1，另一人对照参考图4，各自应能单独认出。']);
 });
 
 for(const tar of [false,true])test((tar?'TAR':'JSON')+' restore rolls back files, messages and epochs at the last SQL write, then replays its receipt once',async t=>{

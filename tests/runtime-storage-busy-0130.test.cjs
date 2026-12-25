@@ -78,7 +78,7 @@ test('后台同轮复用修订快照，跨await的外部写入及本轮写入立
 test('修订快照不跨tick保留，未发生写入也按时间送达提醒并读取新配置',async t=>{
   let at=Date.now(),revision=0,reads=0;
   const f=fixture({now:()=>at,getRevision:()=>revision,getState:()=>{reads++;return structuredClone(f.state);},mutate:fn=>{const value=fn(f.state);revision++;return {state:f.state,value};}});
-  t.mock.method(R,'runJobs',async()=>{});
+  const jobs=t.mock.method(R,'runJobs',async()=>{});
   const scheduler=require('../lib/engine/scheduler.cjs');
   scheduler.add(f.state,f.roleId,{note:'按时到达',userRequested:true,schedule:{type:'once',at:at+1000}},at);
   try{
@@ -86,7 +86,7 @@ test('修订快照不跨tick保留，未发生写入也按时间送达提醒并�
     at+=1000;await f.runtime.tick();assert.equal(f.state.messages.at(-1).content,'按时到达');
     R.apply(f.state,'memory',{enabled:false});revision++;
     let enabled;
-    t.mock.method(R,'runJobs',async ctx=>{enabled=R.isEnabled(ctx.getState(),'memory');});
+    jobs.mock.mockImplementation(async ctx=>{enabled=R.isEnabled(ctx.getState(),'memory');});
     await f.runtime.tick();assert.equal(enabled,false);
     R.apply(f.state,'memory',{enabled:true});revision++;
     await f.runtime.tick();assert.equal(enabled,true);
@@ -113,19 +113,23 @@ test('延迟日程微调的计时和模型任务都计忙，恢复期间到期�
 });
 
 test('聊天送达后的记忆整理由runtime跟踪，暂停和关闭时不会启动迟到整理',async t=>{
-  const extraction=deferred();let extracting=0,ready=true,runBackground;
+  const extraction=deferred();let extracting=0,ready=true,runBackground,at=Date.now();
   const config={id:'busy-model',model:'fixture-chat',capabilities:['text'],maxContextTokens:128000};
   const api={resolve:()=>config,call:async(s,request)=>{
     if(request.messages[0].content.includes('长期记忆提炼器')){extracting++;await extraction.promise;return {message:{content:'{"memories":[],"profileUpdates":[]}'},model:config};}
     return {message:{content:'记下了。'},model:config};
   }};
-  const f=fixture({modelApi:api,isInitialized:()=>ready});
+  const f=fixture({modelApi:api,isInitialized:()=>ready,now:()=>at});
   f.state.settings.ai.sources.push({id:'busy-model',baseUrl:'http://127.0.0.1:1',key:'isolated'});f.state.settings.ai.models.push({...config,sourceId:'busy-model',kind:'chat'});f.state.settings.ai.assign.chat='busy-model';
+  R.apply(f.state,'schedule',{enabled:false});
   R.apply(f.state,'memory',{extractEveryRounds:1});R.apply(f.state,'segments',{enabled:false});
   S.message(f.state,S.role(f.state,f.roleId),'user','我喜欢香菜','text',{status:'sent'});
   t.mock.method(R,'hooks',async(name,ctx)=>{if(name==='afterDeliver'){runBackground=ctx.runBackground;Memory.hooks.afterDeliver({...ctx,modelApi:api});}});
   try{
     assert.equal(f.runtime.initiate(f.roleId,{instruction:'自然回答'}),true);
+    await until(()=>runBackground&&!f.runtime.isBusy(f.roleId));
+    assert.equal(extracting,0);
+    at+=30000;await f.runtime.tick();
     await until(()=>extracting===1&&!f.runtime.isBusy(f.roleId));assert.equal(f.runtime.active,0);assert.equal(f.runtime.backgroundBusy,true);
     extraction.resolve();await until(()=>!f.runtime.backgroundBusy);
     let late=0;ready=false;await runBackground(()=>{late++;});assert.equal(late,0);

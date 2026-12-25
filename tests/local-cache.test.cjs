@@ -8,7 +8,7 @@ test('the early status deadline covers its response body even when IndexedDB is 
   let expire,cleared=false,started;
   const reading=new Promise(resolve=>{started=resolve;});
   const context={performance,AbortController,console,navigator:{userAgent:'Chrome'},localStorage:{getItem:()=>null,length:0},
-    addEventListener(){},removeEventListener(){},setTimeout:(fn,ms)=>{assert.equal(ms,20000);expire=fn;return 1;},clearTimeout:()=>{cleared=true;},
+    addEventListener(){},removeEventListener(){},setTimeout:(fn,ms)=>{assert.equal(ms,6000);expire=fn;return 1;},clearTimeout:()=>{cleared=true;},
     fetch:async(url,{signal})=>({ok:true,status:200,text:()=>new Promise((_,reject)=>{started();signal.addEventListener('abort',()=>reject(signal.reason),{once:true});})})};
   require('node:vm').runInNewContext(source,context);
   const status=context.PipiLocalCache.takeStatus();assert.ok(status);
@@ -65,6 +65,22 @@ test('cached chat readiness survives a second checkpoint without storing a model
   }
 });
 
+test('A5 刷新后保留本次重试编号和停止状态，不缓存服务错误或请求信息',()=>{
+  const input=fixture(),rows=input.pages[0].rows;
+  const failed=rows.at(-2),stopped=rows.at(-4),ordinary=rows.at(-6);
+  const a=crypto.randomUUID(),b=crypto.randomUUID();
+  Object.assign(failed,{status:'error',failureId:a,error:'错误详情',clientRequestId:'请求信息'});
+  Object.assign(stopped,{replyStopped:true,failureId:b});
+  ordinary.failureId=a;
+  const clean=restored(input),again=restored(clean);
+  for(const snapshot of [clean,again]){
+    const byId=id=>snapshot.state.messages.find(m=>m.id===id);
+    assert.equal(byId(failed.id).failureId,a);
+    assert.equal(byId(stopped.id).failureId,b);assert.equal(byId(stopped.id).replyStopped,true);
+    assert.equal(byId(ordinary.id).failureId,undefined);
+    assert.doesNotMatch(JSON.stringify(snapshot),/错误详情|请求信息/);
+  }
+});
 test('display checkpoint keeps the latest 300 in server order, persona identity and permissions without credentials or prompts',()=>{
   const input=fixture();input.pages[0].rows[469].meta={transcript:'语音原文',toolHistory:[{token:'TOOL-SECRET'}],providerPrompt:'PROVIDER-SECRET',quote:{content:'引用文字',key:'QUOTE-SECRET'}};
   input.state.settings.modules={outreach:{quietHoursEnabled:true,quietStart:'23:00',quietEnd:'07:00',instruction:'QUIET-SECRET'},voice:{defaultMode:'off'}};

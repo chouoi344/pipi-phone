@@ -169,7 +169,7 @@
   }
   function finishSpeechAudio(session){
     if(deps.speechSession!==session)return;
-    if(!session.roleId||deps.route.name!=='chat'||deps.route.arg!==session.roleId){stopSpeech();return;}
+    if(!session.continuous||!session.roleId||deps.route.name!=='chat'||deps.route.arg!==session.roleId){stopSpeech();return;}
     const messages=displayMessages(deps.state.messages).filter(message=>message.roleId===session.roleId);
     const current=messages.findIndex(message=>message.id===session.id);
     const next=current<0?null:messages.slice(current+1).find(message=>message.sender==='assistant'&&message.type==='voice'&&message.meta?.voiceUnread===true&&!message.meta.expired&&safeAudio(message.meta.audio));
@@ -178,7 +178,7 @@
       // Mobile browsers carry the user's playback permission on this element.
       const audio=session.audio,data=next.meta.audio;
       if(audio)audio.src=data;
-      deps.speechSession={id:next.id,data,voice:true,roleId:next.roleId,phase:'loading',...(audio?{audio}:{})};
+      deps.speechSession={id:next.id,data,voice:true,continuous:true,roleId:next.roleId,phase:'loading',...(audio?{audio}:{})};
       void startSpeechAudio(deps.speechSession);
     }
   }
@@ -223,7 +223,9 @@
       return;
     }
     stopSpeech();
-    const session={id,data,voice:true,getSource,roleId:message?.roleId,phase:'loading'};deps.speechSession=session;
+    // Capture the user's choice before playing clears the unread flag.
+    const continuous=message?.sender==='assistant'&&message.type==='voice'&&message.meta?.voiceUnread===true;
+    const session={id,data,voice:true,getSource,roleId:message?.roleId,continuous,phase:'loading'};deps.speechSession=session;
     return startSpeechAudio(session);
   }
   window.PipiNativeHost?.on?.('voice-playback',event=>{

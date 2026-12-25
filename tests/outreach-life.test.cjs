@@ -53,7 +53,9 @@ test('follow schedule uses global values when today has no plan',async()=>{
  assert.equal(O.effectiveSettings(s,'r',null).minIdleMinutes,60);
  const entry=await start(s);
  assert.equal(entry.outreach.kind,'timed');
- assert.equal(entry.allowNoAction,false);
+ assert.equal(entry.allowNoAction,true);
+ assert.match(entry.instruction,/NO_ACTION/);
+ assert.doesNotMatch(entry.instruction,/到了用户设置的联系时间/);
  assert(O.validate(s,'r',entry.outreach,NOW));
  assert(entry.instruction.includes('生活事实：{}'));
  assert.throws(()=>O.saveRoleSettings(s,'r',{mode:'invalid'}));
@@ -170,7 +172,7 @@ test('mode changes recompute timers and hold deadlines while retaining actual co
  O.saveRoleSettings(s,'r',{mode:'schedule',minIdleMinutes:7,maxIdleMinutes:7},NOW);
  assert(rec.nextDueAt>=NOW+108*MIN&&rec.nextDueAt<=NOW+162*MIN);assert.equal(rec.retryAt,undefined);assert.equal(rec.pending,undefined);assert.equal(rec.count,3);assert.equal(rec.photos,1);assert.equal(rec.unanswered,1);
  const hold=s.engine.data.outreach.holds.r;assert.equal(hold.dueAt,NOW+50*MIN);assert.equal(hold.retryAt,undefined);assert.equal(hold.attempts,2);assert.equal(hold.notified,true);
- O.saveRoleSettings(s,'r',{mode:'custom'},NOW);assert.equal(rec.nextDueAt,NOW+7*1.8*MIN);assert.equal(hold.dueAt,NOW+20*MIN);
+ O.saveRoleSettings(s,'r',{mode:'custom'},NOW);assert.equal(rec.nextDueAt,NOW+7*MIN);assert.equal(hold.dueAt,NOW+20*MIN);
 });
 test('already committed contact stays counted once after changing mode',async()=>{
  const s=fixture(),e=await start(s);O.commit(s,'r',e.outreach,{now:NOW,text:'delivered'});

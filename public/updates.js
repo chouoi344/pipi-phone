@@ -176,6 +176,10 @@
         recentCheck = result;
         checkedAt = Date.now();
         render(result);
+        // Trigger only on the live completion transition. Reopening a page
+        // with an old successful job must never start a refresh loop.
+        if (next.job?.phase === 'succeeded' && next.currentVersion && next.job.version === next.currentVersion)
+          void window.Pipi.reloadAfterUpdate?.(panel).catch(() => { reloadButton.hidden = false; });
       } catch (error) {
         if (!panel.isConnected || pending !== verification) return;
         download.hidden = true;

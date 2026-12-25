@@ -45,7 +45,7 @@ function fixture(timers={},visualResponse){
     const work=[];listeners.get('message')({data:{type:'pipi-programs',urls,visuals},source:{url:origin+'/',id:'tab'},waitUntil:p=>work.push(p)});
     await Promise.all(work);
   }
-  return {self,buckets,hits,request,async notificationClick(roleId){let task,closed=false;listeners.get('notificationclick')({notification:{data:{roleId},close(){closed=true;}},waitUntil(value){task=value;}});await task;assert.ok(closed);},bind:(scope,id)=>scopeCommand('pipi-bind',scope,id),clear:(scope,id)=>scopeCommand('pipi-clear',scope,id),preload,shell(value){shell=value;},offline(value){offline=value;},scope(value){session=value;},status(value){status=value;},size(value){size=value;},date(value){mediaDate=value;},pause(promise){pauseStatus=promise;}};
+  return {self,buckets,hits,request,async notificationClick(roleId,scope){let task,closed=false;listeners.get('notificationclick')({notification:{data:{roleId,scope},close(){closed=true;}},waitUntil(value){task=value;}});await task;assert.ok(closed);},bind:(scope,id)=>scopeCommand('pipi-bind',scope,id),clear:(scope,id)=>scopeCommand('pipi-clear',scope,id),preload,shell(value){shell=value;},offline(value){offline=value;},scope(value){session=value;},status(value){status=value;},size(value){size=value;},date(value){mediaDate=value;},pause(promise){pauseStatus=promise;}};
 }
 test('the clearing receipt follows removal of that session’s private files',async()=>{
   const f=fixture();assert.equal(await f.bind(alice,'one'),true);await f.request(media(1),'one');
@@ -107,8 +107,8 @@ test('first visit from the conversation list includes compose icons and excludes
   const icons=vm.runInNewContext(app.slice(app.indexOf('  const iconVersion'),app.indexOf('  const initialView'))+'\nicons');
   const page=fs.readFileSync(path.resolve(__dirname,'../public/device-cache.js'),'utf8');
   const wallpaper=origin+'/skins/moon/iris.webp?v=1234567812345678';
-  const requests=[wallpaper,wallpaper,origin+media(90),origin+'/api/status','https://elsewhere.invalid/icons/ui/add.svg?v=0.16.4',
-    origin+'/icons/ui/voice-outlined.svg?v=0.16.4&private=1'];
+  const requests=[wallpaper,wallpaper,origin+media(90),origin+'/api/status','https://elsewhere.invalid/icons/ui/add.svg?v=0.16.5',
+    origin+'/icons/ui/voice-outlined.svg?v=0.16.5&private=1'];
   const messages=[],worker={controller:{postMessage:value=>messages.push(value)},addEventListener(){},async register(){}};
   const script=origin+'/dist/app.bundle.js?v=1234567812345678';
   for(const performance of [{getEntriesByType:()=>requests.map(name=>({name}))},undefined,{getEntriesByType(){throw Error('disabled');}}]){
@@ -127,7 +127,7 @@ test('first visit from the conversation list includes compose icons and excludes
   }
 });
 test('offline appearance preloads first-visit graphics and only serves the exact requested version',async()=>{
-  const version='ab'.repeat(8),preloaded=['/icons/ui/people-filled.svg?v=0.16.4','/skins/moon/iris.webp?v='+version,'/icons/waterdrop-sakura.webp?v='+version];
+  const version='ab'.repeat(8),preloaded=['/icons/ui/people-filled.svg?v=0.16.5','/skins/moon/iris.webp?v='+version,'/icons/waterdrop-sakura.webp?v='+version];
   const f=fixture({},(url,request)=>{assert.equal(request.credentials,'omit');return visualResponse(url);});
   await f.preload([],preloaded.map(path=>origin+path));
   f.offline(true);
@@ -140,7 +140,7 @@ test('offline appearance preloads first-visit graphics and only serves the exact
 test('appearance never stores unversioned assets, private bytes, uploads, query variants or incomplete responses',async()=>{
   let extra={};
   const f=fixture({},url=>visualResponse(url,extra));
-  const icon='/icons/ui/voice-outlined.svg?v=0.16.4',asset=origin+icon;
+  const icon='/icons/ui/voice-outlined.svg?v=0.16.5',asset=origin+icon;
   for(const bad of [
     {'Cache-Control':'public, no-store, immutable'},{'Cache-Control':'private, immutable'},
     {'Cache-Control':'public, max-age=0'},{'Vary':'Cookie'},{'X-Pipi-Media-Scope':alice},
@@ -149,8 +149,8 @@ test('appearance never stores unversioned assets, private bytes, uploads, query 
     extra=bad;await f.request(icon);assert.equal(f.buckets.get('pipi-appearance-v1')?.has(asset),false);
   }
   extra={};
-  for(const path of ['/icons/ui/voice-outlined.svg',icon+'&token=secret','/icons/ui/avatar.jpg?v=0.16.4',
-    '/skins/moon/iris.webp?v=0.16.4','/skins/mine/upload.svg?v=abcdef1234567890',media(3),'//elsewhere.invalid/icons/ui/voice-outlined.svg?v=0.16.4']){
+  for(const path of ['/icons/ui/voice-outlined.svg',icon+'&token=secret','/icons/ui/avatar.jpg?v=0.16.5',
+    '/skins/moon/iris.webp?v=0.16.5','/skins/mine/upload.svg?v=abcdef1234567890',media(3),'//elsewhere.invalid/icons/ui/voice-outlined.svg?v=0.16.5']){
     await f.preload([],[path]);
     assert.ok(!f.buckets.get('pipi-appearance-v1').has(new URL(path,origin).href));
   }
@@ -163,10 +163,10 @@ test('public image eviction never removes the exact program needed by a saved en
   const f=fixture({},url=>visualResponse(url,{'Content-Length':String(1024*1024)}));
   const script='/dist/app.bundle.js?v=1234567812345678';
   await f.request(script);
-  for(let i=0;i<10;i++)await f.request('/icons/ui/asset-'+i+'.svg?v=0.16.4');
+  for(let i=0;i<10;i++)await f.request('/icons/ui/asset-'+i+'.svg?v=0.16.5');
   const bucket=f.buckets.get('pipi-appearance-v1');
   assert.equal(bucket.size,9); // Eight bounded images and their size index.
-  assert.ok(!bucket.has(origin+'/icons/ui/asset-0.svg?v=0.16.4'));
+  assert.ok(!bucket.has(origin+'/icons/ui/asset-0.svg?v=0.16.5'));
   f.offline(true);assert.equal((await f.request(script)).status,200);
 });
 test('private media is checked with the server again after the promised year',async()=>{
@@ -244,6 +244,12 @@ test('notification click focuses the same-origin app or opens a cold chat link, 
   f.self.clients={matchAll:async()=>[{url:'https://elsewhere.invalid/',focused:true},app],openWindow:async url=>events.push(url)};
   await f.notificationClick(id);assert.deepEqual(events,[id,'focus']);
   f.self.clients.matchAll=async()=>[];await f.notificationClick(id);assert.equal(new URLSearchParams(events[2].split('#')[1]).get('pipiOpenChat'),id);
+  await f.bind(alice,'tab');
+  await f.notificationClick(id,alice);
+  const target=new URL(events[3],origin);
+  assert.equal(target.search,'');
+  assert.equal(new URLSearchParams(target.hash.slice(1)).get('pipiOpenScope'),alice);
+  await f.notificationClick(id,bob);assert.equal(events[4],'/');
 });
 
 test('unchanged /api/status probes take the fast path without rewriting scope metadata, while scope changes still synchronize',async()=>{

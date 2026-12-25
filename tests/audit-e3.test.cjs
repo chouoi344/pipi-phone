@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
 const {randomUUID}=require('node:crypto'),{setTimeout:delay}=require('node:timers/promises');
@@ -144,7 +145,7 @@ test('E3 F-72 用户固定指令优先，不合并自动情绪，保留其他协
   assert.deepEqual(Native.emotionBody({model:'speech-2.5-hd',sourceTemplate:'minimax'},'calm'),{voice_setting:{emotion:'neutral'}});
   assert.deepEqual(Native.emotionBody({model:'speech-2.8-hd',sourceTemplate:'minimax'},'whisper'),{});
 });
-test('E3 F-65/72 实际合成请求验证固定风格、自动情绪、Breeze 标签与只含动作的零请求',async t=>{
+test('E3 F-65/72 实际合成请求验证固定风格、角色指定的情绪、Breeze 标签与只含动作的零请求',async t=>{
   const {origin,seen}=await upstream(t);
   for(const [template,model,extra] of [
     ['openai','gpt-4o-mini-tts',{instructions:fixed}],
@@ -154,19 +155,19 @@ test('E3 F-65/72 实际合成请求验证固定风格、自动情绪、Breeze �
   ]){
     const s=scenario(origin,template,model,extra),r=s.roles[0],before=seen.length;
     const opts={text:'[冷笑]别怕，我在这里。（拱手）[轻笑]',userText:'我很难过',demoModel:true};
-    assert.equal(await Voice.emotionalReply(s,r,opts),null);
+    assert.equal(Actions.definitions(s,r).some(tool=>tool.function.name==='send_voice'),false);
     r.voiceMode='emotional';
-    assert.equal(await Voice.emotionalReply(s,r,{...opts,text:'[轻笑]（拱手）'}),null);
+    await assert.rejects(sendVoice(s,r,{...opts,text:'[轻笑]（拱手）'}),/不能为空/);
     await assert.rejects(AI.speak(s,'（拱手）[耳语]'),/语音文字不能为空/);
     assert.equal(seen.length,before);
-    const message=await Voice.emotionalReply(s,r,opts);
+    const message=await sendVoice(s,r,{...opts,emotion:'gentle'});
     assert.equal(message?.meta.transcript,'别怕，我在这里。');assert.equal(seen.length,before+1);
     const body=seen.at(-1);
-    assert.equal(body.input?.text||body.text||body.input,message.content);
+    assert.equal(body.input?.text||body.text||body.input,template==='breezeblue'?'[冷笑]别怕，我在这里。[轻笑]':message.content);
     if(template==='openai')assert.equal(body.instructions,fixed);
     if(template==='qwen'){assert.equal(body.input.instructions,fixed);assert.equal(body.input.language_type,'Chinese');}
     if(template==='minimax'){assert.equal(body.voice_setting.emotion,'angry');assert.equal(body.voice_setting.speed,1.15);}
-    assert.doesNotMatch(JSON.stringify(body),/gentle|冷笑|轻笑|拱手/);
+    assert.doesNotMatch(JSON.stringify(body),template==='breezeblue'?/gentle|拱手/:/gentle|冷笑|轻笑|拱手/);
     r.voiceMode='only_tool';
     const definition=Actions.definitions(s,r).find(tool=>tool.function.name==='send_voice');
     assert.ok(definition);assert.doesNotMatch(definition.function.parameters.properties.emotion.description,/温柔/);
@@ -177,7 +178,7 @@ test('E3 F-65/72 实际合成请求验证固定风格、自动情绪、Breeze �
     assert.doesNotMatch(JSON.stringify(control),/gentle/);
   }
   const s=scenario(origin),r=s.roles[0];r.voiceMode='emotional';
-  await Voice.emotionalReply(s,r,{text:'别怕，我在这里。',userText:'我很难过',demoModel:true});
+  await sendVoice(s,r,{text:'别怕，我在这里。',userText:'我很难过',emotion:'gentle',demoModel:true});
   assert.equal(seen.at(-1).instructions,'用gentle的语气自然朗读。');
 });
 async function isolated(t){

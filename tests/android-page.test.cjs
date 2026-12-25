@@ -530,6 +530,33 @@ test('a cold notification survives the cached page and opens only once when the 
   confirmed=true;f.pageState.ready();f.pageState.ready();
   assert.deepEqual(opened,['newFriend']);assert.equal(f.pageState.hasPendingChat(),false);
 });
+test('pending taps belong to the same session and the last tap wins even after repeated ready signals',()=>{
+  const f=fixture({web:true}),page=f.pageState;
+  f.setReady(false);
+  page.openChat('one',scope);
+  page.beginSession(scope,{cached:true});
+  page.openChat('two',scope);
+  page.openChat('foreign','b'.repeat(64));
+  f.setReady(true);page.ready();page.ready();
+  assert.deepEqual(f.messages,['two']);
+  f.setReady(false);page.openChat('one',scope);page.clearSession();page.beginSession(scope);
+  f.setReady(true);page.ready();
+  assert.deepEqual(f.messages,['two']);
+  const cold=fixture({web:true});cold.setReady(false);
+  cold.pageState.openChat('one',scope);cold.pageState.beginSession('b'.repeat(64));
+  cold.setReady(true);cold.pageState.ready();
+  assert.equal(cold.pageState.hasPendingChat(),false);assert.deepEqual(cold.messages,[]);
+});
+test('manual navigation cancels an outstanding lookup, including a later return to the original page',async()=>{
+  const f=fixture({web:true}),gate=Promise.withResolvers(),opened=[];
+  const route={name:'chats'};
+  f.pageState.connect({ready:()=>true,notificationReady:()=>true,route:()=>route,notificationTarget:()=>false,
+    refreshNotificationTarget:()=>gate.promise,openChat:id=>opened.push(id)});
+  f.pageState.openChat('missing');f.pageState.leaving();
+  assert.equal(f.pageState.hasPendingChat(),false);
+  gate.resolve();await gate.promise;f.pageState.ready();
+  assert.deepEqual(opened,[]);
+});
 test('a warm notification arriving before its friend holds the previous chat unread during refresh',async()=>{
   const f=fixture({web:true}),opened=[],gate=Promise.withResolvers();
   let available=false;

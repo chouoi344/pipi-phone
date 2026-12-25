@@ -38,10 +38,11 @@ test('自然分段保留内部换行，150和151个Unicode码点没有整段切�
   const splitLimit='😀'.repeat(147)+'。好。';assert.equal([...splitLimit].length,150);assert.equal(D.split(splitLimit).length,2);
   const overLimit='😀'+splitLimit;assert.deepEqual(D.split(overLimit),[overLimit]);
 });
-test('阈值内分段清理，超过阈值或关闭后保留原文',()=>{
+test('A6 长短回复都遵守分段词与清理规则，关闭后保留原文',()=>{
   assert.deepEqual(D.split('你好。还好吗？！最后一句',{splitMode:'words',splitWords:'。\n？！'}),['你好','还好吗','最后一句']);
   assert.deepEqual(D.split('你好。再见。',{cleanupPattern:'[。]'}),['你好','再见']);
-  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),[long]);
+  const long='一'.repeat(151)+'。';assert.deepEqual(D.split(long,{cleanupPattern:'[。]'}),['一'.repeat(151)]);
+  assert.deepEqual(D.split(long,{cleanupPattern:'.'}),[]);
   assert.deepEqual(D.split('一'.repeat(149)+'。',{cleanupPattern:'[。]'}),['一'.repeat(149)]);
   assert.deepEqual(D.split('你好。再见。',{enabled:false,cleanupPattern:'[。]'}),['你好。再见。']);
 });
@@ -67,7 +68,7 @@ test('内容清理兼容自定义正则，长句有软停顿、无匹配或关�
   assert.deepEqual(D.split(text,{cleanupPattern:'.'}),[]);
   assert.deepEqual(D.split(text,{cleanupPattern:''}),['你好，来了。','还好吗？']);
   assert.deepEqual(D.split(text,{enabled:false,cleanupPattern:'，。'}),[text]);
-  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),[text]);
+  assert.deepEqual(D.split(text,{noSplitAbove:5,cleanupPattern:'，。'}),['你好来了还好吗？']);
   assert.deepEqual(D.split(text,{sentencePattern:'unmatched',cleanupPattern:'，。'}),[text]);
   assert.deepEqual(D.split('，。',{cleanupPattern:'，。'}),[]);
   assert.throws(()=>R.apply(f.state(),'segments',{cleanupPattern:'['}),/正则表达式无效/);
@@ -81,7 +82,7 @@ test('长回复合并短句，段落、Emoji、分段词和英文词保留完整
   const family='👨‍👩‍👧‍👦'.repeat(30);
   assert.deepEqual(D.split(family),[family]);
   const custom='甲'.repeat(180)+'<END>乙<END>丙';
-  assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),[custom]);
+  assert.deepEqual(D.split(custom,{splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
   assert.deepEqual(D.split(custom,{noSplitAbove:custom.length,splitMode:'words',splitWords:'<END>'}),['甲'.repeat(180),'乙','丙']);
   assert.deepEqual(D.split('a[+]b[+]c',{splitMode:'words',splitWords:'[+]'}),['a','b','c']);
   assert.deepEqual(D.split('good morning everyone again',{noSplitAbove:9}),['good morning everyone again']);
@@ -102,7 +103,8 @@ test('所有角色事件可见，现实账本和其他好友人设不可见',asy
   f.state().rolePersonas=[{id:'bound',prompt:'只知道甲',userIdentity:'本会话人设'},{id:'other-bound',prompt:'SECRET_OTHER_ROLE',userIdentity:'SECRET_OTHER_PERSONA'}];
   f.state().wallet.transactions.push({id:'t',status:'refunded'});
   await P.run(f.opts);const text=JSON.stringify(f.requests[0].messages);
-  for(const value of ['[系统记录] 用户拍了拍角色','12.34元','已退还','（语音）','用户撤回了一条消息','当前时间：2026-11-15 星期日 17:00','用户发了一张图片，你看不到内容','本会话人设'])assert.ok(text.includes(value),value);
+  for(const value of ['[系统记录] 用户拍了拍角色','12.34元','已退还','（语音）','用户撤回了一条消息','当前时间：2026-11-15 星期日 17:00','用户发了一张图片，你看不到内容','只知道甲'])assert.ok(text.includes(value),value);
+  assert.doesNotMatch(text,/本会话人设/);
   assert.ok(!text.includes('[消息编号：'));assert.ok(!text.includes('交易标识：t'));
   for(const value of ['SECRET_OTHER_ROLE','SECRET_OTHER_PERSONA','SECRET_OTHER_MEMORY','SECRET_OTHER_MESSAGE','SECRET_LEDGER','SECRET_RECALLED','IMAGE_DATA','引'.repeat(61)])assert.ok(!text.includes(value),value);
 });

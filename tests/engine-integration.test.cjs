@@ -202,6 +202,47 @@ test('聊天HTTP重启后重试旧分段只续发未送达正文，原来的消�
   assert.equal(f.requests.length,0);
 });
 
+test('朋友圈 HTTP 使用双方引用原图，未引用时不提供旧图，重启保持发布结果',async t=>{
+  const S=require('../lib/state.cjs'),Media=require('../lib/media-store.cjs');
+  const offered=[];
+  const f=await fixture(t,(body,res)=>{
+    const schema=body.tools?.find(t=>t.function.name==='post_moment')?.function.parameters;
+    const choice=schema?.properties.albumPhoto;
+    const followUp=body.messages.at(-1).role==='tool';
+    if(schema&&!followUp)offered.push(choice?.enum.length||0);
+    const message=choice&&!followUp
+      ?{role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name:'post_moment',
+        arguments:JSON.stringify({text:offered.length===1?'夕阳落下来了。':'夜色好看。',albumPhoto:choice.enum[0]})}}]}
+      :{role:'assistant',content:followUp?'发好了。':'想用哪一张呀？'};
+    res.end(JSON.stringify({choices:[{message}]}));
+  },{disableAutomaticSchedules:true});
+  const state=FixtureState.readState(f.app.db),role=S.role(state,f.roleId);
+  state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true,autoMomentsPhoto:true};
+  role.momentsAutoEnabled=false;
+  const urls=['iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4z8AAAAMBAQCc479ZAAAAAElFTkSuQmCC',
+    'iVBORw0KGgoAAAANSUhEUgAAAA0AAAAJCAIAAABmGDE9AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAFUlEQVQYlWP40pRCDGIYVfeFknABAJ4I2KPt3eXoAAAAAElFTkSuQmCC']
+    .map(v=>Media.saveImage(f.dataDir,'data:image/png;base64,'+v));
+  const ids=urls.map((url,i)=>S.message(state,role,i?'assistant':'user',url,'image',{status:'sent'}).id);
+  const count=state.moments.length;
+  FixtureState.writeState(f.app.db,state);
+  for(const [index,text] of ['你就用这张图发个朋友圈吧','把这张照片发到朋友圈，配文你自己写。','发个朋友圈吧'].entries()){
+    const result=await f.request('/api/chat',{roleId:role.id,requestId:randomUUID(),text,quoteId:ids[index]});
+    assert.equal(result.status,200);
+    await until(()=>{
+      const latest=FixtureState.readState(f.app.db);
+      const run=Object.values(latest.engine.data.execution.runs).find(row=>row.targetId===result.body.messageId);
+      if(run?.status==='failed')throw Error(run.error);
+      return run?.status==='completed';
+    },text);
+  }
+  assert.deepEqual(offered,[1,1,0]);
+  assert.ok(f.requests.every(r=>!r.url.includes('/images/')));
+  await f.restart();
+  const latest=FixtureState.readState(f.app.db);
+  assert.deepEqual(latest.moments.slice(count).map(m=>m.image),urls);
+  assert.equal(latest.messages.at(-1).content,'想用哪一张呀？');
+});
+
 test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits reach the right upstream inputs',async t=>{
   const S=require('../lib/state.cjs');
   const {SELFIE_STYLE,LEGACY_SELFIE_STYLE}=require('../lib/engine/photo-core.cjs');
@@ -264,8 +305,8 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     assert.equal(prompt.split(SELFIE_STYLE).length,2);
     assert.equal(prompt.match(/^参考图[1-3]：角色身份/gm)?.length,3);
     assert.equal(prompt.match(/^参考图[4-6]：角色体态/gm)?.length,3);
-    assert.match(prompt,/提供角色的脸型、五官比例和相对位置/);
-    assert.match(prompt,/参考图2、3补足侧面或遮挡区域/);
+    assert.match(prompt,/以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色/);
+    assert.match(prompt,/参考图2、3只补主参考图看不到的脸部角度和遮挡细节/);
     assert.doesNotMatch(prompt,/延续主参考图的画风和质感|画风沿用原图|手机前置随手拍质感|棚拍柔光|磨皮拉满|电影感光效|45\s*[度°]|回眸/);
     const aiDetails=prompt.split('\n').filter(line=>line.startsWith('具体画面（模型补充）')||line.startsWith('本张具体拍摄方案')).join('\n');
     assert.doesNotMatch(aiDetails,/固定机位|固定姿势/);
@@ -500,7 +541,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   const unsupportedStart=f.requests.length;await send('没有工具能力也请回应','无工具能力完成。');assert.equal(f.requests[unsupportedStart].body.tools,undefined);
 });
 
-test('voice tool keeps distinct companion text before speech, honors tag model capabilities and delivers the full cleaned line without a continuation on failure',async t=>{
+test('voice tool keeps distinct companion text before speech, honors tag model capabilities and delivers the full cleaned line before a single text-only failure response',async t=>{
   const say='今天下午三点（北京时间）再聊。';
   const middle='听我说。我今天想早点睡。';
   const long='这段约定要完整发出去。'.repeat(90)+'\n最后一句也保留。';
@@ -513,6 +554,9 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
       const sendAudio=()=>res.end(fs.readFileSync(path.join(__dirname,'../scripts/demo-assets/tone.mp3')));
       if(mode==='offDuringTts')releaseReply=sendAudio;else sendAudio();
       return;
+    }
+    if(body.messages?.at(-1)?.content?.startsWith?.('[发送结果]')){
+      res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'没能发出语音，只能打字给你了。'}}]}));return;
     }
     const spoken=mode==='short'?say:mode==='long'?long:mode==='middle'?middle:mode==='singleWithText'?'周六我在书店等你。':mode==='offDuringTts'?'合成时关闭语音也能收到这句。':'我想念你（今天尤其想）。';
     const authored=mode==='middle'?'听我说。[耳语]我今天想早点睡。[轻笑]':'[轻笑][停顿][耳语]'+spoken;
@@ -566,12 +610,13 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     const data=FixtureState.readState(f.app.db);
     return Object.values(data.engine.data.execution.runs).some(run=>run.targetId===targetId&&run.status==='completed');
   },'语音测试回合完成');
-  const assertTextFallback=(requestFrom,message)=>{
+  const assertTextFallback=(requestFrom,message,failed=false)=>{
     assert.equal(message.type,'text');
     assert.ok(!message.meta?.audio);
     const calls=f.requests.slice(requestFrom).filter(r=>r.url.endsWith('/chat/completions'));
-    assert.equal(calls.length,1);
+    assert.equal(calls.length,failed?2:1);
     assert.equal(calls[0].body.messages.at(-1).role,'user');
+    if(failed){assert.ok(!calls[1].body.tools);assert.match(calls[1].body.messages.at(-1).content,/语音未能发出/);}
     assert.doesNotMatch(message.content,/轻笑|停顿|耳语/);
   };
   const send=async(phase,expected)=>{
@@ -580,6 +625,8 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     const sent=await f.request('/api/chat',{roleId:f.roleId,text:'测试 '+phase,requestId:randomUUID()});
     assert.equal(sent.status,200);
     await waitCompleted(sent.body.messageId);
+    if(phase==='failure')await until(()=>Object.values(FixtureState.readState(f.app.db).engine.data.execution.runs)
+      .some(r=>r.targetId===sent.body.messageId&&r.feedbackFinished),'角色说出语音失败结果');
     const answer=(await f.read()).messages.filter(m=>m.sender==='assistant'&&m.status==='sent').slice(before);
     const contents=Array.isArray(expected)?expected:[expected];
     assert.deepEqual(answer.map(message=>message.content),contents);
@@ -603,7 +650,7 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
   assertTextFallback(requestFrom,await send('long',long));
   assert.equal(syntheses().length,3);
   requestFrom=f.requests.length;
-  assertTextFallback(requestFrom,await send('failure','我想念你（今天尤其想）。'));
+  assertTextFallback(requestFrom,(await send('failure',['我想念你（今天尤其想）。','没能发出语音，只能打字给你了。']))[0],true);
   assert.equal(syntheses().length,4);
   requestFrom=f.requests.length;
   const distinct=await send('singleWithText',['周日我在车站等你。','周六我在书店等你。']);
@@ -959,7 +1006,7 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
     assert.equal(requests.length,n);
     return Promise.all(requests.map(async row=>{
       const prompt=row.multipart?(await new Response(row.multipart,{headers:{'Content-Type':row.contentType}}).formData()).get('prompt'):row.body.prompt;
-      assert.doesNotMatch(prompt,/红竹九号|私聊门牌|严格保持|再次强调|棚拍柔光/);
+      assert.doesNotMatch(prompt,/红竹九号|私聊门牌|【出镜人物】|【人物核对】|再次强调|棚拍柔光/);
       return prompt;
     }));
   }
@@ -974,7 +1021,7 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
     assert.equal(await form(),expected);
     const [prompt]=await shoot('给我拍张自拍。');
     assert.equal(prompt.split(expected||core.SELFIE_STYLE).length,2);
-    if(value!==near)assert.doesNotMatch(prompt,/美颜磨皮/);
+    if(value!==near)assert.doesNotMatch(prompt.replace(core.SELFIE_STYLE,''),/美颜磨皮/);
     if(value===near||value===long)assert.ok(!prompt.includes(core.SELFIE_STYLE));
   }
   assert.equal((await update({stylePrompt:long+'超'})).status,400);
@@ -1029,6 +1076,11 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
         assert.doesNotMatch(hard,/自然光|彩色/);
         assert.doesNotMatch(color,/不要|硬光|黑白|滤镜/);
         for(const prompt of [hard,color]){
+          if(format==='mixed')assert.doesNotMatch(prompt,/严格保持参考图|身份复核/);
+          else{
+            assert.match(prompt,/^严格保持参考图1对应人物的长相。/);
+            assert.equal(prompt.split('身份复核：').length,2);
+          }
           assert.match(prompt,/具体画面（模型补充）：窗边\n/);
           assert.doesNotMatch(prompt.replace('不要黑白滤镜',''),/黑白|滤镜/);
         }

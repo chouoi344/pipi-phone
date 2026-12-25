@@ -21,7 +21,7 @@ async function personaDraft({assert,click,fill,wait,evaluate,key,snap}){
   const find='Pipi.getState().rolePersonas.find(p=>p.name==="QA043 Persona")';
   await wait('!!'+find);
   const original=await evaluate(find),id=original.id;
-  assert.equal(original.prompt,'QA043 original persona');assert.equal(original.userIdentity,'');
+  assert.equal(original.prompt,'QA043 original persona');assert.equal(Object.hasOwn(original,'userIdentity'),false);
   assert.equal(await evaluate('!!document.querySelector(\'[data-rp-action="identity"]\')'),false);
   await click(action('city'));await click('#overlay [name=region][value=杭州]');
   await wait('!document.querySelector(".rp-city-sheet")');

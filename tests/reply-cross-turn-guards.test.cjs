@@ -136,15 +136,20 @@ test('空白与分隔标点均可隔开 29 条旧话，保留末尾新句和引�
     assert.equal(Text.replyGuard({role:f.role,userText:'把你刚才那几句话原样发给我',rows:f.bubbles}).clean(quoted),quoted);
   }
 });
-for(const mode of ['off','emotional'])test('旧话外加新尾句，记录、队列、实际消息与朗读一致 '+mode,async t=>{
+for(const mode of ['off','emotional'])test('文字回复只留下新尾句，旧情绪设置也不擅自朗读 '+mode,async t=>{
   const f=setup(t,[{content:'  小夏：\n'+replay+'\r\n  '+fresh}],mode);
   const {m,run,delivered}=await f.send();
   assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.status,'completed');
   assert.equal(run.answer,fresh);assert.equal(run.deliveryItems.map(item=>item.message.content).join(''),fresh);
   assert.equal(delivered.map(row=>row.content).join(''),fresh);
-  if(mode==='emotional'){
-    assert.deepEqual(f.spoken,[fresh]);assert.equal(delivered[0].meta.transcript,fresh);
-  }else{assert.deepEqual(f.spoken,[]);assert.equal(delivered.length,2);}
+  assert.deepEqual(f.spoken,[]);assert.deepEqual(delivered.map(m=>m.type),['text','text']);
+});
+test('旧情绪设置下角色选了语音，合成、队列和消息只保留新尾句',async t=>{
+  const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:replay+'\n'+fresh})]}],'emotional');
+  const {m,run,delivered}=await f.send();
+  assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.status,'completed');
+  assert.deepEqual(f.spoken,[fresh]);assert.deepEqual(run.deliveryItems.map(item=>item.message.content),[fresh]);
+  assert.deepEqual(delivered.map(row=>[row.type,row.content,row.meta.transcript]),[['voice',fresh,fresh]]);
 });
 test('独立 SQL 窗口可查已整理气泡，排除撤回、删除、失败、他人、当前目标之后的原话',async t=>{
   const f=phone(),before=f.bubbles[0];
@@ -346,10 +351,13 @@ test('纯复读语音参数不朗读、不入队、不追加聊天请求',async 
   const {run,delivered}=await f.send();
   assert.equal(f.requests.length,1);assert.deepEqual(f.spoken,[]);assert.match(run.error,/旧对白/);assert.deepEqual(delivered,[]);
 });
-test('语音合成失败只补发一次净台词，不续调索取旧对白',async t=>{
+test('语音合成失败只投递一次原话，结果反馈复读旧对白时不发出',async t=>{
   const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:'要试着发这条语音。'})]},{content:replay}],'on');
   let calls=0;t.mock.method(Providers,'speak',async()=>{calls++;throw Error('本地模拟失败');});
   const {run,delivered}=await f.send();
-  assert.equal(f.requests.length,1);assert.equal(calls,1);assert.equal(run.status,'completed');
-  assert.deepEqual(delivered.map(m=>[m.type,m.content,m.meta?.degradedFromVoice]),[['text','要试着发这条语音。',true]]);
+  const end=Date.now()+3000;
+  while(!run.feedbackFinished){assert.ok(Date.now()<end,'反馈未完成');await wait(5);}
+  assert.equal(f.requests.length,2);assert.equal(calls,1);assert.equal(run.status,'completed');
+  assert.deepEqual(delivered.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content,m.meta?.degradedFromVoice]),[['text','要试着发这条语音。',true]]);
+  assert.equal(f.s.messages.at(-1).sender,'system');assert.equal(f.s.messages.at(-1).content,'语音未发出，已改发文字');
 });

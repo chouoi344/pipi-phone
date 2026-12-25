@@ -226,7 +226,7 @@ test('本地发送在冻结前撤回不触发聊天模型和额外日程模型',
   t.after(()=>f.runtime.close());
   const schedule=t.mock.method(f.runtime,'ensureLocalSchedule',()=>assert.fail('等待期不应启动后台日程'));
   const services={
-    runtime:f.runtime,localMode:true,options:{},getMeta:()=>'',rate(){},readMeta:f.state,read:f.state,
+    runtime:f.runtime,localMode:true,options:{},getMeta:()=>'',rate(){},chatStorageLow:()=>false,readMeta:f.state,read:f.state,
     db:{prepare:()=>({get(){},run(){}})},digest:String,mutate:fn=>fn(f.state()),
     json:(_res,_code,value)=>value,stateResponse:(_req,_read,value)=>value
   };

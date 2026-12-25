@@ -60,7 +60,13 @@ test('白带、错皮肤、空控件、错误层级不能靠通过标记放行',
   assert.throws(()=>validateNav(report,'webkit'),/跳级/);
 });
 test('当前源码、组件登记和已核对计划完全一致',()=>{
-  compare(require('./acceptance-gate.cjs').inventory().plan,plan);
+  const inventory=require('./acceptance-gate.cjs').inventory();
+  compare(inventory.plan,plan);
+  const keys=require('../lib/engine/registry.cjs').modules.flatMap(m=>m.settings.map(s=>m.id+':'+s.key));
+  assert.deepEqual(inventory.catalog.schemaSettings.map(s=>s.moduleId+':'+s.key).sort(),keys.sort());
+  const switches=inventory.catalog.records.filter(r=>r.helper==='check');
+  assert.ok(switches.some(r=>r.file==='public/schedule-ui.js'&&r.arguments[1]==='enabled'));
+  assert.ok(switches.every(r=>r.arguments.length>=2),'后台检查不能当成页面开关');
 });
 test('同一上级页面中分区未切换或实际表单错误时不能放行',()=>{
   for(const [route,label,detail] of [['role-config','role-config-photo',{panels:['photo'],selected:['photo']}],

@@ -884,7 +884,7 @@
       ui.draft[key]=el.value;
     });
     const basic=root.querySelector('[data-life-scope="basic"]');
-    if(basic)window.PipiLifeBasic.bind(basic,ui,ui.data.role,()=>{ui.scroll=root.scrollTop;return load(id);});
+    if(basic)window.PipiLifeBasic.bind(basic,ui,ui.data.role);
     root.querySelectorAll('.life-feed-images').forEach(group=>{
       const buttons=[...group.querySelectorAll('[data-life-image]')];
       const images=buttons.map(button=>button.dataset.lifeImage);

@@ -23,13 +23,23 @@ test('超长列表项在可读边界切分，且网址不被切开',()=>{
   assert.ok(urlParts.some(part=>part.includes('a'.repeat(160))));
 });
 
-test('所有模式先按 Unicode 码点判断上限，超限时清理规则也不改原话',()=>{
+test('A6 只对断句规则按 Unicode 码点计数，超限整条清理，分段词仍拆开',()=>{
   const words={splitMode:'words',splitWords:'。',cleanupPattern:'，。'};
   const first='🧡'.repeat(147),text=first+'。好。';
   assert.deepEqual(split(text,words),[first,'好']);
-  for(const opts of [words,{cleanupPattern:'，。'},{cleanupPattern:'，。',sentencePattern:'.*?。'}]){
-    assert.deepEqual(split(text+'，',opts),[text+'，']);
+  assert.deepEqual(split(text+'，',words),[first,'好']);
+  for(const opts of [{cleanupPattern:'，。'},{cleanupPattern:'，。',sentencePattern:'.*?。'}]){
+    assert.deepEqual(split(text+'，',opts),[first+'好']);
   }
+  assert.deepEqual(split(text+'，'),[text+'，']);
+  assert.deepEqual(split(text+'，',{cleanupPattern:'。$'}),[text+'，']);
+});
+test('A6 长文仍遵守气泡数上限，保留引号内标点，分段词按原样匹配',()=>{
+  const first='甲'.repeat(160),opts={splitMode:'words',splitWords:'[+]\n。',maxSegments:3};
+  assert.deepEqual(split(first+'[+]“别急。等我”。快到了。',opts),[first,'“别急。等我”','快到了']);
+  const parts=split(first+'[+]乙。丙。丁。戊。己。',opts);
+  assert.equal(parts.length,3);assert.equal(parts.join(''),first+'乙丙丁戊己');
+  assert.deepEqual(split(first+'[+]乙。',{...opts,enabled:false}),[first+'[+]乙。']);
 });
 test('完整代码块独立成泡，内部空行、中文注释和引号保持原样',()=>{
   const block='\x60\x60\x60js\n// 不断句。下一句！\n\nconst text="你好。";\n\x60\x60\x60';

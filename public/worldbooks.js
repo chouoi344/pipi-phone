@@ -35,11 +35,7 @@
   function previewMacroVars() {
     const st = getState();
     const role = testRoleId ? (st?.roles || []).find(r => r.id === testRoleId) : null;
-    const card = role?.rolePersonaId && st.rolePersonas?.find(p => p.id === role.rolePersonaId);
-    return {
-      char: role ? role.name : '',
-      user: (card?.userIdentity || '').trim().split('\n',1)[0].slice(0,80),
-    };
+    return {char:role?.name||'',user:'用户'};
   }
 
   function parseKeywordsInput(raw, maxCount, caseSensitive) {
@@ -478,12 +474,12 @@
     importTicket++;
     const current = bookId ? books().find(b => b.id === bookId) : null;
     if (bookId && !current) return P().toast('这本世界书已删除');
-    const existing = current && {...current,manualRoleIds:[...(current.manualRoleIds ?? current.roleIds ?? [])]};
+    const existing = current && {...current,roleIds:[...(current.roleIds ?? [])]};
     const requestId = existing ? undefined : crypto.randomUUID();
     const friendList = roles();
     const initialAccent = existing ? (existing.accent || ACCENTS[0]) : ACCENTS[books().length % ACCENTS.length];
     const initialScope = existing ? (existing.scope || 'global') : 'global';
-    const selectedRoleSet = new Set(existing ? (existing.manualRoleIds ?? existing.roleIds ?? []) : []);
+    const selectedRoleSet = new Set(existing?.roleIds);
 
     const swatchesHtml = ACCENTS.map(color => `<button type="button" class="wb-swatch${color === initialAccent ? ' is-active' : ''}" data-wb-accent="${color}" style="--wb-swatch:${color}" aria-label="书脊颜色"></button>`).join('');
     const friendsHtml = friendList.length
@@ -525,7 +521,7 @@
         description: form.querySelector('[name=description]').value.trim(),
         accent: form.querySelector('[name=accent]').value,
         scope,
-        manualRoleIds:roleIds,
+        roleIds,
       };
       if (existing) {
         const expectedFields = {};
@@ -533,14 +529,14 @@
           if (payload[key] === (existing[key] ?? '')) delete payload[key];
           else expectedFields[key] = existing[key] ?? null;
         }
-        // Scope and manual readers are one choice. Checkbox order follows
+        // Scope and effective readers are one choice. Checkbox order follows
         // the contacts list and may differ from the original binding order.
         if (scope === initialScope && roleIds.length === selectedRoleSet.size && roleIds.every(id => selectedRoleSet.has(id))) {
           delete payload.scope;
-          delete payload.manualRoleIds;
+          delete payload.roleIds;
         } else {
           expectedFields.scope = initialScope;
-          expectedFields.manualRoleIds = existing.manualRoleIds;
+          expectedFields.roleIds = existing.roleIds;
         }
         payload.id = existing.id;
         payload.expectedFields = expectedFields;

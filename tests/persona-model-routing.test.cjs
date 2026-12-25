@@ -118,10 +118,10 @@ test('P1 全量保存删专属模型后清理好友和人设，私聊和普通�
   assert.ok(!requests.some(r=>r.id==='personal'));
   await action('rolePersona.save',{id,name:'普通编辑',syncFriends:true});
   await action('rolePersona.save',{id,modelId:'new-invalid'},400);
-  for(const invalid of ['missing','disabled','wrong-kind']){
+  for(const invalid of ['missing','wrong-kind']){
     const s=read(),friend=S.role(s,roleId),item=s.rolePersonas.find(p=>p.id===id);
-    if(invalid!=='missing')s.settings.ai.models.push({...ai.models[0],id:'old',sourceId:invalid==='wrong-kind'?'pipi-voice':'personal',model:'old-chat',
-      enabled:invalid!=='disabled',kind:invalid==='wrong-kind'?'tts':'chat'});
+    if(invalid==='wrong-kind')s.settings.ai.models.push({...ai.models[0],id:'old',sourceId:'pipi-voice',model:'old-chat',
+      enabled:true,kind:'tts'});
     friend.personaModel=true;friend.modelId=item.modelId='old';
     const shown=S.role(S.publicState(s),roleId);
     assert.equal(shown.modelId,'');assert.equal(shown.personaModel,undefined);
@@ -132,24 +132,43 @@ test('P1 全量保存删专属模型后清理好友和人设，私聊和普通�
     S.apply(s,'rolePersona.save',{id,name:'兼容编辑',...(invalid==='missing'?{}:{modelId:'old'}),syncFriends:true});
     assert.equal(item.modelId,'');assert.equal(friend.modelId,'');assert.equal(friend.personaModel,undefined);
   }
-  for(const change of [{enabled:false},{kind:'tts',capabilities:[]}]){
+  {
     const config=structuredClone(ai);
     config.models.push({...original});
     await api('/api/engine/models',{ai:config});
     await action('rolePersona.save',{id,modelId:'personal',syncFriends:true});
     assert.equal(S.role(read(),roleId).personaModel,true);
-    Object.assign(config.models.at(-1),change);
-    if(change.kind==='tts'){
-      // A direct category change on a chat source is rejected before editing any references.
-      await api('/api/engine/models',{ai:config},400);
-      assert.equal(S.role(read(),roleId).modelId,'personal');
-      config.models.at(-1).sourceId='pipi-voice';
-    }
+    Object.assign(config.models.at(-1),{kind:'tts',capabilities:[]});
+    // A direct category change on a chat source is rejected before editing any references.
+    await api('/api/engine/models',{ai:config},400);
+    assert.equal(S.role(read(),roleId).modelId,'personal');
+    config.models.at(-1).sourceId='pipi-voice';
     await api('/api/engine/models',{ai:config});
     const saved=read();
     assert.equal(S.role(saved,roleId).modelId,'');assert.equal(S.role(saved,roleId).personaModel,undefined);
     assert.equal(saved.rolePersonas.find(p=>p.id===id).modelId,'');
   }
+});
+
+test('仓库停用专属模型时私聊暂用全局，改人设不丢绑定，重新启用后自动恢复',async t=>{
+  const {roleId,id,read,requests,api,action,chat}=await fixture(t);
+  async function toggle(enabled){
+    const model=read().settings.ai.models.find(m=>m.id==='personal');
+    await api('/api/engine/models/card',{source:{id:'personal'},kind:'chat',expectedExisting:true,
+      updates:[['personal',{...model,enabled}]],expectedModels:[['personal',model]]});
+    const saved=read(),view=await api('/api/state');
+    assert.equal(saved.rolePersonas.find(p=>p.id===id).modelId,'personal');
+    assert.equal(S.role(saved,roleId).modelId,'personal');
+    assert.equal(S.role(saved,roleId).personaModel,true);
+    assert.equal(view.rolePersonas.find(p=>p.id===id).modelId,'personal');
+    assert.equal(S.role(view,roleId).modelId,enabled?'personal':'');
+  }
+  await toggle(false);
+  await action('rolePersona.save',{id,name:'小许改名',syncFriends:true});
+  await chat('personal-paused');
+  await toggle(true);
+  await chat('personal-resumed');
+  assert.deepEqual(requests.filter(r=>r.raw.includes('晚上好呀')).map(r=>r.id),['global','personal']);
 });
 
 test('无全局主模型时允许好友专属，停用后只认原 requestId，不借备用接收新消息',async t=>{
@@ -171,4 +190,9 @@ test('无全局主模型时允许好友专属，停用后只认原 requestId，�
   assert.equal(retry.code,'PROVIDER_UNCONFIGURED');
   assert.equal(read().messages.find(m=>m.id===failed.id).status,'error');
   assert.equal(requests.length,calls);
+  assert.equal(S.role(read(),roleId).modelId,'personal');
+  ai.models.find(m=>m.id==='personal').enabled=true;
+  await api('/api/engine/models',{ai});
+  await chat('recovered-with-personal');
+  assert.deepEqual(requests.slice(calls).map(r=>r.id),['personal']);
 });

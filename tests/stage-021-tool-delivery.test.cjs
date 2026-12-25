@@ -62,7 +62,8 @@ test('detached send_photo with memory enabled defers memory-extract until photo 
   const model=(id,modelName,kind)=>({id,sourceId:kind,model:modelName,kind,capabilities:kind==='chat'?['text','tool_use']:[],maxContextTokens:128000,temperature:null,maxTokens:null,timeoutSeconds:5,extraBody:{}});
   M.save(state,{sources:[...ai.sources,...['chat','image'].map(kind=>({id:kind,kind,name:'Loopback',baseUrl,key:'TEST_KEY',builtin:false}))],models:[model('chat','chat','chat'),model('img_sunburst','gpt-image-2.5-sunburst','image')],assign:{...ai.assign,chat:'chat',image:'img_sunburst'}});
   const getState=()=>structuredClone(state),mutate=fn=>{const next=structuredClone(state),value=fn(next);state=next;return {state:getState(),value};};
-  runtime=Runtime.create({getState,mutate,dataDir});
+  let clock=Date.now();
+  runtime=Runtime.create({getState,mutate,dataDir,now:()=>clock});
 
   const userMsg=mutate(s=>S.message(s,S.role(s,roleId),'user','给我发一张自拍','text',{status:'pending'})).value;
   runtime.enqueue(roleId,userMsg.id);
@@ -76,9 +77,12 @@ test('detached send_photo with memory enabled defers memory-extract until photo 
 
   pendingImages[0]();
   await until(()=>state.messages.some(m=>m.roleId===roleId&&m.type==='image'),'selfie image delivered');
+  await until(()=>!runtime.backgroundBusy,'photo delivery completes');
+  assert.equal(extractCalls,0);
+  clock+=30000;await runtime.tick();
   await until(()=>!runtime.backgroundBusy,'background memory-extract finishes after photo');
   assert.equal(state.messages.filter(m=>m.roleId===roleId&&m.type==='image').length,1);
-  assert.ok(extractCalls>=1,'memory-extract runs cleanly after photo delivery');
+  assert.equal(extractCalls,1,'memory-extract runs once after photo delivery and idle time');
   const runs=Object.values(E.data(state).runs);
   assert.ok(runs.every(run=>(run.photoJobs||[]).every(job=>job.status==='completed')));
 });

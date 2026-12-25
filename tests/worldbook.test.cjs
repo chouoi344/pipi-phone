@@ -226,13 +226,13 @@ test('worldbook v2 architecture: cache-safe defaults, {{char}}/{{user}} macros, 
   const wbHit=WB.resolveForRole(s,role.id,{messages:[{type:'text',content:'晚上去林晚的书店坐坐'}],maxContextTokens:8000});
   // Triggering a default keyword entry MUST keep messages[0] byte-identical for KV prefix caching!
   assert.equal(Pipeline.system(s,role,{worldbook:wbIdle}).content,Pipeline.system(s,role,{worldbook:wbHit}).content);
-  assert.match(wbHit.afterChar,/林晚和小鱼住在海边。/);
-  assert.match(wbHit.beforeRecent,/林晚在老街开了书店，常给小鱼留热可可。/);
+  assert.match(wbHit.afterChar,/林晚和用户住在海边。/);
+  assert.match(wbHit.beforeRecent,/林晚在老街开了书店，常给用户留热可可。/);
   assert.doesNotMatch(wbHit.beforeRecent,/私密备注/);
 
   // Moments also expands {{char}}/{{user}}
   S.apply(s,'worldbook.settings.save',{affectMoments:true});
-  assert.match(WB.resolveForMoments(s,role.id),/林晚和小鱼住在海边。/);
+  assert.match(WB.resolveForMoments(s,role.id),/林晚和用户住在海边。/);
 
   // Bidirectional recursion: preventRecursion blocks outbound, excludeRecursion blocks inbound, titles never trigger
   S.apply(s,'worldbook.settings.save',{recursive:true});

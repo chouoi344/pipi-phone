@@ -46,7 +46,7 @@ test('proxy address resolution trusts only the immediate peer, then walks the ch
 test('proxy setup requires only a password and uses HTTPS cookies; status publishes account capabilities',async t=>{
   const f=await fixture(t,{trustProxy:'loopback'}),a=f.device();
   const status=ok(await a.request('/api/status'));
-  assert.equal(Object.hasOwn(status,'setupTokenRequired'),false);for(const key of ['accountSecurity','momentExclusions'])assert.equal(status[key],true);assert.equal(status.messageLimit,50000);
+  assert.equal(Object.hasOwn(status,'setupTokenRequired'),false);for(const key of ['accountSecurity','momentExclusions'])assert.equal(status[key],true);assert.equal(status.messageLimit,null);
   const setup=await a.request('/api/setup',{password:PASSWORD},{'X-Forwarded-Proto':'https','X-Forwarded-For':'198.51.100.2'});
   ok(setup);assert.match(setup.headers.get('set-cookie'),/; Secure$/);assert.match(setup.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
   const logout=await a.request('/api/logout',{}, {'X-Forwarded-Proto':'https'});ok(logout);assert.match(logout.headers.get('set-cookie'),/Max-Age=0; Secure/);

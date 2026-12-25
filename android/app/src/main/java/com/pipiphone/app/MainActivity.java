@@ -108,6 +108,8 @@ public class MainActivity extends Activity {
     private volatile AssetBundle assets;
     private MediaDiskCache mediaCache;
     private int documentGeneration, initializingDocument=-1;
+    private Runnable entryRetry;
+    private int entryRetryCount;
     private WebMessagePort sessionPort;
     private final NativeHostBridge nativeHost = new NativeHostBridge(new NativeHostBridge.Host() {
         @Override public void emit(JSONObject event) { postNativeEvent(event); applyInsets(); }
@@ -667,6 +669,8 @@ public class MainActivity extends Activity {
 
     private void connect(Bundle savedState, boolean enterChats) {
         if (!WebViewCompatibility.allow(this, web, () -> connect(savedState, enterChats))) return;
+        cancelEntryRetry();
+        entryRetryCount=0;
         final int generation = ++connectionGeneration;
         final TrustedOrigin destination = origin;
         pageReady = false; hideError();
@@ -1156,6 +1160,7 @@ public class MainActivity extends Activity {
             return routeNavigation(Uri.parse(url),true,true);
         }
         @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon) {
+            cancelEntryRetry();
             handler.removeCallbacks(pendingRevealFallback);
             closeSessionPort();documentGeneration++;
             mediaGeneration++;mediaNetworkReady=false;pendingFeedConnected=false;
@@ -1181,6 +1186,7 @@ public class MainActivity extends Activity {
             installNativeRecordingToken(view, url);
         }
         @Override public void onPageFinished(WebView view,String url) {
+            if (entryRetry!=null || view!=web) return;
             connectionLine.setVisibility(View.GONE);
             if(view==web && view.getAlpha()<1f){
                 handler.removeCallbacks(pendingRevealFallback);
@@ -1206,6 +1212,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 recoveringRenderer = false;
+                entryRetryCount=0;
                 pageReady = true;
                 appUpdater.onPageReady();
                 if (assets != null && assets.allowsBusiness()) {
@@ -1222,12 +1229,20 @@ public class MainActivity extends Activity {
             });
         }
         @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
-            if (request.isForMainFrame()) showError("连接失败：" + error.getDescription());
+            if (view!=web || !request.isForMainFrame()) return;
+            int code=error.getErrorCode();
+            if ((code==ERROR_CONNECT || code==ERROR_TIMEOUT || code==ERROR_IO || code==ERROR_HOST_LOOKUP)
+                    && retryEntry(request)) return;
+            showError("连接失败：" + error.getDescription());
         }
         @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse error) {
             if (!AppMode.isLocal(MainActivity.this) && origin.owns(request.getUrl()) && (error.getStatusCode() == 403 || error.getStatusCode() == 404 || error.getStatusCode() == 410)) { Uri uri=request.getUrl();mediaCache.remove(MediaDiskCache.requestKey(uri.getPath(),uri.getEncodedPath(),uri.getEncodedQuery(),uri.getFragment())); }
-            if (request.isForMainFrame() && error.getStatusCode() >= 400)
-                showError("服务器返回 " + error.getStatusCode() + "，请检查连接地址");
+            if (view!=web || !request.isForMainFrame()) return;
+            int status=error.getStatusCode();
+            if ((status==502 || status==503 || status==504)
+                    && (error.getResponseHeaders()==null || error.getResponseHeaders().keySet().stream().noneMatch("Retry-After"::equalsIgnoreCase))
+                    && retryEntry(request)) return;
+            if (status>=400) showError("服务器返回 " + status + "，请检查连接地址");
         }
         @Override public void onReceivedSslError(WebView view,SslErrorHandler action,SslError error) {
             action.cancel(); showError("服务器 HTTPS 证书不受信任，请修复证书后重试");
@@ -2036,6 +2051,11 @@ public class MainActivity extends Activity {
         if (AppMode.isLocal(this)) ModeSessionCookies.saveLocalSession(this, origin.value);
         final int generation = ++loginGeneration;
         form.setBusy(true);
+        attemptLogin(form,generation,next,password,notifications,true);
+    }
+
+    private void attemptLogin(FirstConnectionForm form,int generation,TrustedOrigin next,String password,
+                              boolean notifications,boolean firstAttempt) {
         runWork(() -> {
             try {
                 ServerLogin.Session session = ServerLogin.login(next,password);
@@ -2060,6 +2080,15 @@ public class MainActivity extends Activity {
             } catch (ServerLogin.Failure error) {
                 handler.post(() -> {
                     if (!currentLogin(form,generation)) return;
+                    if (firstAttempt && error.retryBeforeWrite && !paused) {
+                        handler.postDelayed(() -> {
+                            if (!currentLogin(form,generation)) return;
+                            if (paused) {
+                                form.setBusy(false); form.showError(error.field,error.getMessage());
+                            } else attemptLogin(form,generation,next,password,notifications,false);
+                        },500);
+                        return;
+                    }
                     form.setBusy(false); form.showError(error.field,error.getMessage());
                 });
             }
@@ -2259,6 +2288,12 @@ public class MainActivity extends Activity {
         super.onResume();LocalNodeServer.setForeground(true);paused=false;clearRootBackHint();appUpdater.setVisible(true);
         if (AppMode.isLocal(this) && !localStartPending) startLocalNode(false);
         web.onResume();
+        if (entryRetry!=null) {
+            handler.removeCallbacks(entryRetry);
+            handler.post(entryRetry);
+        } else if (pageReady && errorPanel==null && !AppMode.isLocal(this) && origin.isAppPage(web.getUrl())) {
+            postNativeEvent(NativeHostBridge.event("resume"));
+        }
         if(surface!=null)surface.requestApplyInsets();
         applyStatusBarAppearance();
         if(voicePlayer!=null)voicePlayer.onForeground();
@@ -2268,6 +2303,7 @@ public class MainActivity extends Activity {
         if (pageReady && origin.isAppPage(web.getUrl()) && assets != null && assets.allowsBusiness()) { PhoneNotifications.resumeAfterLogin(this); updateSettingsStatus(); }
     }
     @Override protected void onPause() {
+        if (entryRetry!=null) handler.removeCallbacks(entryRetry);
         LocalNodeServer.setForeground(false);
         clearRootBackHint();
         pendingFeedConnected=false;
@@ -2312,6 +2348,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onDestroy() {
+        cancelEntryRetry();
         discardCameraOutput(takeCameraOutput());
         if (imeLayoutListener != null) {
             View decor = getWindow() != null ? getWindow().getDecorView() : null;
@@ -2559,7 +2596,31 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Only retry a failed entry document, never login, API calls, or an active chat.
+    private boolean retryEntry(WebResourceRequest request) {
+        String url=request.getUrl().toString();
+        if (pageReady || errorPanel!=null || AppMode.isLocal(this) || !"GET".equals(request.getMethod())
+                || !origin.isAppPage(url) || !(url.equals(origin.value+"/") || url.equals(origin.value+"/?android_entry=chats"))) return false;
+        if (entryRetry!=null) return true;
+        if (entryRetryCount>=2) return false;
+        int generation=connectionGeneration,document=documentGeneration;
+        entryRetryCount++;
+        entryRetry=()->{
+            if (paused) return;
+            entryRetry=null;
+            if (isDestroyed() || isFinishing() || generation!=connectionGeneration || document!=documentGeneration
+                    || pageReady || errorPanel!=null || AppMode.isLocal(this) || !origin.isAppPage(url)) return;
+            web.loadUrl(url);
+        };
+        if (!paused) handler.postDelayed(entryRetry,entryRetryCount==1?1000:3000);
+        return true;
+    }
+    private void cancelEntryRetry() {
+        if (entryRetry!=null) handler.removeCallbacks(entryRetry);
+        entryRetry=null;
+    }
     private void showError(String message) {
+        cancelEntryRetry();
         handler.removeCallbacks(pendingRevealFallback);
         removeLocalStartup();
         connectionLine.setVisibility(View.GONE);hideError();

@@ -2,6 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
+const {mock}=require('node:test'),Runtime=require('../lib/engine/runtime.cjs');
 const {createApp}=require('../server.cjs'),S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),Stored=require('./fixtures/stored-state.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
 const output=path.resolve(process.env.PIPI_VALIDATION_DIR||path.join(__dirname,'../test-results/web-notifications'));
 const turn=page=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -10,7 +11,14 @@ async function run(browser,width){
   for(const module of R.modules)if(module.settings.some(field=>field.key==='enabled'))R.apply(initial,module.id,{enabled:false});
   for(const name of ['网页通知甲','网页通知乙'])S.apply(initial,'role.save',{name,outreachEnabled:false,momentsAutoEnabled:false,voiceMode:'off'});
   initial.settings.modules.outreach={quietHoursEnabled:true,quietStart:'00:00',quietEnd:'23:59'};
-  const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;
+  // A raw SQLite update bypasses the running server's message cache and
+  // revision journal. Use the same write path as the app for these arrivals.
+  const create=Runtime.create;
+  let live,app;
+  const capture=mock.method(Runtime,'create',options=>{live=options;return create(options);});
+  try{app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});}
+  finally{capture.mock.restore();}
+  await app.listen();const origin='http://127.0.0.1:'+app.server.address().port;
   const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'}),page=await context.newPage(),errors=[],result={width,dataDir,realNotificationAPI:true,realServiceWorker:true,osToastAndTrayClick:false};
   page.on('pageerror',error=>errors.push(error.stack||error.message));
   page.setDefaultTimeout(8000);
@@ -27,8 +35,11 @@ async function run(browser,width){
   const auth=await(await context.request.post(origin+'/api/setup',{headers:{Origin:origin},data:{displayName:'网页通知验收',password:'Web-notification-isolated-2026'}})).json(),ids=auth.state.roles.map(role=>role.id);
   let emitted=0;
   async function emit(roleId,pages=[page],copy='真实Chrome通知验收 '+ ++emitted){
-    const state=Stored.readState(app.db),role=state.roles.find(role=>role.id===roleId),message=S.message(state,role,'assistant',copy);
-    require('../lib/state/messages.cjs').incrementUnread(role);state.revision++;Stored.writeState(app.db,state);
+    const {state,value:message}=live.mutate(draft=>{
+      const role=draft.roles.find(r=>r.id===roleId),incoming=S.message(draft,role,'assistant',copy);
+      require('../lib/state/messages.cjs').incrementUnread(role);
+      return incoming;
+    });
     await Promise.all(pages.map(tab=>tab.evaluate(next=>Pipi.receiveState(next),S.publicState(state))));return {id:message.id,roleId,content:copy};
   }
   async function closeNotifications(){await page.evaluate(async()=>{for(const notification of await (await navigator.serviceWorker.ready).getNotifications())notification.close();});}
@@ -54,8 +65,10 @@ async function run(browser,width){
   const readReceipt=id=>page.waitForResponse(response=>{
     if(!response.url().endsWith('/api/action')||response.request().method()!=='POST')return false;
     const body=response.request().postDataJSON();
-    return body.type==='conversation.read'&&body.payload.roleId===id&&response.status()===200;
-  });
+    if(body.type!=='conversation.read'||body.payload.roleId!==id)return false;
+    console.log('Read receipt',width,response.status());
+    return response.status()!==429;
+  },{timeout:30000}).then(response=>assert.equal(response.status(),200));
   // A read response can reach Playwright before its state reaches the app. Don't race the next direct database write against that render.
   async function waitForRead(id){
     const revision=Stored.readState(app.db).revision;
@@ -138,7 +151,11 @@ async function run(browser,width){
     assert.deepEqual(result.nativeIsolation,{calls:0,title:'屁屁机',preferences:null,last:null});result.nativeHidden=true;
     await nativeContext.close();assert.deepEqual(errors,[]);result.errors=errors;return result;
   }catch(error){await page.screenshot({path:path.join(output,width+'-failure.png')});await fs.writeFile(path.join(output,width+'-failure.json'),JSON.stringify({error:error.stack,result,errors,body:await page.locator('body').innerText()},null,2));throw error;}
-  finally{await context.close();await app.close();}
+  finally{
+    await context.close();await app.close();
+    assert.equal(path.dirname(dataDir),output);assert.match(path.basename(dataDir),/^data-[a-zA-Z0-9]{6}$/);
+    await fs.rm(dataDir,{recursive:true,maxRetries:3});
+  }
 }
 // Headless Windows has no OS notification tray. Use Chrome's own manager so getNotifications()
 // can inspect delivered cards. Leave the system tray/lock screen for device testing.

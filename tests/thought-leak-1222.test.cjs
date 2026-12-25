@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),http=requir
 const S=require('../lib/state.cjs'),Registry=require('../lib/engine/registry.cjs'),R=require('../lib/engine/response.cjs');
 const Models=require('../lib/engine/models.cjs'),Catalog=require('../lib/engine/model-catalog.cjs'),Providers=require('../lib/providers.cjs');
 const A=require('../lib/engine/actions.cjs'),Parser=require('../lib/provider-chat-stream.cjs'),ModelTest=require('../lib/engine/model-test.cjs');
-const {fixture}=require('./reply-model-fixture.cjs');
+const {fixture,streamingModelApi}=require('./reply-model-fixture.cjs');
 
 const EN='**Considering the Greeting**\n\nI\'m looking at how a casual morning message lands here.\n\n';
 const CN='用户在打招呼，我需要用角色的语气简短回应，不要太热情。\n\n';
@@ -26,9 +26,9 @@ async function relay(t,reply){
     models:[{id:'main',sourceId:'src',model:'gemini-3.8-flash',kind:'chat',capabilities:['text'],maxContextTokens:128000,extraBody:{}}],assign:{chat:'main',chatFallbacks:[]}};
   return {s,role:s.roles[0],hits:()=>hits};
 }
-function chat(t,s,role){
+function chat(t,s,role,modelApi){
   Registry.apply(s,'waiting',{enabled:false});Registry.apply(s,'segments',{minSeconds:0,maxSeconds:0});
-  const runtime=require('../lib/engine/runtime.cjs').create({roleId:role.id,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),settings:Registry.values(s,'actions'),signal:new AbortController().signal});
+  const runtime=require('../lib/engine/runtime.cjs').create({roleId:role.id,modelApi,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),settings:Registry.values(s,'actions'),signal:new AbortController().signal});
   t.after(()=>runtime.close());
   return async text=>{
     const row=S.message(s,role,'user',text,'text',{status:'pending'});runtime.enqueue(role.id,row.id);
@@ -39,18 +39,33 @@ function chat(t,s,role){
 const bubbles=s=>s.messages.filter(m=>m.sender==='assistant').map(m=>m.content);
 
 for(const [name,reply] of Object.entries({
+  '非流式独立思考字段':json(200,{choices:[{message:{reasoning_content:EN,content:'早啊'},finish_reason:'stop'}]}),
+  '非流式正文中夹有草稿':json(200,{choices:[{message:{content:'<think>'+EN+'</think>早啊'},finish_reason:'stop'}]}),
   'Gemini 旁注标记':sse(delta({role:'assistant',content:EN,extra_content:flag}),delta({content:'早啊'}),delta({},'stop')),
   '布尔标记':sse(delta({content:EN,thought:true}),delta({content:'早啊'}),delta({},'stop')),
-  '没有标记的英文思考':sse(delta({content:EN}),delta({content:'早啊'}),delta({},'stop')),
-  '没有标记的中文思考':sse(delta({content:CN+'早啊'}),delta({},'stop'))
+  '英文草稿和正文有明确边界':sse(delta({content:'<think>'+EN+'</think>'}),delta({content:'早啊'}),delta({},'stop')),
+  '中文草稿和正文有明确边界':sse(delta({content:'（内部草稿）'+CN+'正式回复：早啊'}),delta({},'stop'))
 }))test('中转站把思考混进正文时气泡只剩回复：'+name,async t=>{
-  const f=await relay(t,reply),row=await chat(t,f.s,f.role)('早');
+  const f=await relay(t,reply),row=await chat(t,f.s,f.role,reply.type==='text/event-stream'?streamingModelApi:undefined)('早');
   assert.equal(row.status,'sent',row.error);assert.deepEqual(bubbles(f.s),['早啊']);assert.equal(f.hits(),1);
+});
+
+test('A7 中转站只给出角色指令和无标记的尾句时不猜着拆分，也不重新请求',async t=>{
+  const f=await relay(t,sse(delta({content:CN}),delta({content:'早啊，吃了吗？'}),delta({},'stop')));
+  const row=await chat(t,f.s,f.role,streamingModelApi)('早');
+  assert.equal(row.status,'error');assert.deepEqual(bubbles(f.s),[]);assert.equal(f.hits(),1);
+});
+test('A7 双语普通段落和空行没有明确分界时，保留原文',async t=>{
+  const f=await relay(t,sse(delta({content:EN}),delta({content:'早啊'}),delta({},'stop')));
+  const row=await chat(t,f.s,f.role,streamingModelApi)('早');
+  assert.equal(row.status,'sent',row.error);
+  assert.equal(bubbles(f.s).join('').replace(/\s/g,''),(EN+'早啊').replace(/\s/g,''));
+  assert.equal(f.hits(),1);
 });
 
 test('只有思考没有正文时如实报错，不当成消息发出',async t=>{
   for(const [finish,wanted] of [['stop',/没有可用正文/],['length',/思考耗尽了最大回复长度/]])await t.test(finish,async t=>{
-    const f=await relay(t,sse(delta({content:EN,extra_content:flag}),delta({},finish))),row=await chat(t,f.s,f.role)('早');
+    const f=await relay(t,sse(delta({content:EN,extra_content:flag}),delta({},finish))),row=await chat(t,f.s,f.role,streamingModelApi)('早');
     assert.equal(row.status,'error');assert.match(row.error,wanted);assert.deepEqual(bubbles(f.s),[]);
   });
 });
@@ -89,17 +104,17 @@ test('角色的正常台词一个字都不删',()=>{
     assert.equal(R.dialogueText(text,undefined,{chatDraft:true}),text);
 });
 
-test('没有标记的思考只删开头那段，未确认是普通中文聊天时原样保留',()=>{
-  for(const [text,wanted] of [[EN+'早啊，刚醒。','早啊，刚醒。'],[CN+'早啊\n刚醒','早啊\n刚醒'],
-    ["The user is asking what I'm doing. I should answer in character.\n\nHey~\n早啊",'Hey~\n早啊'],
-    ['用户发来一句早安。\n1. 角色刚睡醒，应该慵懒\n2. 回复要简短\n\n早啊','早啊']]){
-    assert.equal(R.dialogueText(text,undefined,{chatDraft:true}),wanted);
-    if(text.startsWith(EN)||text.startsWith(CN))assert.equal(R.dialogueText(text),text);
+test('A7 标题、语言变化和空行不授权截取后一段作为角色台词',()=>{
+  // A plausible bilingual paragraph is not a protocol. Preserve it exactly.
+  for(const text of [EN+'早啊，刚醒。','**Planning a holiday**\n\nI need to take a break.\n\n我们去海边吧。']){
+    for(const chatDraft of [true,false])assert.equal(R.dialogueText(text,undefined,{chatDraft}),text);
   }
-  assert.equal(R.draftHead(EN),0,'后面没有中文回复时不动');
-  for(const [prompt,said,wanted] of [['温柔的朋友','早安',true],['用英语和我对话','早安',false],['朋友','good morning my dear',false],
-    ['朋友','帮我翻译一下',false],['朋友','你的人设是什么',false],['朋友','帮我写封英文邮件',false],['朋友','？',false]])
-    assert.equal(R.chatDraft({prompt},[said]),wanted,prompt+' / '+said);
+  // Strong, unresolved role instructions cannot donate an arbitrary tail.
+  for(const raw of [CN+'早啊\n刚醒',"The user is asking what I'm doing. I should answer in character.\n\nHey~\n早啊"]){
+    assert.equal(R.dialogueText(raw),'');
+    assert.equal(R.dialogueText(raw,undefined,{partial:true}),'');
+  }
+  assert.equal(R.dialogueText('【内部草稿】用户发来一句早安。\n1. 角色刚睡醒，应该慵懒\n2. 回复要简短\n\n【最终回复】早啊'),'早啊');
 });
 
 test('旧版本存下的思考气泡不再带给模型，聊天记录本身不改',async t=>{
@@ -116,7 +131,7 @@ test('旧版本存下的思考气泡不再带给模型，聊天记录本身不�
 });
 
 test('发语音和发朋友圈时，混入开头的思考不会被念出或发出',async t=>{
-  for(const lead of [EN,CN,'<details><summary>思考过程</summary>\n'+CN+'</details>\n']){
+  for(const lead of ['<think>'+EN+'</think>','（内部草稿）'+CN+'正式回复：','<details><summary>思考过程</summary>\n'+CN+'</details>\n']){
     const s=S.initial();S.apply(s,'role.save',{name:'好友',prompt:'楼下花店的店员'});Registry.ensure(s);const role=s.roles[0];
     S.message(s,role,'user','早安','text',{status:'sent'});
     const ctx={roleId:role.id,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),settings:Registry.values(s,'actions'),signal:new AbortController().signal};
@@ -129,12 +144,12 @@ test('发语音和发朋友圈时，混入开头的思考不会被念出或发�
 });
 
 test('回复还在生成时，临时预览不显示开头的思考草稿',async t=>{
-  const preview=text=>R.dialogueText(text,undefined,{truncated:true,chatDraft:'partial'});
-  assert.equal(preview('**Considering the Greeting**\n\nI\'m looking at how'),'');
-  assert.equal(preview('The user said hi. I should'),'');
+  const preview=text=>R.dialogueText(text,undefined,{truncated:true,partial:true});
+  assert.equal(preview('<think>**Considering the Greeting**\n\nI\'m looking at how'),'');
+  assert.equal(preview('（内部草稿）The user said hi. I should'),'');
   assert.equal(preview('用户在打招呼，我需要用角色的语气简短回应'),'');
   assert.equal(preview('I am thinking about you.'),'I am thinking about you.');
-  assert.equal(preview(EN+'早啊'),'早啊');
+  assert.equal(preview('<think>'+EN+'</think>早啊'),'早啊');
   const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(':memory:');
   db.exec('CREATE TABLE chat_receipts(id TEXT PRIMARY KEY)');
   const rows=new Map(),published=[];t.after(()=>db.close());
@@ -142,9 +157,9 @@ test('回复还在生成时，临时预览不显示开头的思考草稿',async 
     getMessage:id=>rows.get(id)});
   const m={id:'m1',roleId:'r1',sender:'assistant',type:'text',content:''};rows.set(m.id,m);
   const run=store.start(m,'c1','u'),stream=store.begin([m.id],new AbortController().signal);
-  stream.observe({type:'text',text:'**Considering the Greeting**\n\nI\'m looking at'});
+  stream.observe({type:'text',text:'<think>**Considering the Greeting**\n\nI\'m looking at'});
   await new Promise(resolve=>setTimeout(resolve,500));assert.equal(store.snapshot(store.active(m.id)).content,'');
-  stream.observe({type:'text',text:' a morning message.\n\n早啊'});
+  stream.observe({type:'text',text:' a morning message.\n\n</think>早啊'});
   await new Promise(resolve=>setTimeout(resolve,500));assert.equal(store.snapshot(store.active(m.id)).content,'早啊');
   stream.close();
 });

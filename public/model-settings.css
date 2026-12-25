@@ -500,8 +500,6 @@ html[data-skin] body #view .model-repo .edit-field-picker .pipi-picker-trigger .
 .model-ui .edit-field-select select{display:block;width:100%;min-height:40px;margin-top:6px;padding:6px 10px;border:1px solid var(--pt-line);border-radius:8px;background:var(--repo-field,#f5f6f8);color:var(--pt-ink);font-size:15px}
 .model-ui .provider-preview-box{padding:8px 0 10px;border-bottom:var(--model-divider)}
 .model-ui .provider-preview-box[hidden]{display:none!important}
-.model-ui .provider-url-preview{margin:0;font-size:12px;line-height:1.5;color:var(--pt-secondary);overflow-wrap:anywhere}
-.model-ui .provider-url-preview code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;color:var(--pt-ink);background:var(--repo-field,#f5f6f8);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
 .model-ui .provider-url-tip{margin:6px 0 0;font-size:12px;line-height:1.5;color:#8a5a10}
 .model-ui .provider-url-fix{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:8px;padding:9px 11px;border:1px solid #f0b264;border-radius:10px;background:#fff4e5;color:#8c4500;font-size:12.5px;line-height:1.5}
 .model-ui .provider-url-fix-text{flex:1 1 180px;min-width:0;overflow-wrap:anywhere;margin-right:8px}

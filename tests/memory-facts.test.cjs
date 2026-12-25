@@ -299,6 +299,25 @@ test('同主体住所和职业以明确新证据替代，锁卡及可并存偏�
   assert.ok(f.cards().some(c=>c.content==='用户喜欢狗'));
 });
 
+for(const disk of [false,true])test('来源与事实主体分开核对，单次提炼保留有依据的记忆和画像 disk='+disk,async t=>{
+  const f=fixture(t,disk);f.role.name='林舟';
+  const role=S.message(f.s,f.role,'assistant','我最喜欢蓝色。');
+  const friend=f.user('朋友小夏喜欢粉色，不是我。'),me=f.user('我喜欢绿色。');
+  const profile=(value,m)=>({section:'preferences',field:'颜色',value,sourceMessageIds:[m.id]});
+  await f.extract([linked('用户最喜欢蓝色',role),linked('用户喜欢粉色',friend),
+    {...linked('林舟最喜欢蓝色',role),subject:'role'},
+    {...linked('朋友小夏喜欢粉色',friend),subject:'other'},linked('用户喜欢绿色',me),
+    {...linked('用户喜欢绿色茶杯',me),subject:'other'},
+    {content:'用户喜欢紫色',subject:'user',sourceMessageIds:['unknown']}],
+    [profile('粉色',friend),profile('蓝色',role),profile('绿色',me)]);
+  assert.equal(f.calls(),1);
+  assert.deepEqual(f.cards().map(c=>c.content).sort(),['林舟最喜欢蓝色','朋友小夏喜欢粉色','用户喜欢绿色'].sort());
+  assert.doesNotMatch(f.profile(),/粉色|蓝色/);assert.match(f.profile(),/绿色/);
+  assert.equal((await f.save('用户喜欢粉色',friend)).saved,false);
+  const both=f.user('我朋友小夏喜欢苹果，我也喜欢苹果。');
+  assert.equal((await f.save('用户喜欢苹果',both)).saved,true);
+});
+
 test('失败旧批补扫不能覆盖同好友更晚的单值证据',async t=>{
   const f=fixture(t);
   const early=f.user('我住在南京'),late=f.user('我现在住在武汉');

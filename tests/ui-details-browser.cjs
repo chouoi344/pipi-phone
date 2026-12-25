@@ -159,9 +159,9 @@ test('单页排版、提示与未开放入口 · 隔离账号，禁用模型请�
       await (await download).delete();
 
       await show('chat-info',role.id);
-      await wait('#view [data-action=coming-strong-alert]');
-      assert.match(await text('#view [data-action=coming-strong-alert]'),/强提醒/);
-      await shot('strong');
+      await wait('#view [data-action=toggle-pin]');
+      assert.doesNotMatch(await text('#view'),/强提醒/);
+      await shot('chat-info');
       await show('chat-search',role.id);
       for(const [id,label] of [['file','文件'],['mini','小程序']]){
         const control='#view [data-action=coming-search-'+id+']';

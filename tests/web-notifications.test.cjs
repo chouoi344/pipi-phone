@@ -13,6 +13,7 @@ function fixture(options={}){
   window.isSecureContext=options.secure!==false;
   if(options.notification!==false)window.Notification=Notification;
   window.focus=()=>{focused=true;window.emit('focus');};
+  window.PipiPageState={openChat:roleId=>{opens.push(roleId);return true;}};
   const navigator={userAgent:options.native?'Chrome PipiPhoneAndroid/1.0':'Chrome'};
   if(options.serviceWorker)navigator.serviceWorker=options.serviceWorker;if(options.locks)navigator.locks=options.locks;
   const context={window,document,navigator,indexedDB:options.indexedDB,localStorage:{getItem:key=>storage.get(key)||null,setItem(key,value){if(options.quota)throw Error('quota');writes.push({key,value});storage.set(key,value);},removeItem:key=>storage.delete(key)},console:{warn:(...args)=>warnings.push(args),error:(...args)=>errors.push(args)},setTimeout:()=>1,clearTimeout(){}};

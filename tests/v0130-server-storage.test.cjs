@@ -60,16 +60,16 @@ function captureErrors(t){
   return errors;
 }
 
-test('L1: over-limit message counts allow shrink and error updates but reject further growth in Chinese',()=>{
+test('L1: message history can grow beyond 50,000 without affecting other limits',()=>{
   const s=S.initial();s.messages=Array.from({length:50001},()=>({status:'pending'}));
   S.limitBaseline(s,Buffer.byteLength(JSON.stringify(s)));
   s.messages[0].status='error';s.messages[0].error='请求失败';
   assert.doesNotThrow(()=>S.limit(s));
   s.messages.pop();assert.doesNotThrow(()=>S.limit(s));
   s.messages.push({},{ });
-  assert.throws(()=>S.limit(s),error=>error.status===413&&error.code==='LIMIT'&&error.message==='消息已达数量上限（50,000条），请在聊天信息中清空不需要的聊天记录后再试');
+  assert.doesNotThrow(()=>S.limit(s));
   assert.equal(JSON.stringify(s).includes('pipi.limitBaseline'),false);
-  assert.throws(()=>S.limit({...s}),/消息已达数量上限/);
+  assert.doesNotThrow(()=>S.limit({...s}));
 });
 
 test('L1: documents already over 64 MB can remain unchanged or shrink, but cannot exceed their stored baseline',()=>{
@@ -159,7 +159,7 @@ test('S1/S6/S10: since responses skip unchanged documents, changed revisions ret
   assert.deepEqual((await f.request('/api/state?since=88')).value,{revision:88,unchanged:true});
 });
 
-test('S1/L1: server mutations can update and shrink an existing document above its message-count limit',async t=>{
+test('S1/L1: server mutations can update and shrink an existing document above the former message-count limit',async t=>{
   const f=await fixture(t,{nativeHTTP:true,initialState:()=>{
     const s=stateWithRoles();
     s.messages=Array.from({length:50002},(_,i)=>({id:'old-'+i,roleId:s.roles[0].id,sender:'user',type:'text',status:'sent',content:'旧消息',createdAt:i+1}));

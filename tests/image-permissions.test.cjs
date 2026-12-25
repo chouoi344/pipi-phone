@@ -67,7 +67,7 @@ test('普通生图误选自拍时附加脸部参考图和锁脸指令，画猫�
   const ctx=fixture();Object.assign(ctx.getState().roles[0],{faceReferences:faces,appearancePrompt:'黑短发微卷'});
   await R.executeTool('send_photo',{mode:'scene',description:prompt},ctx);
  }
- assert.deepEqual(seen[0].references,faces);assert.match(seen[0].prompt,/提供角色的脸型、五官比例和相对位置/);assert.match(seen[0].prompt,/黑短发微卷/);
+ assert.deepEqual(seen[0].references,faces);assert.match(seen[0].prompt,/以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色/);assert.match(seen[0].prompt,/黑短发微卷/);
  assert.deepEqual(seen[1].references,[]);assert.deepEqual(seen[2].references,[]);
 });
 
@@ -226,8 +226,8 @@ test('两组参考图 0–3 张的所有组合按实际编号分工，空值和�
    assert.deepEqual(shot.references,[...face,...body]);
    assert.deepEqual(shot.faceIndices,face.map((_,i)=>i+1));
    assert.equal(shot.referenceRoles.length,f+b);
-   assert.equal(shot.prompt.includes('【出镜人物】参考图1'),!!f);
-   assert.equal(shot.prompt.includes('正面特征与面部比例'),!!f);
+   assert.equal(shot.prompt.includes('严格保持参考图1'),!!f);
+   assert.equal(shot.prompt.includes('主脸锚点'),!!f);
    assert.doesNotMatch(shot.prompt,/undefined|null|参考图0/);
    shot.referenceRoles.forEach((text,i)=>{
     assert.ok(text.startsWith(i<f?'角色身份':'角色体态'));
@@ -236,10 +236,10 @@ test('两组参考图 0–3 张的所有组合按实际编号分工，空值和�
   }
   const [continued]=Core.buildShotPrompts({role,mode:'edit',sourceImage:'source',userImage:'guest',userText:'一起拍'});
   assert.deepEqual(continued.references,[...face,...body,'source','guest']);
-  if(!f)assert.doesNotMatch(continued.prompt,/原始身份|【人物核对】|【出镜人物】/);
+  if(!f)assert.doesNotMatch(continued.prompt,/原始身份|身份复核|严格保持参考图/);
  }
  const [same]=Core.buildShotPrompts({role:{faceReferences:['','a','a'],bodyReferences:['b','a']},userText:'一起拍',userImage:'b'});
- assert.deepEqual(same.references,['a','b']);assert.doesNotMatch(same.prompt,/同伴对应/);
+ assert.deepEqual(same.references,['a','b']);assert.doesNotMatch(same.prompt,/另一人对照/);
 });
 test('只有身材图的普通画图、自拍和朋友圈保留体态且不锁脸，满配连拍不会追加第九张图',async t=>{
  const calls=[];
@@ -252,7 +252,7 @@ test('只有身材图的普通画图、自拍和朋友圈保留体态且不锁�
  assert.equal(calls.length,2);
  for(const call of calls){
   assert.deepEqual(call.refs,faces);assert.match(call.prompt,/参考图1：角色体态/);
-  assert.doesNotMatch(call.prompt,/【人物核对】|【出镜人物】|正面特征与面部比例/);
+  assert.doesNotMatch(call.prompt,/身份复核|严格保持参考图|主脸锚点/);
  }
  const role={...r,faceReferences:faces,bodyReferences:['b1','b2','b3']};
  const shots=require('../lib/engine/photo-core.cjs').buildShotPrompts({role,kind:'outfit',rawPrompt:'合照',count:2,outfitImage:'outfit',userImage:'guest'});
@@ -260,6 +260,6 @@ test('只有身材图的普通画图、自拍和朋友圈保留体态且不锁�
  assert.equal(calls.length,4);
  for(const call of calls.slice(-2)){
   assert.deepEqual(call.refs,[...faces,'b1','b2','b3','outfit','guest']);
-  assert.match(call.prompt,/同伴对应参考图8/);assert.doesNotMatch(call.prompt,/本组首张成片/);
+  assert.match(call.prompt,/另一人对照参考图8/);assert.doesNotMatch(call.prompt,/本组首张成片/);
  }
 });

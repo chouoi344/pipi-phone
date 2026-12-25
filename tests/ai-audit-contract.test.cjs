@@ -168,7 +168,8 @@ test('首轮模型在等待时可以取消，迟到结果不进聊天',async t=>
   const progress=rt.chatProgress(f.roleId);assert.equal(progress.canCancel,true);
   assert.equal(rt.cancelSlowChat(f.roleId,progress.startedAt),true);
   finish();await waitFor(()=>rt.active===0);
-  assert.deepEqual(f.s.messages.map(m=>m.content),['开始']);assert.equal(f.s.messages[0].status,'error');
+  assert.deepEqual(f.s.messages.map(m=>m.content),['开始']);
+  assert.equal(f.s.messages[0].status,'sent');assert.equal(f.s.messages[0].replyStopped,true);
 });
 test('网关临时故障只在模型层重试一次然后切一次备用',async t=>{
   const f=chat(t,()=>{throw Object.assign(Error('unknown'),{code:'PROVIDER_ERROR',upstreamStatus:503});});

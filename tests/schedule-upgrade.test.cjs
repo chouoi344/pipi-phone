@@ -31,12 +31,13 @@ function delivered(t,f,answer){
  t.mock.timers.enable({apis:['setTimeout']});
  const pool=Pool.create();t.after(()=>pool.close());
  const requests=[];
- const send=(id,text,voice=false)=>{
+ const send=(id,text,voice=false,parts=['嗯。','我知道啦。'],extra={},earlier=[])=>{
    const user={id,roleId:f.roleId,sender:'user',type:voice?'voice':'text',createdAt:f.now()-1,status:'sent',content:voice?'语音':text,...(voice?{meta:{transcript:text}}:{})};
+   Object.assign(user,extra);
    if(!f.s.messages.some(m=>m.id===id))f.s.messages.push(user);
-   const ctx={...f,kind:'chat',userTurn:true,userMessageIds:[id],turnId:id,runBackground:(work,options)=>pool.run(signal=>work({signal}),options),
+   const ctx={...f,kind:'chat',userTurn:true,userMessageIds:[...earlier,id],turnId:id,runBackground:(work,options)=>pool.run(signal=>work({signal}),options),
      modelApi:{async call(_,o){o.beforeRequest();const text=o.messages[1].content;requests.push(text);return reply(await answer(text,requests.length));}}};
-   for(const [i,content] of ['嗯。','我知道啦。'].entries()){
+   for(const [i,content] of parts.entries()){
      const msg={id:id+i,roleId:f.roleId,sender:'assistant',status:'sent',type:'text',createdAt:f.now(),content};
      if(!f.s.messages.some(m=>m.id===msg.id))f.s.messages.push(msg);
      D.hooks.afterDeliver({...ctx,text:content,delivered:[msg],finalTurn:false});
@@ -47,6 +48,134 @@ function delivered(t,f,answer){
  return {send,flush,requests};
 }
 const walk={scheduleChanges:[{start:'10:00',end:'12:00',activity:'散步',scene:'湖边',phone:'glance'}],promises:[{type:'do',content:'散步',date:day,dueHm:'11:00'}]};
+test('明早明确约好碰面，送达后才判断一次，存到明天并保留今天原计划',async t=>{
+ const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
+ const {send,flush,requests}=delivered(t,f,()=>({...walk,moodUpdate:'紧张',promises:[{type:'do',content:'在公园门口碰面',dueHm:'08:00'}]}));
+ const deliver=()=>send('first','明早八点公园门口见',true,['好，','不见不散。']);
+ deliver();deliver();
+ assert.equal(requests.length,0);t.mock.timers.tick(4999);await turn();assert.equal(requests.length,0);
+ await flush();assert.equal(requests.length,1);
+ assert.match(requests[0],/本轮用户：明早八点公园门口见\n实际回复：好，\n不见不散。/);
+ const saved=d.promises[id];assert.equal(saved.length,1);
+ assert.equal(saved[0].date,tomorrow);assert.equal(saved[0].dueHm,'08:00');
+ assert.equal(saved[0].dueAt,Date.parse(tomorrow+'T08:00:00Z'));assert.equal(saved[0].status,'pending');
+ assert.deepEqual(d.days[id],original);
+ send('again','明早八点公园门口见',false,['行，到时候见']);await flush();
+ assert.equal(d.promises[id].length,1);
+});
+test('双方确认的具体见面、接送和碰头可交后台判断，空判断不创建约定',async t=>{
+ const f=fixture(t),{send,flush,requests}=delivered(t,f,()=>({}));
+ for(const [user,reply] of [['明天早上八点在公园门口见','好，不见不散'],['今晚九点，老地方见。','好啊，我等你。'],
+  ['明天下午三点，咱们在咖啡馆碰头','行，到时候见'],['明早八点别忘了接我','好呀'],['明天早上七点你来接我','行，没问题。'],
+  ['我明晚七点去找你','等你哦'],['周五下午三点来我家','行'],['明早 8:30\n公园门口见','不见不散'],
+  ['明天上午8点在和平公园门口见','好，不见不散'],['明天早上八点在公园门口见，不见不散','好']]){
+  const n=requests.length;send('meet'+n,user,false,[reply]);await flush();assert.equal(requests.length,n+1,user);
+ }
+ assert.equal((Data.data(f.s).promises[f.roleId]||[]).length,0);
+});
+test('明确的明早、后天和星期约定不会改写今天，按应用当地日期保存',async t=>{
+ const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
+ const {send,flush}=delivered(t,f,(_,n)=>({...walk,promises:[{type:'do',content:'约定'+n,date:n===1?'明早':'',dueHm:n===1?'08:00':'15:00'}]}));
+ for(const [i,when] of ['明早八点','后天下午三点','周五下午三点','下周一下午三点','下个星期一下午三点'].entries()){
+  send('date'+i,when+'在车站碰面',false,['行']);await flush();
+  assert.deepEqual(d.days[id],original);
+ }
+ assert.deepEqual(d.promises[id].map(p=>p.date),[tomorrow,'2028-03-01','2028-03-03','2028-03-06','2028-03-06']);
+});
+test('临近午夜发的邀约按原话发送日期算，跨日等待不多推一天',async t=>{
+ const f=fixture(t,{empty:true});let clock=Date.parse(day+'T23:59:58Z');f.now=()=>clock;
+ const {send,flush}=delivered(t,f,()=>({promises:[{type:'do',content:'在公园碰头',dueHm:'08:00'}]}));
+ send('late','明早八点在公园门口见',false,['好，不见不散']);clock+=5000;await flush();
+ const [p]=Data.data(f.s).promises[f.roleId];
+ assert.equal(p.date,tomorrow);assert.equal(p.dueAt,Date.parse(tomorrow+'T08:00:00Z'));
+});
+test('跨午夜连发，依照说出明早的那句话计算日期',async t=>{
+ const f=fixture(t,{empty:true}),midnight=Date.parse(tomorrow+'T00:00:00Z');f.now=()=>midnight+1000;
+ const first=S.message(f.s,S.role(f.s,f.roleId),'user','明早八点');first.createdAt=midnight-1000;
+ const {send,flush}=delivered(t,f,()=>({promises:[{type:'do',content:'在公园碰头',dueHm:'08:00'}]}));
+ send('place','在公园门口见',false,['好，不见不散'],{},[first.id]);await flush();
+ const [p]=Data.data(f.s).promises[f.roleId];
+ assert.equal(p.date,tomorrow);assert.equal(p.dueAt,midnight+8*3600000);
+});
+test('时间明确且只有一个双方确认的约定，模型写错日期或没填时保留用户原意',async t=>{
+ const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
+ const {send,flush}=delivered(t,f,(_,n)=>({...walk,promises:[{type:'do',content:n===1?'见面':'聚餐',date:n===1?day:'',dueHm:'15:00'}]}));
+ send('wrong','明天下午三点在公园门口见',false,['好']);await flush();
+ send('meal','周五下午三点一起吃饭吧',false,['好呀']);await flush();
+ assert.deepEqual(d.promises[id].map(p=>p.date),[tomorrow,'2028-03-03']);
+ assert.deepEqual(d.days[id],original);
+});
+test('多条约定和角色另提日期时，保留各自明确的日期',async t=>{
+ const f=fixture(t),id=f.roleId;
+ const {send,flush}=delivered(t,f,(_,n)=>({promises:n===1?
+  [{type:'do',content:'在公园碰面',date:tomorrow,dueHm:'08:00'},{type:'do',content:'去书店',date:'2028-03-03',dueHm:'11:00'}]:
+  [{type:'do',content:'在车站碰面',date:'2028-03-01',dueHm:'09:00'}]}));
+ send('two','明早八点在公园碰面',false,['行']);await flush();
+ send('change','明早九点在车站见',false,['好，改到后天九点吧']);await flush();
+ assert.deepEqual(Data.data(f.s).promises[id].map(p=>p.date),[tomorrow,'2028-03-03','2028-03-01']);
+});
+test('复述同日、明确改期与聚餐，模型漏填或误填时以明确日期为准',async t=>{
+ const f=fixture(t),id=f.roleId;
+ const {send,flush}=delivered(t,f,(_,n)=>({promises:[{type:'do',content:'约定'+n,date:n===2?'':day,dueHm:n===3?'15:00':'08:00'}]}));
+ send('echo','明早八点在公园门口见',false,['好，明早八点见']);await flush();
+ send('change','明早八点在公园门口见',false,['好，改到后天吧']);await flush();
+ send('meal','周五下午三点一起吃饭吧',false,['好呀']);await flush();
+ assert.deepEqual(Data.data(f.s).promises[id].map(p=>p.date),[tomorrow,'2028-03-01','2028-03-03']);
+});
+test('今晚约见面有具体日期，改到后天也不会写入今天的日程',async t=>{
+ const f=fixture(t),d=Data.data(f.s),id=f.roleId;
+ const {send,flush}=delivered(t,f,(_,n)=>({...(n===2?walk:{}),promises:[{type:'do',content:'公园碰头',dueHm:'20:00'}]}));
+ send('tonight','今晚八点在公园门口见',false,['行']);await flush();
+ const original=structuredClone(d.days[id]);
+ send('later','我明天下午有事，咱们改到后天吧',false,['好']);await flush();
+ assert.deepEqual(d.days[id],original);
+ assert.deepEqual(d.promises[id].map(p=>p.date),[day,'2028-03-01']);
+ assert.equal(d.promises[id][0].dueAt,Date.parse(day+'T20:00:00Z'));
+});
+test('刚说定又改口，取消消息入队时就拦下旧约定，普通闲聊不打断',async t=>{
+ const f=fixture(t),{send,flush,requests}=delivered(t,f,()=>({}));let n=0;
+ for(const text of ['明天不见了','先别来','算了吧','我的钥匙不见了']){
+  send('ask'+n,'明早八点在公园门口见',false,['好，不见不散']);
+  D.onChatEnqueue(f.getState,f.roleId,()=>({sender:'user',roleId:f.roleId,id:'cancel'+n++,content:text}));
+  await flush();assert.equal(requests.length,text.includes('钥匙')?1:0,text);
+ }
+});
+test('过了午夜但角色还没开始新一天，明早仍以当地日历为准',async t=>{
+ const f=fixture(t,{empty:true}),now=Date.parse(day+'T17:00:00Z');
+ f.s.settings.timezone='Asia/Shanghai';f.now=()=>now;
+ const {send,flush}=delivered(t,f,()=>({promises:[{type:'do',content:'在公园碰头',dueHm:'08:00'}]}));
+ send('night','明早八点公园见',false,['行']);await flush();
+ const [p]=Data.data(f.s).promises[f.roleId];
+ assert.equal(p.date,'2028-03-01');assert.equal(p.dueAt,Date.parse('2028-03-01T00:00:00Z'));
+});
+test('转述、旧事、假设、提醒、拒绝或分泡后反悔，不为见面增加判断',async t=>{
+ const f=fixture(t),{send,flush,requests}=delivered(t,f,()=>({}));let n=0;
+ for(const [user,parts=['好，不见不散。'],extra] of [
+  ['昨天八点公园门口见过他'],['昨天八点在公园门口见'],['同事说，明早八点公园门口见'],['他说“明早八点公园门口见”'],
+  ['我明早八点跟小林在公园门口见'],['小林说，明早八点公园门口见'],['我约了小林明早八点公园门口见'],
+  ['小王约我明早八点在公园门口见',['好']],['麻烦转告小王，明早八点在公园门口见',['好，我会告诉他']],
+  ['明早八点公园门口见',['好，我不来']],
+  ['如果明天八点在公园门口见，你觉得呢？'],['明早八点提醒我在公园门口见'],
+  ['明天早上八点来叫我起床'],['明天见'],['明早八点公园门口见',[]],['明早八点公园门口见',['好呀','不过明天没空，还是下次吧。']],
+  ['明早八点公园门口见',['到时再看吧']],['明早八点公园门口见',['好像不行']],['明早八点公园门口见',['我没答应']],
+  ['明早八点公园门口见',['好的'],{meta:{forwardedFromRole:f.s.roles[1].id}}]
+ ]){
+  send('ignore'+n++,user,false,parts,extra);await flush();assert.equal(requests.length,0,user+parts.join('/'));
+ }
+});
+test('聊天调整只为本轮实际安排请求判断，转述和旧事不盖过后面的直接邀约',async t=>{
+ const f=fixture(t),{send,flush,requests}=delivered(t,f,()=>({}));
+ let id=0;
+ for(const text of ['我刚到家','今天加班好累啊','同事说他明天要出差。','去年出差时买的包还在。','朋友说“明晚一起看电影吧”','上周我们一起去看展了','昨天加班到十一点','那件事就算了吧','你穿的那件外套真好看','你刚到家吗','你明天要出差吗？',
+   '上周一起去看的电影很好看','听说小张明天出差','我取消订单了','记得明天八点提醒我吃药','你穿裙子一定很好看']){
+   send('skip'+id++,text);await flush();assert.equal(requests.length,0,text);
+ }
+ for(const text of ['同事明天要出差，我们明晚一起看电影吧','我明天要去上海出差三天','我今晚临时要加班','改到明天下午三点吧','取消今晚的约会','你换件白衬衫吧','今晚不去了','我明天上午有面试',
+   '今晚去游泳吧','他说“走吧”，咱俩周末去公园吧','我明天约了医生','我们说好了，明天三点','刚刚临时改期']){
+   const before=requests.length;
+   send('act'+id++,text);await flush();assert.equal(requests.length,before+1,text);
+ }
+});
 test('新意图按真实分泡和语音聚合，重放、旧约闲聊零调用，到楼下有约才判',async t=>{
  const f=fixture(t),{send,flush,requests}=delivered(t,f,(_,n)=>n===1?walk:{});
  for(const [i,text] of ['早安','哈哈','我到楼下了'].entries()){send('chat'+i,text);await flush();}
@@ -291,6 +420,21 @@ test('模型没写心情时整天留空，不补成平静，也不进聊天背�
  const plan=await D.generateForRole(s,{...f,force:true,modelApi:fake({slots:slots()})});
  assert.equal(plan.mood,'');assert.deepEqual([...new Set(plan.slots.map(x=>x.mood))],['']);assert.doesNotMatch(inject(f),/心情/);
 });
+test('私聊只改动作或表情沿用所在地点，逐张指定新地点时不混入旧环境',()=>{
+ const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
+ const build=(text,opts={})=>buildShotPrompts({role:{},userText:text,activityRequest:text,rawPrompt:'自拍',
+   scheduleState:{scene:'靠窗木桌，一杯冰美式',weatherText:'晴朗微凉',activity:'翻阅杂志',outfit:'蓝色外套'},...opts}).map(s=>s.prompt);
+ for(const request of ['对着镜头比耶','笑一个','挥挥手','现在微笑','在镜头前挥手','不要换背景，笑一个']){
+   const [p]=build(request);
+   assert.match(p,/靠窗木桌/);assert.match(p,/晴朗微凉/);assert.doesNotMatch(p,/翻阅杂志/);
+ }
+ for(const [p] of [build('在海边对着镜头比耶'),build('自拍',{rawPrompt:'坐在星河书屋看书'}),build('换个地方拍')]){
+   assert.doesNotMatch(p,/靠窗木桌|晴朗微凉/);assert.match(p,/蓝色外套/);
+ }
+ const [a,b]=build('第一张笑一个。第二张去海边比耶',{count:2});
+ assert.match(a,/靠窗木桌/);assert.doesNotMatch(b,/靠窗木桌/);
+});
+
 test('私聊逐张补动作，明确场景、无人、改图、相册、停用联动均不带活动',t=>{
  const f=fixture(t),{s}=f,photo=R.get('selfie');
  const build=opts=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',at,userText:'想看你',prompt:'近景',...opts}).shots.map(x=>x.prompt);
@@ -439,10 +583,27 @@ test('11 逐张保护叉腰、泳池、无人和弹钢琴，普通自拍仍带�
  const build=(userText,count=1)=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',userText,at,prompt:'近景',count}).shots;
  const [one,two]=build('拍两张自拍，第一张用硬光，第二张要彩色，双手弹钢琴',2);
  const conflicts=[...['双手叉腰的自拍','泳池自拍','无人风景照，无人物'].map(x=>build(x)[0]),two];
- assert.deepEqual(conflicts.map(x=>Number(/书店|捧画册/.test(x.prompt))),[0,0,0,0]);
+ assert.deepEqual(conflicts.map(x=>/书店/.test(x.prompt)),[true,false,false,true]);
+ for(const shot of conflicts)assert.doesNotMatch(shot.prompt,/捧画册/);
  assert.equal(conflicts[2].roleInFrame,false);assert.deepEqual(conflicts[2].references,[]);assert.match(conflicts[2].prompt,/人物不入镜/);
  for(const shot of [one,build('想看你')[0]])assert.equal(shot.prompt.split(activity).length-1,1);
  assert.match(one.prompt,/硬光/);assert.match(two.prompt,/彩色/);assert.match(one.prompt,/不要黑白滤镜/);
+});
+test('日程按实际画面补空，用户和角色的具体画面优先，去掉冲突的穿搭参考',()=>{
+ const photo=R.get('selfie'),s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'阿禾'});
+ const role=s.roles[0];role.faceReferences=['face'];
+ const scheduleState={activity:'在书店翻画册',scene:'书店',outfit:'绿色针织衫',outfitImage:'green',mood:'开心',weatherText:'雨天'};
+ const shot=(prompt,userText='来张自拍')=>photo.buildPhotoPlan(s,role,{source:'chat',kind:'selfie',userText,prompt,scheduleState,stitchSchedule:true}).shots[0];
+ const ordinary=shot('一张自拍');
+ assert.deepEqual(ordinary.references,['face','green']);
+ assert.match(ordinary.prompt,/书店/);
+ for(const selected of [shot('穿白衬衫在海边，表情严肃'),shot('海边自拍','在海边穿白衬衫自拍，不要笑')]){
+   assert.deepEqual(selected.references,['face']);
+   assert.doesNotMatch(selected.prompt,/绿色针织衫|书店|画册|雨天|开心/);
+   assert.match(selected.prompt,/海边/);
+ }
+ assert.deepEqual(shot('海边的空镜').references,[]);
+ assert.deepEqual(shot('一张自拍','不要空镜，只要你，不要有其他人').references,['face','green']);
 });
 test('N1 同一睡眠被心情切片后首轮初醒、下轮继续',async t=>{
  const f=fixture(t),{s,roleId:id}=f;
@@ -515,7 +676,11 @@ test('11 分镜按场景和动作意图避让，只有画风和普通邀请仍�
  const build=(userText,count=1)=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',userText,at,prompt:'近景',count}).shots;
  const scenes='水下 泳池 海边 雪山 树林 街头 夜景 阳台 厨房 教室 游乐园 咖啡馆 旧码头'.split(' ');
  const actions='两手叉着腰 叉腰 单手托腮 比耶 比心 招手 伸懒腰 回头 躺着 趴着 拉小提琴 弹钢琴 弹吉他 吹笛 唱歌 跳舞 跑步 游泳 骑车 画画 做饭 举杯 喝果汁 编围巾'.split(' ');
- const conflicts=[...scenes.map(x=>'来张'+x+'自拍'),...actions.map(x=>x+'拍张自拍'),'去老城门拍','在桥洞里拍一张',...scenes.map(x=>x+'自拍')];
+ for(const action of actions){
+   const {prompt}=build(action+'拍张自拍')[0];
+   assert.match(prompt,/当前所处环境场景：书店/,action);assert.doesNotMatch(prompt,/捧画册/,action);
+ }
+ const conflicts=[...scenes.map(x=>'来张'+x+'自拍'),'去老城门拍','在桥洞里拍一张',...scenes.map(x=>x+'自拍')];
  assert.deepEqual(conflicts.filter(x=>/书店|捧画册/.test(build(x)[0].prompt)),[]);
  for(const text of ['想看你','拍张自拍','用硬光拍张自拍','来张自然光自拍','现在想看你','想看看你这会儿的样子','拍张自拍，自然光不要黑白滤镜'])assert.equal(build(text)[0].prompt.split(activity).length-1,1,text);
  const shots=build('拍两张自拍，第一张用硬光，第二张要彩色，拉小提琴',2);

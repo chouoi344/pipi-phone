@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 'use strict';
+const sendVoice=require('./helpers/role-speech.cjs');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
 const {randomUUID,randomBytes}=require('node:crypto');
@@ -223,9 +224,9 @@ test('选仓库音色后创建和绑定好友，删仓库记录仍能朗读，�
   const {voice}=await request(endpoint,{sourceId:'a',voiceId:'only-a',name:'温柔'});
   await request(endpoint,{sourceId:'b',voiceId:'only-a'});
   const {createdId:id}=await action('rolePersona.save',{name:'云',prompt:'早安',voiceId:voice.voiceId,voiceName:voice.name,voiceSourceId:' a '});
-  await action('role.save',{name:'新朋友',rolePersonaId:id,requestId:randomUUID()});
   const {roles,messages}=await request('/api/state');
   const {state}=await action('rolePersona.bind',{id,changes:[{roleId:roles[0].id,selected:true,expectedPersonaId:''}]});
+  await request('/api/action',{type:'role.save',payload:{name:'新朋友',rolePersonaId:id,requestId:randomUUID()}},409);
   for(const r of state.roles){assert.equal(r.voiceId,'only-a');assert.equal(r.voiceSourceId,'a');}
   const {voices}=await request(endpoint),bound=voices.find(v=>v.id===voice.id);
   assert.deepEqual(bound.boundPersonaIds,[id]);assert.deepEqual(bound.boundPersonaNames,['云']);
@@ -256,7 +257,7 @@ test('主动语音和情绪语音共用跨渠道兜底，无默认音色的兼�
   assert.equal(result.delivered,'voice');
   s.settings.ai.models.find(m=>m.id==='a2').voice='';
   role.voiceMode='emotional';
-  assert.equal((await Voice.emotionalReply(s,role,{text:'哈哈，太好了！'})).type,'voice');
+  assert.equal((await sendVoice(s,role,{text:'哈哈，太好了！'})).type,'voice');
   delete role.voiceSourceId;
   await Voice.previewVoice(s,role,{text:'晚安。'});
   assert.deepEqual(calls.map(c=>c.voice),['default-a2','alloy','wrong']);
@@ -271,7 +272,8 @@ test('没有全局指定时仍能按渠道试听，部分保存不丢渠道，�
   await action('role.save',{id,voiceId:'one',voiceSourceId:' a '});
   const {createdId:rolePersonaId}=await action('rolePersona.save',{name:'文字',prompt:'内容'});
   const {state}=await action('role.save',{id,rolePersonaId});
-  assert.equal(state.roles[0].voiceSourceId,'a');
+  assert.equal(state.roles[0].voiceSourceId,'');
+  assert.equal(state.roles[0].voiceId,'');
   await action('rolePersona.save',{id:rolePersonaId,voiceId:'two',voiceSourceId:'b',voiceName:'备注'});
   const edited=await action('rolePersona.save',{id:rolePersonaId,prompt:'修改正文'});
   assert.equal(edited.state.roles[0].voiceSourceId,'b');

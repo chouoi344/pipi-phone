@@ -136,7 +136,7 @@ const selfieCall=(options={})=>({role:'assistant',content:null,tool_calls:[{
 }]});
 const replies=f=>f.state().messages.filter(m=>(m.sender==='assistant'||m.sender==='system'&&/图片生成失败/.test(m.content))).map(m=>m.type==='image'?'image':m.content);
 
-test('明确要求新图发到聊天时，成图入相册和聊天后即可结束，无需第二次模型调用',async t=>{
+test('成图后反馈模型不可用，照片仍然只发一次，原动作不会重试',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
   f.state().settings.ai.assign.image='test-image';
   let chatCalls=0;
@@ -147,10 +147,10 @@ test('明确要求新图发到聊天时，成图入相册和聊天后即可结�
   };
   try{
     const original=f.send('画一颗苹果发给我');
-    await until(()=>!f.runtime.isBusy(f.roleId));
+    await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
     assert.equal(S.find(f.state().messages,original.id).status,'sent');
     assert.equal(generate.mock.callCount(),1);
-    assert.equal(chatCalls,1);
+    assert.equal(chatCalls,2);
     assert.equal(f.state().engine.data.actions.roleMedia.length,1);
     const delivered=f.state().messages.filter(m=>m.type==='image');assert.equal(delivered.length,1);
     assert.equal(delivered[0].content,f.state().engine.data.actions.roleMedia[0].image);
@@ -194,7 +194,7 @@ test('异步拍照等待时继续接收新消息，完成后直接回复插话�
   }finally{release(testPhoto);await f.runtime.close();}
 });
 
-test('自拍失败后只显示灰色提示，不替角色说话，也不再请求模型',async t=>{
+test('自拍失败后模型泄漏动作指令，只显示灰色状态，不再次生成',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
   f.state().settings.ai.assign.image='test-image';
   let chatCalls=0;
@@ -205,11 +205,11 @@ test('自拍失败后只显示灰色提示，不替角色说话，也不再请�
   };
   try{
     f.send('拍张照');
-    await until(()=>!f.runtime.isBusy(f.roleId));
+    await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
     const sent=replies(f);
     assert.equal(sent.at(-1),'图片生成失败');
     assert.ok(!sent.some(s=>typeof s==='string'&&/媒体编号|send_selfie|不要再次拍摄/.test(s)));
-    assert.equal(chatCalls,1);
+    assert.equal(chatCalls,2);
   }finally{await f.runtime.close();}
 });
 
@@ -224,15 +224,15 @@ test('自拍失败后回复夹带显式思考标签时，剥离标签并保留�
   };
   try{
     f.send('拍张照');
-    await until(()=>!f.runtime.isBusy(f.roleId));
+    await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
     const sent=replies(f).filter(s=>typeof s==='string');
     assert.ok(sent.some(s=>s.includes('按快门那一下正好闪黑了')),JSON.stringify(sent));
     assert.ok(!sent.some(s=>/不对，她|不要再次拍摄|<think>/.test(s)),JSON.stringify(sent));
-    assert.equal(sent.at(-1),'图片生成失败');assert.equal(chatCalls,1);
+    assert.equal(sent.at(-1),'图片生成失败');assert.equal(chatCalls,2);
   }finally{await f.runtime.close();}
 });
 
-test('连拍保留成功照片，用灰色提示说明剩余失败',async t=>{
+test('连拍保留成功照片，汇总实际数量后由角色说明剩余失败',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
   f.state().settings.ai.assign.image='test-image';
   let photos=0,chatCalls=0;
@@ -246,17 +246,18 @@ test('连拍保留成功照片，用灰色提示说明剩余失败',async t=>{
     assert.equal(request.allowEmptyResponse,false);
     assert.match(request.messages.at(-1).content,/按你自己的人设/);
     assert.doesNotMatch(request.messages.at(-1).content,/upstream diagnostic text/);
+    assert.match(request.messages.at(-1).content,/计划2张，实际发出1张/);
     assert.deepEqual(replies(f),['这就拍给你看。','image']);
-    return {message:{content:'第二张被我手抖拍糊了'},model:f.config,modelId:'isolated'};
+    return {message:{content:'只发出一张，另一张没发成。'},model:f.config,modelId:'isolated'};
   };
   try{
     const message=f.send('请连拍两张');
-    await until(()=>!f.runtime.isBusy(f.roleId));
+    await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
     assert.equal(S.find(f.state().messages,message.id).status,'sent');
-    assert.deepEqual(replies(f),['这就拍给你看。','image','部分图片生成失败']);
+    assert.deepEqual(replies(f),['这就拍给你看。','image','只发出一张，另一张没发成。']);
     const action=E.data(f.state()).actions.find(a=>a.name==='send_photo');
     assert.equal(action.status,'failed');
-    assert.equal(chatCalls,1);
+    assert.equal(chatCalls,2);
   }finally{await f.runtime.close();}
 });
 function toolOnlyMemoryFixture(t){

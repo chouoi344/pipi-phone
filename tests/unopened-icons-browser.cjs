@@ -27,20 +27,18 @@ async function checkExplanations(p,roleId,kind,skin,width){
   };
   const explain=async(action,title,peer)=>{
     const item=p.locator('#view [data-action="'+action+'"]');
-    const alert=action==='coming-strong-alert';
-    const label=alert?item.locator('.cell-title'):item;
-    const expected=alert&&skin==='waterdrop'?'rgb(59, 62, 67)':gray(skin);
-    assert.equal(await ink(label),expected,title);
+    const expected=gray(skin);
+    assert.equal(await ink(item),expected,title);
     assert.notEqual(await ink(p.locator('#view '+peer)),expected,title);
     assert.ok(await item.isEnabled());
     await item.tap();
     const note=p.locator('#overlay .classic-entry-note');
     await note.waitFor();assert.equal(await note.textContent(),title+'暂未开放。');
     await close();
-    assert.equal(await item.getAttribute(alert?'aria-checked':'aria-pressed'),'false');
+    assert.equal(await item.getAttribute('aria-pressed'),'false');
   };
   await open('chat-info');
-  await explain('coming-strong-alert','强提醒','[data-action=toggle-pin] .cell-title');
+  assert.doesNotMatch(await p.locator('#view').innerText(),/强提醒/);
   await p.locator('#view [data-action=chat-search]').tap();
   await p.locator('#view .chat-search-grid').waitFor();
   await shot('chat-search');

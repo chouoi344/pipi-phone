@@ -96,7 +96,7 @@ test('E3 F-65 重载旧档、消息、引用与转发只按原消息来源投影
   assert.equal(chat.content,shown);assert.equal(voice.content,'原录音');assert.equal(voice.meta.transcript,'原录音');
   assert.equal(copy.meta.entries[0].content,shown);assert.equal(copy.meta.entries[1].content,'原录音');
   assert.equal(quote.meta.quote.content,shown);assert.equal(quote.content,'再会。');
-  assert.equal(Push.snippetForMessage(text,r),shown);assert.equal(Push.snippetForMessage(old,r),'[语音] 原录音');
+  assert.equal(Push.snippetForMessage(text,r),shown);assert.equal(Push.snippetForMessage(old,r),'[语音]');
   assert.deepEqual(rows,snapshot);assert.equal(S.backupState(s).messages[0].content,reply);
 });
 
@@ -167,7 +167,12 @@ test('E3 F-65/72 实际合成请求验证固定风格、角色指定的情绪、
     if(template==='openai')assert.equal(body.instructions,fixed);
     if(template==='qwen'){assert.equal(body.input.instructions,fixed);assert.equal(body.input.language_type,'Chinese');}
     if(template==='minimax'){assert.equal(body.voice_setting.emotion,'angry');assert.equal(body.voice_setting.speed,1.15);}
-    assert.doesNotMatch(JSON.stringify(body),template==='breezeblue'?/gentle|拱手/:/gentle|冷笑|轻笑|拱手/);
+    if(template==='breezeblue'){
+      assert.equal(body.instructions,'gentle','方案 B 单独传递角色选择的语气');
+      assert.equal(body.voice_settings.guidance_scale,2);
+      const {instructions,...rest}=body;
+      assert.doesNotMatch(JSON.stringify(rest),/gentle|拱手/);
+    }else assert.doesNotMatch(JSON.stringify(body),/gentle|冷笑|轻笑|拱手/);
     r.voiceMode='only_tool';
     const definition=Actions.definitions(s,r).find(tool=>tool.function.name==='send_voice');
     assert.ok(definition);assert.doesNotMatch(definition.function.parameters.properties.emotion.description,/温柔/);
@@ -175,7 +180,10 @@ test('E3 F-65/72 实际合成请求验证固定风格、角色指定的情绪、
     assert.equal(seen.length,before+2);
     const control=seen.at(-1);
     assert.equal(control.input?.text||control.text||control.input,template==='breezeblue'?'[耳语]试听。':'试听。');
-    assert.doesNotMatch(JSON.stringify(control),/gentle/);
+    if(template==='breezeblue'){
+      assert.equal(control.instructions,'gentle');
+      assert.doesNotMatch(control.text,/gentle|微笑/);
+    }else assert.doesNotMatch(JSON.stringify(control),/gentle/);
   }
   const s=scenario(origin),r=s.roles[0];r.voiceMode='emotional';
   await sendVoice(s,r,{text:'别怕，我在这里。',userText:'我很难过',emotion:'gentle',demoModel:true});

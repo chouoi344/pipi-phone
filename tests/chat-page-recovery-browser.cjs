@@ -19,8 +19,9 @@ async function main(){
       const kinds=['cached-before-confirmation','foreground-interruption','legacy-head-only','same-revision-projection'];
       if(variant.expected)kinds.push('cached-manual-entry');
       for(const skin of skins)for(const kind of kinds){
-        const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();const requests=[];
+        const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),page=await context.newPage();const requests=[],messageResponses=[];
         page.on('pageerror',error=>errors.push({variant:variant.name,skin,kind,message:error.message}));page.on('request',request=>requests.push(new URL(request.url()).pathname));
+        page.on('response',response=>{if(new URL(response.url()).pathname==='/api/messages')messageResponses.push(response.status());});
         await page.addInitScript(skin=>{localStorage.setItem('pipi.appearance.skin',skin);localStorage.setItem('pipi.first-use-notice.seen','1');},skin);
         try{
           const auth=await context.request.post(base+'/api/'+(!initialized?'setup':'login'),{headers:{Origin:base},data:{password:'Synthetic-Chat-Recovery-2026!',displayName:'Synthetic user'}});
@@ -67,10 +68,24 @@ async function main(){
             const stored=await page.evaluate(async role=>{const value=await PipiLocalCache.loadRole(PipiLocalCache.peekScope(),role);return {loaded:value.loaded,hasMore:value.hasMore,count:value.rows.length};},roleId);assert.deepEqual(stored,{loaded:true,hasMore:true,count:1});
             assert.equal(await page.evaluate(role=>PipiPageState.openChat(role),roleId),true);
           }else if(kind==='same-revision-projection'){
-            await page.evaluate(()=>{const paging=PipiStateSync.client.paging,enter=paging.enter;let first=true;paging.enter=async role=>{const next=await enter(role);if(first){first=false;throw Object.assign(Error('Controlled interruption after internal commit'),{stale:true});}return next;};});
+            await page.evaluate(()=>{
+              const paging=PipiStateSync.client.paging,enter=paging.enter;
+              window.entryProbe={calls:0};
+              paging.enter=async(role,...args)=>{
+                const next=await enter(role,...args);
+                if(++entryProbe.calls===1){
+                  // Capture the gap here. The immediate retry can close it before
+                  // Playwright gets a chance to poll the next animation frame.
+                  entryProbe.cached=paging.rows(role).length;
+                  entryProbe.visible=Pipi.getState().messages.filter(row=>row.roleId===role).length;
+                  throw Object.assign(Error('Controlled interruption after internal commit'),{stale:true});
+                }
+                return next;
+              };
+            });
             assert.equal(await page.evaluate(role=>PipiPageState.openChat(role),roleId),true);
-            await page.waitForFunction(role=>PipiStateSync.client.paging.rows(role).length===3&&Pipi.getState().messages.filter(row=>row.roleId===role).length===1,roleId);
-            await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+            await page.waitForFunction(()=>entryProbe.calls>0);
+            if(!variant.expected)await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
           }else{
             let entered;const seen=new Promise(resolve=>entered=resolve),gate=new Promise(resolve=>release=resolve);let first=true;
             await page.route('**/api/messages?*',async route=>{if(first){first=false;entered();await gate;if(route.request().failure())return;}await route.continue();});
@@ -84,6 +99,16 @@ async function main(){
           if(recovered){
             assert.equal(info.roleMatch,true);assert.equal(info.readonly,false);
             assert.deepEqual(info.stateRows,ids);assert.deepEqual(info.dom,ids);
+            if(kind==='same-revision-projection'){
+              entry.enter=await page.evaluate(()=>entryProbe);
+              assert.deepEqual(entry.enter,{calls:2,cached:3,visible:1});
+              // Rapid logins share one server's rate limit. A 429 before the
+              // first page is committed is a transport retry, not a second read.
+              // Count every request, including ones aborted after the commit.
+              entry.pageResponses=messageResponses.slice(beforeRequests);
+              assert.ok(entry.newPageRequests>0);
+              assert.deepEqual(entry.pageResponses,[...Array(entry.newPageRequests-1).fill(429),200],'The retry must reuse the committed rows');
+            }
             if(kind==='cached-before-confirmation'){
               entry.coldChatOpens=await page.evaluate(()=>window.coldChatOpens);
               assert.deepEqual(entry.coldChatOpens,[roleId],'Deferred notification must open exactly one chat');

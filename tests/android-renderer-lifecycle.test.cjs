@@ -6,7 +6,7 @@ const java=name=>fs.readFileSync(path.join(src,'java/com/pipiphone/app',name+'.j
 test('renderer loss detaches the broken view and restarts the trusted connection once',()=>{
   const handler=java('MainActivity').split('boolean onRenderProcessGone(')[1].split('@Override')[0];
   assert.match(handler,/if \(view != web\) return true/);
-  assert.match(handler,/surface\.removeView\(view\);[\s\S]*view\.destroy\(\);\s*createWebView\(\)/);
+  assert.match(handler,/surface\.removeView\(view\);[\s\S]*view\.destroy\(\);[\s\S]*if \(paused\) \{[\s\S]*pendingRendererRecreate = true;\s*return true;\s*\}\s*createWebView\(\)/);
   assert.match(handler,/boolean retry = !recoveringRenderer;[\s\S]*if \(retry\) connect\(null\);\s*else showError/);
   assert.match(handler,/blobDownloads\.rendererGone\(\)/);
   assert.match(java('BlobDownloads'),/void rendererGone\(\)\s*\{\s*cancel\(false\)/);

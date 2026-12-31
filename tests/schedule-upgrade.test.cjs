@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {setImmediate:turn}=require('node:timers/promises');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),D=R.get('schedule'),Data=require('../lib/engine/schedule-data.cjs');
 const T=require('../lib/engine/time.cjs'),Core=require('../lib/engine/schedule-core.cjs'),Weather=require('../lib/engine/schedule-weather.cjs');
-const Panel=require('../lib/engine/life-panel.cjs'),Memory=R.get('memory'),Store=require('../lib/engine/memory-store.cjs');
+const Panel=require('../lib/engine/life-panel.cjs'),Store=require('../lib/engine/memory-store.cjs');
 const Models=require('../lib/engine/models.cjs'),Pool=require('../lib/engine/background-pool.cjs');
 const day='2028-02-28',at=Date.parse(day+'T10:25:43Z'),tomorrow=T.addDays(day,1);
 const full=Object.fromEntries(Data.PROFILE_FIELDS.map(k=>[k,'已填'+k]));
@@ -48,9 +48,10 @@ function delivered(t,f,answer){
  return {send,flush,requests};
 }
 const walk={scheduleChanges:[{start:'10:00',end:'12:00',activity:'散步',scene:'湖边',phone:'glance'}],promises:[{type:'do',content:'散步',date:day,dueHm:'11:00'}]};
-test('明早明确约好碰面，送达后才判断一次，存到明天并保留今天原计划',async t=>{
+test('明早明确约好碰面，送达后才判断一次，按模型返回存到明天并保留今天原计划',async t=>{
  const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
- const {send,flush,requests}=delivered(t,f,()=>({...walk,moodUpdate:'紧张',promises:[{type:'do',content:'在公园门口碰面',dueHm:'08:00'}]}));
+ // 第 7 站 7.3 A：模型只输出明天约定（不误改今天）时保留今日原计划；不再靠关键词拦截模型合法的今日调整
+ const {send,flush,requests}=delivered(t,f,()=>({promises:[{type:'do',content:'在公园门口碰面',dueHm:'08:00'}]}));
  const deliver=()=>send('first','明早八点公园门口见',true,['好，','不见不散。']);
  deliver();deliver();
  assert.equal(requests.length,0);t.mock.timers.tick(4999);await turn();assert.equal(requests.length,0);
@@ -73,9 +74,9 @@ test('双方确认的具体见面、接送和碰头可交后台判断，空判�
  }
  assert.equal((Data.data(f.s).promises[f.roleId]||[]).length,0);
 });
-test('明确的明早、后天和星期约定不会改写今天，按应用当地日期保存',async t=>{
+test('明确的明早、后天和星期约定按应用当地日期保存，不改今日时段',async t=>{
  const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
- const {send,flush}=delivered(t,f,(_,n)=>({...walk,promises:[{type:'do',content:'约定'+n,date:n===1?'明早':'',dueHm:n===1?'08:00':'15:00'}]}));
+ const {send,flush}=delivered(t,f,(_,n)=>({promises:[{type:'do',content:'约定'+n,date:n===1?'明早':'',dueHm:n===1?'08:00':'15:00'}]}));
  for(const [i,when] of ['明早八点','后天下午三点','周五下午三点','下周一下午三点','下个星期一下午三点'].entries()){
   send('date'+i,when+'在车站碰面',false,['行']);await flush();
   assert.deepEqual(d.days[id],original);
@@ -99,7 +100,7 @@ test('跨午夜连发，依照说出明早的那句话计算日期',async t=>{
 });
 test('时间明确且只有一个双方确认的约定，模型写错日期或没填时保留用户原意',async t=>{
  const f=fixture(t),d=Data.data(f.s),id=f.roleId,original=structuredClone(d.days[id]);
- const {send,flush}=delivered(t,f,(_,n)=>({...walk,promises:[{type:'do',content:n===1?'见面':'聚餐',date:n===1?day:'',dueHm:'15:00'}]}));
+ const {send,flush}=delivered(t,f,(_,n)=>({promises:[{type:'do',content:n===1?'见面':'聚餐',date:n===1?day:'',dueHm:'15:00'}]}));
  send('wrong','明天下午三点在公园门口见',false,['好']);await flush();
  send('meal','周五下午三点一起吃饭吧',false,['好呀']);await flush();
  assert.deepEqual(d.promises[id].map(p=>p.date),[tomorrow,'2028-03-03']);
@@ -122,9 +123,9 @@ test('复述同日、明确改期与聚餐，模型漏填或误填时以明确�
  send('meal','周五下午三点一起吃饭吧',false,['好呀']);await flush();
  assert.deepEqual(Data.data(f.s).promises[id].map(p=>p.date),[tomorrow,'2028-03-01','2028-03-03']);
 });
-test('今晚约见面有具体日期，改到后天也不会写入今天的日程',async t=>{
+test('今晚约见面有具体日期，改到后天按模型结果记到后天',async t=>{
  const f=fixture(t),d=Data.data(f.s),id=f.roleId;
- const {send,flush}=delivered(t,f,(_,n)=>({...(n===2?walk:{}),promises:[{type:'do',content:'公园碰头',dueHm:'20:00'}]}));
+ const {send,flush}=delivered(t,f,()=>({promises:[{type:'do',content:'公园碰头',dueHm:'20:00'}]}));
  send('tonight','今晚八点在公园门口见',false,['行']);await flush();
  const original=structuredClone(d.days[id]);
  send('later','我明天下午有事，咱们改到后天吧',false,['好']);await flush();
@@ -316,7 +317,7 @@ for(const voice of [false,true])test((voice?'语音':'文本')+'遗忘清十项�
  const cmd='请忘掉'+secret;
  const target=S.message(s,s.roles[0],'user',voice?'语音':cmd,voice?'voice':'text',{status:'pending',...(voice?{meta:{transcript:cmd}}:{})});
  const version=d.profileMeta[id].revision;
- const outcome=Memory.forgetFromChat(s,{...f,targetId:target.id,kind:'chat'});
+ const outcome=await R.executeTool('forget_memory',{keyword:secret},{...f,targetId:target.id,kind:'chat'});
  assert.equal(outcome.forgotten,true);assert.equal(Store.getCard(dataDir,s,id,card.id).status,'forgotten');
  assert.equal(d.profileMeta[id].revision,version+1);assert.equal(Object.values(d.profiles[id]).filter(text=>text.includes('保留片段')&&!text.includes(secret)).length,10);
  assert(d.profiles[s.roles[1].id].identity.includes(secret));
@@ -336,18 +337,18 @@ for(const voice of [false,true])test((voice?'语音':'文本')+'遗忘清十项�
 test('遗忘保留同词异主、否定、锁定和多义，同好友迟回补档与日生成均不重灌',async t=>{
  const f=fixture(t),{s,roleId:id}=f,d=Data.data(s);
  const add=(content,extra)=>Store.upsertCard(null,s,id,{content,...extra});
- const forget=term=>{
+ const forget=async term=>{
   const target=S.message(s,s.roles[0],'user','请忘掉'+term,'text',{status:'pending'});
-  const value=Memory.forgetFromChat(s,{...f,targetId:target.id,kind:'chat'});target.status='sent';return value;
+  const value=await R.executeTool('forget_memory',{keyword:term},{...f,targetId:target.id,kind:'chat'});target.status='sent';return value;
  };
- add('用户喜欢香草茶',{locked:true});assert.equal(forget('香草茶').locked,true);
- add('用户喜欢香草饼');assert.equal(forget('香草').needsConfirmation,true);
+ add('用户喜欢香草茶',{locked:true});assert.equal((await forget('香草茶')).locked,true);
+ add('用户喜欢香草饼');assert.equal((await forget('香草')).needsConfirmation,true);
  add('用户喜欢香菜');D.saveProfile(s,id,{identity:'用户喜欢香菜。角色喜欢香菜。用户不喜欢香菜。'});
- await assert.rejects(D.generateForRole(s,{...f,force:true,modelApi:fake(full,()=>assert(forget('香菜').forgotten))}),{code:'MEMORY_CHANGED'});
+ await assert.rejects(D.generateForRole(s,{...f,force:true,modelApi:fake(full,async()=>assert((await forget('香菜')).forgotten))}),{code:'MEMORY_CHANGED'});
  assert.match(d.profiles[id].identity,/角色喜欢香菜。用户不喜欢香菜/);
  assert(!d.profiles[id].identity.includes('用户喜欢香菜'));
  D.saveProfile(s,id,full);const before=structuredClone(d.days[id]);
- await assert.rejects(D.generateForRole(s,{...f,force:true,modelApi:fake({slots:slots()},()=>assert(forget('香草饼').forgotten))}),{code:'MEMORY_CHANGED'});
+ await assert.rejects(D.generateForRole(s,{...f,force:true,modelApi:fake({slots:slots()},async()=>assert((await forget('香草饼')).forgotten))}),{code:'MEMORY_CHANGED'});
  assert.deepEqual(d.days[id],before);
 });
 for(const disk of [true,false])test((disk?'SQLite':'旧档')+'生日更正、闰日、跨年纪念日、关闭记忆和无效来源，访问计数不动',async t=>{
@@ -420,29 +421,24 @@ test('模型没写心情时整天留空，不补成平静，也不进聊天背�
  const plan=await D.generateForRole(s,{...f,force:true,modelApi:fake({slots:slots()})});
  assert.equal(plan.mood,'');assert.deepEqual([...new Set(plan.slots.map(x=>x.mood))],['']);assert.doesNotMatch(inject(f),/心情/);
 });
-test('私聊只改动作或表情沿用所在地点，逐张指定新地点时不混入旧环境',()=>{
+test('私聊自拍日程背景作为低优先预设附带，绝不删减AI画面词也不受闲聊词改写',()=>{
  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
- const build=(text,opts={})=>buildShotPrompts({role:{},userText:text,activityRequest:text,rawPrompt:'自拍',
-   scheduleState:{scene:'靠窗木桌，一杯冰美式',weatherText:'晴朗微凉',activity:'翻阅杂志',outfit:'蓝色外套'},...opts}).map(s=>s.prompt);
- for(const request of ['对着镜头比耶','笑一个','挥挥手','现在微笑','在镜头前挥手','不要换背景，笑一个']){
-   const [p]=build(request);
-   assert.match(p,/靠窗木桌/);assert.match(p,/晴朗微凉/);assert.doesNotMatch(p,/翻阅杂志/);
- }
- for(const [p] of [build('在海边对着镜头比耶'),build('自拍',{rawPrompt:'坐在星河书屋看书'}),build('换个地方拍')]){
-   assert.doesNotMatch(p,/靠窗木桌|晴朗微凉/);assert.match(p,/蓝色外套/);
- }
- const [a,b]=build('第一张笑一个。第二张去海边比耶',{count:2});
- assert.match(a,/靠窗木桌/);assert.doesNotMatch(b,/靠窗木桌/);
+ const [shot]=buildShotPrompts({role:{faceReferences:['face']},kind:'selfie',rawPrompt:'穿着白衬衫在海边对着镜头比耶',
+   outfitImage:'blue-coat',scheduleState:{scene:'靠窗木桌，一杯冰美式',weatherText:'晴朗微凉',activity:'翻阅杂志',outfit:'蓝色外套',mood:'轻松'}});
+ assert.deepEqual(shot.references,['face','blue-coat']);
+ assert.match(shot.prompt,/本次画面要求具有最高优先级/);
+ assert.match(shot.prompt,/本次画面要求：穿着白衬衫在海边对着镜头比耶/);
+ assert.match(shot.prompt,/蓝色外套/);
+ assert.match(shot.prompt,/靠窗木桌/);
+ assert.match(shot.prompt,/晴朗微凉/);
 });
 
-test('私聊逐张补动作，明确场景、无人、改图、相册、停用联动均不带活动',t=>{
+test('停用日程联动、改图、纯风景和显式无人图均不带日程背景',t=>{
  const f=fixture(t),{s}=f,photo=R.get('selfie');
- const build=opts=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',at,userText:'想看你',prompt:'近景',...opts}).shots.map(x=>x.prompt);
- const activity='读书5';
- assert.equal(build({})[0].split(activity).length-1,1);
- for(const opts of [{userText:'站在海边拍'},{userText:'不要人物，只看风景'},{source:'album'},{stitchSchedule:false},{kind:'edit',mode:'edit',sourceImage:'原图'}])assert(!build(opts)[0].includes(activity));
- const [a,b]=build({userText:'第一张想看你。第二张站在海边拍',count:2});assert(a.includes(activity));assert(!b.includes(activity));
- const [negative]=build({userText:'拍张自拍，自然光，不要磨皮'});assert.match(negative,/不要磨皮/);
+ const build=opts=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',at,prompt:'近景',...opts}).shots.map(x=>x.prompt);
+ assert.match(build({})[0],/当前所处环境场景/);
+ for(const opts of [{stitchSchedule:false},{kind:'scene'},{noPerson:true},{kind:'edit',mode:'edit',sourceImage:'原图'}])
+   assert.doesNotMatch(build(opts)[0],/今日穿搭服饰|当前所处环境场景|当前天气/);
 });
 
 test('同类点名换衣，重启后私聊自拍和刚结束活动的自动圈各用白衫图一次，删衣不按同名重绑',async t=>{
@@ -472,13 +468,10 @@ test('同类点名换衣，重启后私聊自拍和刚结束活动的自动圈�
  const time=Date.parse(day+'T12:14:10Z'),calls=[];
  const ctx={roleId:id,dataDir,getState:()=>live,mutate:fn=>({state:live,value:fn(live)}),now:time,clock:()=>time,modelApi:{async call(_,o){
   calls.push(o.purpose);const text=JSON.stringify(o.messages[1]);for(const word of ['挑选画册','兴奋','书店','白色衬衫'])assert(text.includes(word),text.slice(0,300));assert.doesNotMatch(text,/疲惫|睡衣|家中/);
-  if(o.purpose==='caption'&&calls.length===2)throw Object.assign(Error('模拟配文超时'),{status:503});
-  return reply(o.purpose==='chat'?{skip:false,text:'挑了一本画册',kind:'selfie',imagePrompt:'在书店自拍'}:{skip:false,text:'今天挑了本画册。'});
+  return reply({skip:false,text:'挑了一本画册',kind:'selfie',imagePrompt:'在书店自拍'});
  }}};
- await assert.rejects(moments.runNow(ctx),/模拟配文超时/);
- ctx.now+=31000;ctx.clock=()=>ctx.now;
  assert.equal((await moments.runNow(ctx)).status,'published');await moments.runNow(ctx);
- assert.deepEqual(calls,['chat','caption','caption']);assert.equal(live.moments.length,1);
+ assert.deepEqual(calls,['chat']);assert.equal(live.moments.length,1);
  assert.deepEqual(refs,[[white.image],[white.image]]);
  D.removeWardrobeItem(live,id,white.id);
  D.addWardrobeItem(live,id,{description:white.description,category:'外出',image:blue.image},{dataDir});
@@ -515,7 +508,7 @@ for(const prefix of ['因为','是因为','我记得','原因是：','听说：'
  a.note=phrase;b.reason=phrase;c.note=phrase;d.days[id].slots[8].activity=phrase;
  for(const group of [d.days[id].slots,d.days[id].actualSlots,d.days[id].originalSlots])group.at(-1).promiseId=a.id;
  const text='请忘掉'+word,target=S.message(s,s.roles[0],'user',voice?'语音':text,voice?'voice':'text',{status:'pending',...(voice?{meta:{transcript:text}}:{})});
- assert(Memory.forgetFromChat(s,{...f,targetId:target.id,kind:'chat'}).forgotten);target.status='sent';
+ assert((await R.executeTool('forget_memory',{keyword:word},{...f,targetId:target.id,kind:'chat'})).forgotten);target.status='sent';
  storage.writeState(app.db,s);await app.close();app=open();await app.listen();
  const state=storage.readState(app.db),live=Data.data(state);
  const own={...f,s:state,getState:()=>state,mutate:fn=>({state,value:fn(state)})};
@@ -576,34 +569,31 @@ for(const title of ['一起看展','一起看展览','一起看展（市美术�
  assert.match(prompt,/已取消[^\n]*一起看展/);
  D.addPromise(s,id,proposal,at+1);assert.equal(count(await run(true)),1);
 });
-test('11 逐张保护叉腰、泳池、无人和弹钢琴，普通自拍仍带活动',t=>{
- const f=fixture(t),{s,roleId:id}=f,photo=R.get('selfie'),activity='书店双手捧画册阅读';
+test('11 自拍保留今日穿搭与场景背景预设，自定义画风与AI描述互不删减',t=>{
+ const f=fixture(t),{s,roleId:id}=f,photo=R.get('selfie');
  R.apply(s,'selfie',{enabled:true,stylePrompt:'自然光不要黑白滤镜',useScheduleOutfit:true});
- D.saveForRole(s,id,{slots:[{start:'07:00',end:'23:59',activity,scene:'书店'}]},at);
- const build=(userText,count=1)=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',userText,at,prompt:'近景',count}).shots;
- const [one,two]=build('拍两张自拍，第一张用硬光，第二张要彩色，双手弹钢琴',2);
- const conflicts=[...['双手叉腰的自拍','泳池自拍','无人风景照，无人物'].map(x=>build(x)[0]),two];
- assert.deepEqual(conflicts.map(x=>/书店/.test(x.prompt)),[true,false,false,true]);
- for(const shot of conflicts)assert.doesNotMatch(shot.prompt,/捧画册/);
- assert.equal(conflicts[2].roleInFrame,false);assert.deepEqual(conflicts[2].references,[]);assert.match(conflicts[2].prompt,/人物不入镜/);
- for(const shot of [one,build('想看你')[0]])assert.equal(shot.prompt.split(activity).length-1,1);
- assert.match(one.prompt,/硬光/);assert.match(two.prompt,/彩色/);assert.match(one.prompt,/不要黑白滤镜/);
+ D.saveForRole(s,id,{slots:[{start:'07:00',end:'23:59',activity:'书店双手捧画册阅读',scene:'书店'}]},at);
+ const [shot]=photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',at,prompt:'双手叉腰的自拍，彩色胶片'}).shots;
+ assert.match(shot.prompt,/本次画面要求：双手叉腰的自拍，彩色胶片/);
+ assert.match(shot.prompt,/默认画风与拍照质感：自然光不要黑白滤镜/);
+ assert.match(shot.prompt,/当前所处环境场景：书店/);
 });
-test('日程按实际画面补空，用户和角色的具体画面优先，去掉冲突的穿搭参考',()=>{
+test('日程穿搭参考图不因AI描写衣服词而被丢弃，scene/noPerson不带人物参考',()=>{
  const photo=R.get('selfie'),s=S.initial();R.ensure(s);S.apply(s,'role.save',{name:'阿禾'});
  const role=s.roles[0];role.faceReferences=['face'];
  const scheduleState={activity:'在书店翻画册',scene:'书店',outfit:'绿色针织衫',outfitImage:'green',mood:'开心',weatherText:'雨天'};
- const shot=(prompt,userText='来张自拍')=>photo.buildPhotoPlan(s,role,{source:'chat',kind:'selfie',userText,prompt,scheduleState,stitchSchedule:true}).shots[0];
- const ordinary=shot('一张自拍');
+ const shot=(prompt,extra={})=>photo.buildPhotoPlan(s,role,{source:'chat',kind:'selfie',prompt,scheduleState,stitchSchedule:true,...extra}).shots[0];
+ const ordinary=shot('穿着今天的绿色针织衫在书店自拍');
  assert.deepEqual(ordinary.references,['face','green']);
  assert.match(ordinary.prompt,/书店/);
- for(const selected of [shot('穿白衬衫在海边，表情严肃'),shot('海边自拍','在海边穿白衬衫自拍，不要笑')]){
-   assert.deepEqual(selected.references,['face']);
-   assert.doesNotMatch(selected.prompt,/绿色针织衫|书店|画册|雨天|开心/);
-   assert.match(selected.prompt,/海边/);
- }
- assert.deepEqual(shot('海边的空镜').references,[]);
- assert.deepEqual(shot('一张自拍','不要空镜，只要你，不要有其他人').references,['face','green']);
+ assert.match(ordinary.prompt,/绿色针织衫/);
+ assert.match(ordinary.prompt,/本次画面要求：穿着今天的绿色针织衫在书店自拍/);
+ const empty=shot('海边的空镜',{kind:'scene'});
+ assert.deepEqual(empty.references,[]);
+ assert.doesNotMatch(empty.prompt,/绿色针织衫|书店|雨天|开心/);
+ const noPerson=shot('海边的空镜',{noPerson:true});
+ assert.deepEqual(noPerson.references,[]);
+ assert.match(noPerson.prompt,/人物不入镜/);
 });
 test('N1 同一睡眠被心情切片后首轮初醒、下轮继续',async t=>{
  const f=fixture(t),{s,roleId:id}=f;
@@ -669,38 +659,18 @@ test('06 同主题改约明天保留，重复取消目标不建，其他主题�
  await adjust(f,{promiseUpdates:[{id:p.id,status:'cancelled',note:'取消'}],promises:[walk.promises[0],{...walk.promises[0],date:tomorrow},{...walk.promises[0],content:'看画展'}]},'取消散步了明天再散步今天看画展');
  assert.deepEqual(d.promises[id].filter(x=>x.status==='pending').map(x=>[x.content,x.date]),[['散步',tomorrow],['看画展',day]]);
 });
-test('11 分镜按场景和动作意图避让，只有画风和普通邀请仍补活动',t=>{
- const f=fixture(t),{s,roleId:id}=f,photo=R.get('selfie'),activity='书店双手捧画册阅读';
- R.apply(s,'selfie',{enabled:true,stylePrompt:'自然光不要黑白滤镜',useScheduleOutfit:true});
- D.saveForRole(s,id,{slots:[{start:'07:00',end:'23:59',activity,scene:'书店'}]},at);
- const build=(userText,count=1)=>photo.buildPhotoPlan(s,s.roles[0],{source:'chat',kind:'selfie',userText,at,prompt:'近景',count}).shots;
- const scenes='水下 泳池 海边 雪山 树林 街头 夜景 阳台 厨房 教室 游乐园 咖啡馆 旧码头'.split(' ');
- const actions='两手叉着腰 叉腰 单手托腮 比耶 比心 招手 伸懒腰 回头 躺着 趴着 拉小提琴 弹钢琴 弹吉他 吹笛 唱歌 跳舞 跑步 游泳 骑车 画画 做饭 举杯 喝果汁 编围巾'.split(' ');
- for(const action of actions){
-   const {prompt}=build(action+'拍张自拍')[0];
-   assert.match(prompt,/当前所处环境场景：书店/,action);assert.doesNotMatch(prompt,/捧画册/,action);
- }
- const conflicts=[...scenes.map(x=>'来张'+x+'自拍'),'去老城门拍','在桥洞里拍一张',...scenes.map(x=>x+'自拍')];
- assert.deepEqual(conflicts.filter(x=>/书店|捧画册/.test(build(x)[0].prompt)),[]);
- for(const text of ['想看你','拍张自拍','用硬光拍张自拍','来张自然光自拍','现在想看你','想看看你这会儿的样子','拍张自拍，自然光不要黑白滤镜'])assert.equal(build(text)[0].prompt.split(activity).length-1,1,text);
- const shots=build('拍两张自拍，第一张用硬光，第二张要彩色，拉小提琴',2);
- assert.deepEqual(shots.map(x=>x.prompt.split(activity).length-1),[1,0]);assert.match(shots[0].prompt,/不要黑白滤镜/);assert.match(shots[1].prompt,/彩色/);
-});
-test('11 空镜实际模型入口无人物参考和日程，普通自拍仍绑定人脸',async t=>{
+test('11 scene纯文生图实际入口无人物参考和日程，selfie始终绑定人脸',async t=>{
  const f=fixture(t),{s,roleId:id}=f,photo=R.get('selfie'),role=s.roles[0];
  const image='data:image/png;base64,'+(await require('sharp')({create:{width:32,height:32,channels:3,background:'#445566'}}).png().toBuffer()).toString('base64');
  role.faceReferences=[image];role.appearancePrompt='角色独有的面容';
  R.apply(s,'selfie',{enabled:true,useScheduleOutfit:true});
  D.saveForRole(s,id,{slots:[{start:'07:00',end:'23:59',activity:'书店双手捧画册阅读',scene:'书店'}]},at);
  const calls=[];t.mock.method(require('../lib/providers.cjs'),'generateImage',async(_,prompt,opts)=>{calls.push({prompt,refs:opts.references,required:opts.requiredReferences});return image;});
- const empty=['拍张空镜，不要出现任何人','空镜','不要出现任何人','不要有人','没人','无人物','纯风景','只拍风景','别拍人','不要让任何人入镜','不要拍到人','画面里一个人都没有'];
- for(const userText of empty){
-   const opts={at,source:'chat',kind:'selfie',userText,prompt:'自拍，人物微笑，女孩托腮'};
-   await photo.generateRolePhoto(s,role,opts);
- }
- assert.deepEqual(empty.filter((x,i)=>calls[i].refs.length||calls[i].required.length||/角色独有|书店|捧画册|人物微笑|女孩托腮/.test(calls[i].prompt)),[]);
- await photo.generateRolePhoto(s,role,{at,source:'chat',kind:'selfie',count:2,userText:'第一张自拍，第二张空镜',prompt:'近景'});
- assert.deepEqual(calls.slice(-2).map(x=>x.refs.length),[1,0]);
+ await photo.generateRolePhoto(s,role,{at,source:'chat',kind:'scene',prompt:'河畔垂柳，空镜风景'});
+ assert.equal(calls[0].refs.length,0);assert.equal(calls[0].required.length,0);
+ assert.doesNotMatch(calls[0].prompt,/角色独有|书店|捧画册/);
+ await photo.generateRolePhoto(s,role,{at,source:'chat',kind:'selfie',prompt:'近景自拍'});
+ assert.equal(calls[1].refs.length,1);assert.match(calls[1].prompt,/角色独有的面容/);assert.match(calls[1].prompt,/书店/);
 });
 
 test('05 手动保存的同名合并长段按约定切开，后续局部替换的独立活动不撤销',async t=>{

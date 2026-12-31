@@ -2,18 +2,20 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),Engine=require('../lib/routes/engine.cjs');
+const R=require('../lib/engine/registry.cjs');
 const Outreach=require('../lib/engine/modules/outreach.cjs'),Scheduler=require('../lib/engine/modules/scheduler.cjs');
 const START=Date.parse('2026-12-12T10:00:00Z'),MIN=60000;
 
-function receive(text,holdMinutes=60){
- const s=S.initial();s.settings.timezone='UTC';
+async function receive(text,{holdMinutes=60,pause=null}={}){
+ const s=S.initial();R.ensure(s);s.settings.timezone='UTC';
  S.apply(s,'role.save',{name:'测试好友',outreachEnabled:true});
- s.settings.modules.outreach={mode:'custom',quietHoursEnabled:false,holdMinutes,minIdleMinutes:5,maxIdleMinutes:5};
+ s.settings.modules.outreach={...R.values(s,'outreach'),enabled:true,mode:'custom',quietHoursEnabled:false,holdMinutes,minIdleMinutes:5,maxIdleMinutes:5};
  const role=s.roles[0],id=role.id;
- const ctx={roleId:id,getState:()=>s,mutate:fn=>({value:fn(s)}),now:START,isBusy:()=>false};
+ const ctx={roleId:id,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:START,isBusy:()=>false,liveChat:true};
  S.message(s,role,'user',text,'text',{status:'pending',createdAt:START});
  Outreach.hooks.afterReceive(ctx);
  s.messages.at(-1).status='sent';
+ if(pause)await R.executeTool('pause_outreach',pause,{...ctx,now:()=>START});
  async function tick(now){
   let ticket;
   await Outreach.jobs[0].run({...ctx,now,initiate:(_,entry)=>{ticket=entry.outreach;return true;}});
@@ -22,26 +24,25 @@ function receive(text,holdMinutes=60){
  return {s,id,ctx,tick,hold:s.engine.data.outreach.holds[id]};
 }
 
-test('明确时长按原话计算，未指定时长才跟随好友配置，后一句可以取消或改期',()=>{
- for(const [text,minutes] of [
-  ['等我两小时，我忙完再找你',120],['等我两小时后再聊',120],['等我 2 小时后再聊',120],['等我半小时后再聊呀',30],
-  ['等我一小时后再聊',60],['等我三小时后再聊',180],['等我15分钟后再聊',15],
-  ['等我十五分钟',15],['等我二十五分钟后再聊',25],['等我一个半小时',90],
-  ['等我半个小时',30],['两个小时后再聊',120],['等我一小时三十分钟后再聊',90],
-  ['等我一百二十分钟，再聊',120],['等我1.5小时再聊',90],['等我2小时',120],
-  ['等我两个钟头以后再聊',120],['等我一刻钟后再聊',15],['等我一小时零五分钟后再聊',65],
-  ['等我忙完',75],['等我一会儿再聊',75],['等我一小时，不过等我十分钟后再聊',10]
- ]){
-  const {hold}=receive(text,75);
-  assert.equal(hold?.dueAt,START+minutes*MIN,text);
+test('明确时长由 pause_outreach 设定，未指定时长才跟随好友配置，新消息自动解除等待',async()=>{
+ for(const [minutes,reason] of [[120,'开会两小时'],[30,'半小时后再聊'],[15,'去拿个快递'],[90,'一个半小时']]){
+  const {hold}=await receive('先去忙一下',{holdMinutes:75,pause:{minutes,reason}});
+  assert.equal(hold?.dueAt,START+minutes*MIN,reason);
+  assert.equal(hold?.durationMinutes,minutes);
  }
- for(const text of ['“等我两小时后再聊”','他说：等我两小时后再聊','等我两小时。不过我回来了','上课两小时','15分钟']){
-  assert.equal(receive(text).hold,undefined,text);
+ const def=await receive('等我忙完',{holdMinutes:75,pause:{reason:'去忙一会儿'}});
+ assert.equal(def.hold?.dueAt,START+75*MIN);
+ assert.equal(def.hold?.durationMinutes,undefined);
+ S.message(def.s,def.s.roles[0],'user','忙完回来啦','text',{status:'pending',createdAt:START+5*MIN});
+ Outreach.hooks.afterReceive({...def.ctx,now:START+5*MIN});
+ assert.equal(def.s.engine.data.outreach.holds[def.id],undefined);
+ for(const text of ['刚才跟同事约好，两小时后再聊，你不用等，随时找我。','老板说，两小时后再聊','等我忙完，但我有空了。']){
+  assert.equal((await receive(text)).hold,undefined,text);
  }
 });
 
-test('调整默认等待时间和模式不缩短用户明确指定的等待期',async()=>{
- const {s,id,hold,tick}=receive('等我3小时后再聊');
+test('调整默认等待时间和模式不缩短明确指定的等待期',async()=>{
+ const {s,id,hold,tick}=await receive('等我3小时后再聊',{pause:{minutes:180,reason:'开会三小时'}});
  Outreach.saveRoleSettings(s,id,{mode:'schedule',holdMinutes:30},START+MIN);
  assert.equal(hold.dueAt,START+180*MIN);
  assert.equal(await tick(hold.dueAt-1),undefined);
@@ -50,7 +51,7 @@ test('调整默认等待时间和模式不缩短用户明确指定的等待期',
 
 test('等待期间挡住到点的普通关心，TA 的提醒准点直发且只发一次，等待结束后恢复关心',async t=>{
  t.mock.timers.enable({apis:['Date'],now:START});
- const {s,id,ctx,tick,hold}=receive('等我一小时后再聊');
+ const {s,id,ctx,tick,hold}=await receive('等我一小时后再聊',{pause:{minutes:60,reason:'开会一小时'}});
  const at=START+30*MIN,due=START+60*MIN;
  require('../lib/engine/modules/schedule.cjs').addUserEvent(s,id,{content:'考试',dueAt:START-45*MIN,followUpHours:1},START);
  const routes=Engine.create({...require('./fixtures/action-drafts.cjs').receiptStore(t),mutate:ctx.mutate,stateResponse:(_req,_state,extra)=>extra,json:(_res,_code,body)=>body});

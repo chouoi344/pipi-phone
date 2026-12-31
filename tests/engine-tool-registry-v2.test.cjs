@@ -11,16 +11,20 @@ function fixture(){
   const ctx={roleId:role.id,getState:()=>state,mutate:fn=>({state,value:fn(state)}),settings:R.values(state,'actions'),scheduler:require('../lib/engine/scheduler.cjs')};
   return {state,role,ctx,send:(sender,text,type,extra)=>S.message(state,role,sender,text,type,extra)};
 }
-test('固定十八个独立公开工具按字典顺序排列，聊天、余额与相册内容不能改变工具清单',async()=>{
+test('固定二十一个独立公开工具按字典顺序排列，聊天、余额与相册内容不能改变工具清单',async()=>{
   const {state,role,ctx,send}=fixture();
   role.voiceMode='only_tool';
+  role.outreachEnabled=true;
+  const K=require('../lib/engine/stickers.cjs'),img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  role.stickers=[{id:'stk-1',name:'笑',image:img}];
+  K.ensure(state);Object.assign(K.get(state,img),{status:'ready',meaning:'开心',tags:['笑'],usage:'开心'});
   const ai=state.settings.ai;
   ai.sources.push({id:'speaker',baseUrl:'https://isolated.example/v1',key:'fixture'});
   ai.models.push({id:'speech',sourceId:'speaker',kind:'tts',model:'speech'},{id:'image',sourceId:'speaker',kind:'image',model:'image'});
   ai.assign.tts='speech';ai.assign.image='image';
   const schema=()=>R.tools(state,role);
   assert.deepEqual(schema().map(t=>t.function.name),R.toolOrder.toSorted());
-  assert.equal(schema().length,18);
+  assert.equal(schema().length,21);
   const postDesc=schema().find(t=>t.function.name==='post_moment').function.parameters.properties.text.description;
   const commentDesc=schema().find(t=>t.function.name==='comment_moment').function.parameters.properties.text.description;
   assert.notEqual(postDesc,commentDesc);
@@ -36,7 +40,7 @@ test('固定十八个独立公开工具按字典顺序排列，聊天、余额�
   assert.match(JSON.stringify(recalls),/海边/);
   R.apply(state,'actions',{allowPayments:false});
   for(const name of ['send_transfer','send_redpacket','handle_payment'])await assert.rejects(R.executeTool(name,{amountYuan:1,note:''},ctx),/不可用/);
-  for(const name of ['life_action','wallet_action','memory_action','send_sticker','send_image','send_selfie','generate_image','search_stickers','constructor','toString'])await assert.rejects(R.executeTool(name,{},ctx),/不可用/);
+  for(const name of ['life_action','wallet_action','memory_action','send_image','send_selfie','generate_image','constructor','toString'])await assert.rejects(R.executeTool(name,{},ctx),/不可用/);
 });
 test('引用先取精确原句，近似、歧义和未命中各给至多五项候选',async()=>{
   const {ctx,state,send}=fixture(),quote=args=>R.executeTool('reply_quote',{text:'收到',...args},ctx);

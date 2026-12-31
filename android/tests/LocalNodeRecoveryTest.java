@@ -36,10 +36,14 @@ public final class LocalNodeRecoveryTest {
         check(new File(root,"local-node-app/1-fixture").mkdirs(),"fixture extraction directory");
         Context context=new Context(root);CountDownLatch shutdownEntered=new CountDownLatch(1),releaseHttp=new CountDownLatch(1),releaseControl=new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicInteger checkpointHits=new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger trimHits=new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<String> wakeQuery=new java.util.concurrent.atomic.AtomicReference<>("");
         CountDownLatch checkpointGate=new CountDownLatch(1);
         HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.createContext("/api/status",exchange->{exchange.sendResponseHeaders(503,-1);exchange.close();});
-        server.createContext("/__local/checkpoint",exchange->{checkpointHits.incrementAndGet();try{checkpointGate.await(5,TimeUnit.SECONDS);}catch(InterruptedException error){Thread.currentThread().interrupt();}exchange.sendResponseHeaders(200,-1);exchange.close();});
+        server.createContext("/__local/checkpoint",exchange->{checkpointHits.incrementAndGet();try{checkpointGate.await(5,TimeUnit.SECONDS);}catch(InterruptedException error){Thread.currentThread().interrupt();}byte[] b="{\"nextAlarmAt\":123456,\"exact\":true}".getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.sendResponseHeaders(200,b.length);try(var out=exchange.getResponseBody()){out.write(b);}});
+        server.createContext("/__local/wake",exchange->{wakeQuery.set(exchange.getRequestURI().getRawQuery());byte[] b="{\"ok\":true,\"nextAlarmAt\":234567,\"exact\":false}".getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.sendResponseHeaders(200,b.length);try(var out=exchange.getResponseBody()){out.write(b);}});
+        server.createContext("/__local/trim",exchange->{trimHits.incrementAndGet();byte[] b="{\"ok\":true}".getBytes(java.nio.charset.StandardCharsets.UTF_8);exchange.sendResponseHeaders(200,b.length);try(var out=exchange.getResponseBody()){out.write(b);}});
         server.createContext("/__local/shutdown",exchange->{shutdownEntered.countDown();try{releaseHttp.await();}catch(InterruptedException error){Thread.currentThread().interrupt();}finally{exchange.close();}});
         server.start();NodeRuntime.port=server.getAddress().getPort();
         try{
@@ -55,6 +59,12 @@ public final class LocalNodeRecoveryTest {
             waitFor(()->checkpointHits.get()==1,2000,"coalesced checkpoint executes once");
             Thread.sleep(100);
             check(checkpointHits.get()==1,"duplicate queued checkpoints were dropped");
+            check(LocalWakeAlarm.applied>=1 && LocalWakeAlarm.lastJson.contains("123456"),"checkpoint forwards nextAlarmAt to LocalWakeAlarm");
+            check(LocalNodeServer.wakeBlocking(context,4000),"wakeBlocking succeeds");
+            check(wakeQuery.get().contains("force=1") && wakeQuery.get().contains("waitMs=4000"),"wakeBlocking passes waitMs query");
+            check(LocalWakeAlarm.lastJson.contains("234567"),"wakeBlocking forwards nextAlarmAt to LocalWakeAlarm");
+            LocalNodeServer.trimMemory(context);LocalNodeServer.trimMemory(context);
+            waitFor(()->trimHits.get()==1,2000,"coalesced trimMemory executes once");
             Object old=field("current");NodeRuntime oldRuntime=NodeRuntime.all.get(0);
             Reply reconnect=new Reply();long began=System.nanoTime();LocalNodeServer.ensureHealthy(context,reconnect);
             check(shutdownEntered.await(2,TimeUnit.SECONDS),"failed real HTTP health check invokes shutdown");

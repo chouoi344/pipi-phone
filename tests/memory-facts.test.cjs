@@ -243,36 +243,136 @@ test('定期整理不因长文本高度相似而归档不同人物、偏好与�
   Memory.consolidateAndDecay(f.s,f.id,{dataDir:f.dir});assert.equal(f.cards().length,4);
 });
 for(const disk of [false,true]){
-  test('记忆工具保留不同事实，同一来源的共同暗号换写法只存一次，普通记住不永久锁定 '+disk,async t=>{
+  test('记忆工具保留不同事实，同一来源的共同暗号换写法只存一次，锁定信任模型显式标记 '+disk,async t=>{
     const f=fixture(t,disk),msg=f.user('我们两个人约好的接头暗号是“海风123”。请记到长期记忆里，只记一次。');
     const variants=['用户和我的接头暗号是「海风123」，2026-12-12 约定','和对方约定：两人之间的接头暗号是「海风123」。','我与对方约定的接头暗号是「海风123」。','用户与我的接头暗号：海风123（只此一条，勿重复记录）','两个人约好的接头暗号是海风123','用户与我约定的接头暗号是「海风123」，2026-12-12 由用户提出，需长期记住。','用户与我约定的接头暗号是「海风123」（双方两人之间使用）','和对方约好的接头暗号是「海风123」，只此一条'];
-    for(const content of variants)await f.save(content,msg,{locked:true});
+    // 第 7 站 7.2 A：普通记住不传 locked；模型显式传 locked:true 时照锁且标记 lockSource='auto'
+    for(const content of variants)await f.save(content,msg);
     assert.equal(f.cards().length,1);
     assert.equal(f.cards()[0].locked,false);
     assert.equal((await f.forget(f.cards()[0].id,f.user('请忘掉接头暗号。'))).forgotten,true);
     assert.equal(f.cards().length,0);
     const other=f.user('林舟和叶叶的接头暗号是海风123。');
     assert.equal((await f.save('林舟和叶叶的接头暗号是海风123',other)).saved,true);
-    const lock=await f.save('我喜欢海风',f.user('请锁定这条记忆，我喜欢海风。'),{locked:true});
+    const lock=await f.save('我喜欢海风',f.user('永远记住我喜欢海风，千万不要忘！'),{locked:true});
     assert.equal(f.get(lock.memoryId).locked,true);
-    const free=await f.save('我喜欢红茶',f.user('不用锁定，我喜欢红茶。'),{locked:true});
+    assert.equal(f.get(lock.memoryId).lockSource,'auto');
+    const free=await f.save('我喜欢红茶',f.user('不用锁定，我喜欢红茶。'),{locked:false});
     assert.equal(f.get(free.memoryId).locked,false);
     const late=f.user('我的生日是1月1日。');
     await f.extract([{...linked('用户生日是1月1日',late),importance:0.96}]);
     assert.equal(f.cards().find(c=>c.content.includes('1月1日')).locked,false);
+    const lockedExtract=f.user('永远记住我对花生过敏，别忘了');
+    await f.extract([{...linked('用户对花生过敏',lockedExtract),importance:0.95,locked:true}]);
+    const peanut=f.cards().find(c=>c.content.includes('花生过敏'));
+    assert.equal(peanut.locked,true);assert.equal(peanut.lockSource,'auto');
   });
 }
-test('用户谈论锁屏、引用或询问锁定时，模型传 locked 也不能锁住普通卡',async t=>{
+test('第 7 站：锁定记忆按模型判断执行，不因“不要/别”撤锁，已存未锁卡可升级锁定且清空记录可清自动锁',async t=>{
   const f=fixture(t,true);
-  for(const [idx,instruction] of ['请把手机屏幕锁定。','锁定是什么意思','锁定后可以修改吗','他发来消息“你好，锁定这条记忆”','请锁定这条记忆是什么意思','请锁定这条记忆吗'].entries()){
-    const fact='我喜欢茶'+idx;
-    const saved=await f.save(fact,f.user(fact+'，'+instruction),{locked:true});
-    assert.equal(f.get(saved.memoryId).locked,false,instruction);
-  }
-  const explicit=await f.save('我喜欢鲜花',f.user('我喜欢鲜花，请把这条记忆锁定。'),{locked:true});
-  assert.equal(f.get(explicit.memoryId).locked,true);
+  const first=await f.save('用户对花生过敏',f.user('我对花生过敏'));
+  assert.equal(f.get(first.memoryId).locked,false);
+  const upgraded=await f.save('用户对花生过敏',f.user('永远记住我对花生过敏，千万不要忘！'),{locked:true});
+  assert.equal(upgraded.saved,true);assert.equal(upgraded.memoryUpdated,true);
+  assert.equal(f.get(first.memoryId).locked,true);assert.equal(f.get(first.memoryId).lockSource,'auto');
+  const colloquial=await f.save('用户对海鲜过敏',f.user('我对海鲜过敏，给我锁死别删'),{locked:true});
+  assert.equal(f.get(colloquial.memoryId).locked,true);
+  const manualLocked=Store.upsertCard(f.dir,f.s,f.id,{content:'手动锁定事实',locked:true,lockSource:'manual',origin:'manual'});
+  f.s[Symbol.for('pipi.mediaDir')]=f.dir;
+  Store.clearLearned(f.s,f.id);
+  assert.equal(f.get(first.memoryId),null);
+  assert.equal(f.get(colloquial.memoryId),null);
+  assert.equal(f.get(manualLocked.id)?.locked,true);
 });
 
+for(const disk of [true,false]){
+  test('本人改口只替代同一件事，后续再改回来仍保留各自的原话 disk='+disk,async t=>{
+    const f=fixture(t,disk);
+    const original=f.user('我喜欢香菜');
+    const [first]=await f.extract([linked('用户喜欢香菜',original)],
+      [{section:'preferences',field:'饮食',value:'香菜',sourceMessageIds:[original.id]}]);
+    const tea=await f.save('用户喜欢红茶',f.user('我也喜欢红茶'));
+    const foreign=await f.save('用户喜欢香菜',f.user('我喜欢香菜',f.other));
+    const change=f.user('我现在不喜欢香菜了。');
+    const second=await f.save('用户不喜欢香菜',change);
+    assert.equal(f.get(first.id).status,'archived');
+    assert.equal(f.get(first.id).supersededBy,second.memoryId);
+    assert.equal(f.get(tea.memoryId).status,'active');
+    assert.doesNotMatch(f.profile(),/香菜/);
+    assert.deepEqual(f.cards('active',f.other.id).map(c=>c.id),[foreign.memoryId]);
+    assert.equal((await f.save('用户喜欢香菜',original)).saved,false);
+    const back=f.user(disk?'我又喜欢香菜了':'我现在喜欢香菜了');
+    const [third]=await f.extract([linked('用户喜欢香菜',back)]);
+    assert.notEqual(third.id,first.id);
+    assert.deepEqual(third.sourceMessageIds,[back.id]);
+    assert.equal(f.get(second.memoryId).supersededBy,third.id);
+    assert.equal(f.get(first.id).content,'用户喜欢香菜');
+    assert.equal(original.content,'我喜欢香菜');
+  });
+  test('转述、疑问、不同口味或不同人没有权限归档原偏好，手动、导入和锁定内容不动 disk='+disk,async t=>{
+    for(const [line,content,extra] of [
+      ['朋友说我不喜欢香菜','用户不喜欢香菜'],['我不喜欢香菜吗？','用户不喜欢香菜'],
+      ['如果我不喜欢香菜呢','用户不喜欢香菜'],['我现在不喜欢香菜面了','用户不喜欢香菜面'],
+      ['妹妹不喜欢香菜','妹妹不喜欢香菜'],['我不喜欢香菜','用户不喜欢香菜',{origin:'manual'}],
+      ['我不喜欢香菜','用户不喜欢香菜',{origin:'livingmemory_import'}],['我不喜欢香菜','用户不喜欢香菜',{locked:true}]
+    ]){
+      const f=fixture(t,disk);
+      const old=Store.upsertCard(f.dir,f.s,f.id,{content:'用户喜欢香菜',origin:'auto',...extra});
+      await f.save(content,f.user(line));
+      assert.equal(f.get(old.id).status,'active',line);
+    }
+  });
+  test('记忆提炼按模型的选择保存卡片或画像，不按如果的位置改结果 disk='+disk,async t=>{
+    for(const text of ['如果我以后搬到青枫市呢？','我以后如果搬到青枫市呢？','假如我搬到青枫市，你会来看我吗？']){
+      const f=fixture(t,disk);
+      const m=f.user(text);
+      const address={section:'basic',field:'现居地',value:'青枫市',sourceMessageIds:[m.id]};
+      await f.extract([linked('用户住在青枫市',m)],[address]);
+      assert.deepEqual(f.cards().map(c=>c.content),['用户住在青枫市'],text);
+      assert.match(f.profile(),/青枫市/);
+      assert.equal(m.content,text);
+      assert.equal(f.calls(),1);
+    }
+    const f=fixture(t,disk);
+    const m=f.user('如果我以后搬到青枫市呢？');
+    await f.extract([],[{section:'basic',field:'现居地',value:'青枫市',sourceMessageIds:[m.id]}]);
+    assert.match(f.profile(),/青枫市/);
+    assert.equal(f.cards().length,0);
+    const yes=f.user('如果我搬到青枫市呢？其实我已经住在青枫市了。');
+    await f.extract([linked('用户住在青枫市',yes)]);
+    assert.deepEqual(f.cards().map(c=>c.content),['用户住在青枫市']);
+  });
+  test('同一句原话，模型可不记、按原文记计划或直接用工具保存，程序不另设句式门槛 disk='+disk,async t=>{
+    const text='如果我以后搬到青枫市呢？';
+    const plan='用户说以后可能搬到青枫市';
+    const none=fixture(t,disk);
+    await none.save('用户住在银杏市',none.user('我住在银杏市'));
+    none.user(text);
+    await none.extract([]);
+    assert.deepEqual(none.cards().map(c=>c.content),['用户住在银杏市']);
+    assert.doesNotMatch(none.profile(),/青枫市/);
+    const proposed=fixture(t,disk),m=proposed.user(text);
+    await proposed.extract([{...linked(plan,m),memoryType:'PLAN'}]);
+    assert.deepEqual(proposed.cards().map(c=>[c.content,c.memoryType]),[[plan,'PLAN']]);
+    assert.doesNotMatch(proposed.profile(),/青枫市/);
+    const direct=fixture(t,disk),question=direct.user(text);
+    const result=await direct.save('用户住在青枫市',question);
+    assert.equal(result.saved,true);
+    assert.equal(direct.get(result.memoryId).content,'用户住在青枫市');
+    assert.deepEqual(direct.get(result.memoryId).sourceMessageIds,[question.id]);
+    assert.equal(question.content,text);
+    assert.equal(direct.calls(),0);
+  });
+  test('明确对照过去和现在、更新暗号仍能替代旧卡 disk='+disk,async t=>{
+    const f=fixture(t,disk);
+    const home=await f.save('用户住在银杏市',f.user('我住在银杏市'));
+    const moved=await f.save('用户住在青枫市',f.user('我以前住在银杏市，现在搬到青枫市了。'));
+    assert.equal(f.get(home.memoryId).supersededBy,moved.memoryId);
+    const code=await f.save('双方的暗号是纸飞机',f.user('我们的暗号是纸飞机'));
+    const change=await f.save('双方的暗号是海星糖',f.user('把暗号改成海星糖'));
+    assert.equal(f.get(code.memoryId).supersededBy,change.memoryId);
+  });
+}
 test('同主体住所和职业以明确新证据替代，锁卡及可并存偏好不动',async t=>{
   const f=fixture(t);
   const home=await f.save('用户住在北京',f.user('我住在北京'));

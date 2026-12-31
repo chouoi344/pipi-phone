@@ -39,7 +39,8 @@ test('F-01 empty, missing and mixed adjustments never truncate persisted reminde
   };
   for(const input of [{promises:[],userEvents:[]},{}]){
     let prompt;await adjust(f,input,text=>{prompt=text;});check(21);
-    assert.equal((prompt.match(/约定编号/g)||[]).length,20);
+    const promisesSection=prompt.split('待履约约定：')[1]?.split('用户提及事项：')[0]||'';
+    assert.equal((promisesSection.match(/约定编号/g)||[]).length,20);
     assert.equal((prompt.match(/回访编号/g)||[]).length,20);
   }
   await adjust(f,{promises:[{type:'tell',content:'新约定',date:'2032-03-15',dueHm:'14:00'}],userEvents:[{content:'新事项'}]});check(22);
@@ -186,7 +187,8 @@ test('F-08 and F-33 the promise form can edit a full quota without changing who 
   const g=fixture(1),automatic=Schedule.addPromise(g.s,g.id,input,at);
   Schedule.savePromise(g.s,g.id,{...input,id:automatic.id,content:'买花和蛋糕'},at+1);
   const [job]=g.s.engine.jobs;
-  assert.equal(job.userRequested,false);assert.equal(J.due(g.s,job.nextAt).length,0);
+  assert.equal(job.userRequested,false);
+  assert.equal(J.planDue(g.s,job.nextAt).find(([id])=>id===job.id)[1].status,'running');
   Schedule.savePromise(g.s,g.id,{...input,id:automatic.id,time:'02:10'},at+2);
   assert.equal(g.s.engine.jobs.length,1);assert.equal(g.s.engine.jobs[0].userRequested,true);
 });
@@ -222,40 +224,86 @@ test('F-31 stale competing claims, edits, cancellations, and recurring deadlines
   const first=J.planDue(k.s,at);J.claimDue(k.s,first);J.finish(k.s,repeat.id,{now:at});
   assert.equal(J.claimDue(k.s,first).length,0);assert.equal(repeat.nextAt,at+60*MIN);
 });
-test('F-32 a polite request retains its topic and fires in quiet hours; cancellations, quotations and hypotheticals do not',async()=>{
+test('F-32 reminder source determines delivery, never a quiet-hours delay',async()=>{
   const due=Date.UTC(new Date().getUTCFullYear()+2,3,8,2);
-  for(const [request,expected] of [
-    ['明天凌晨两点提醒我喝水，可以吗？',true],['明天凌晨两点提醒我喝水？',true],
-    ['不要忘了明天凌晨两点提醒我喝水',true],['别忘了提醒我喝水',true],
-    ['麻烦你明天凌晨两点提醒我“喝水”。',true],['今天天气怎么样？明天提醒我喝水，好吗？',true],
-    ['今天不用上班。明天凌晨两点提醒我喝水，可以吗？',true],
-    ['明天凌晨两点不要提醒我喝水',false],['明天不要再提醒我喝水了',false],
-    ['明天提醒我喝水，不用了。',false],['明天提醒我喝水。别再提醒了。',false],
-    ['明天提醒我喝水。算了，取消吧',false],['明天提醒我喝水，可以取消吗？',false],
-    ['她说“明天凌晨两点提醒我喝水，可以吗？”',false],['“明天提醒我喝水”是什么意思？',false],
-    ['‘明天提醒我喝水’',false],["'明天提醒我喝水'",false],['明天提醒我‘喝水’，好吗？',true],
-    ['他让我转述：明天提醒我喝水。',false],['朋友说，明天提醒我喝水',false],
-    ['如果明天提醒我喝水可以吗？',false],['假如我说，提醒我喝水，你会怎么做？',false],
-    ['你为什么要提醒我喝水？',false],['你有提醒我喝水吗？',false],['刚刚喝水了。明天提醒我开会，可以吗？',false],
-    ['“提醒我喝水”是我说的话吗？',false],['不要忘了，不要提醒我喝水。',false]
-  ]){
-    const f=fixture(),target=S.message(f.s,f.r,'user',request,'text',{status:'pending'});
-    await A.execute('future_task',{action:'create',note:'喝水',userRequested:true,schedule:{type:'once',at:due}},
+  for(const request of [
+    '明天凌晨两点提醒我喝水，可以吗？','明天凌晨两点提醒我喝水？',
+    '不要忘了明天凌晨两点提醒我喝水','别忘了提醒我喝水',
+    '麻烦你明天凌晨两点提醒我“喝水”。','今天天气怎么样？明天提醒我喝水，好吗？',
+    '今天不用上班。明天凌晨两点提醒我喝水，可以吗？',
+    '明天凌晨两点不要提醒我喝水','明天不要再提醒我喝水了',
+    '明天提醒我喝水，不用了。','明天提醒我喝水。别再提醒了。',
+    '明天提醒我喝水。算了，取消吧','明天提醒我喝水，可以取消吗？',
+    '她说“明天凌晨两点提醒我喝水，可以吗？”','“明天提醒我喝水”是什么意思？',
+    '‘明天提醒我喝水’',"'明天提醒我喝水'",'明天提醒我‘喝水’，好吗？',
+    '他让我转述：明天提醒我喝水。','朋友说，明天提醒我喝水',
+    '如果明天提醒我喝水可以吗？','假如我说，提醒我喝水，你会怎么做？',
+    '你为什么要提醒我喝水？','你有提醒我喝水吗？','刚刚喝水了。明天提醒我开会，可以吗？',
+    '“提醒我喝水”是我说的话吗？','不要忘了，不要提醒我喝水。'
+  ])for(const expected of [true,false]){
+    const f=fixture(),target=S.message(f.s,f.r,'user',request,'text',{status:'pending',createdAt:due-5*60*MIN});
+    const job=await A.execute('future_task',{action:'create',note:'喝水',userRequested:expected,schedule:{type:'once',at:due}},
       {...f,kind:'chat',targetId:target.id,settings:R.values(f.s,'actions'),scheduler:J});
-    const job=f.s.engine.jobs[0];assert.equal(job.userRequested,expected,request);
-    scheduler.run({...f,now:due});scheduler.run({...f,now:due});
+    assert.equal(job.userRequested,expected,request);
+    const started=[],ctx={...f,now:due,initiate:(_,task)=>{started.push(task.jobId);return true;}};
+    scheduler.run(ctx);scheduler.run(ctx);
     assert.equal(f.s.messages.filter(m=>m.sender==='assistant'&&m.content==='喝水').length,Number(expected),request);
-    if(!expected)assert.equal(job.deferredUntil,due+5*60*MIN,request);
+    assert.deepEqual(started,expected?[]:[job.id],request);
+    assert.equal(job.deferredUntil,undefined,request);
   }
 });
-test('F-33 a model edit without an explicit source cannot promote an automatic job to an on-time user reminder',async()=>{
+test('background negation does not delay an explicit reminder, including a burst or a voice transcript',async()=>{
+  const morning=Date.UTC(new Date().getUTCFullYear()+1,3,8),ask='早上六点提醒我跑步';
+  for(const [lines,hour=6,voice=false] of [
+    [['明天不用上班，'+ask]], [['明天不用上班,'+ask]], [['明天不用上班。'+ask]],
+    [['明天不用上班',ask]], [['明天不用上班，'+ask],6,true],
+    [['明天不需要加班，'+ask+'，可以吗？']], [[ask+'，明天不用上班。']],
+    [['我明天不用再去公司，别忘了'+ask]], [['明天不用上班，'+ask+'，好吗？']],
+    [['明天不用上班，早上八点提醒我跑步'],8]
+  ]){
+    const f=fixture(),due=morning+hour*60*MIN;
+    const ids=lines.map(text=>S.message(f.s,f.r,'user',voice?'':text,voice?'voice':'text',
+      {status:'pending',...(voice?{meta:{transcript:text}}:{})}).id);
+    await A.execute('future_task',{action:'create',note:'跑步',userRequested:true,schedule:{type:'once',at:due}},
+      {...f,kind:'chat',targetId:ids.at(-1),liveRequestIds:new Set(ids),settings:R.values(f.s,'actions'),scheduler:J});
+    const job=f.s.engine.jobs[0];
+    assert.equal(job.userRequested,true,lines.join(' / '));
+    const tick=now=>scheduler.run({...f,now,initiate:()=>assert.fail('explicit reminders never call a model')});
+    tick(due-1);tick(due);tick(due);tick(due+60*MIN);
+    assert.deepEqual(f.s.messages.filter(m=>m.sender==='assistant').map(m=>[m.content,m.createdAt]),[['跑步',due]]);
+    assert.equal(job.status,'completed');
+  }
+});
+test('automatic tasks remain automatic across messages, punctuation and different topics',async()=>{
+  const due=Date.UTC(new Date().getUTCFullYear()+1,3,8,6),request='早上六点提醒我跑步';
+  for(const [lines,note='跑步'] of [
+    [['明天不用上班，早上六点不用提醒我跑步']], [[request+'，不用了，谢谢。']],
+    [['明天不用上班，'+request,'算了不用了']], [['不用你，'+request]],
+    [[request+'，这事不用了谢谢']], [[request,'不用了我自己记得']],
+    [[request+'，不用麻烦你了']], [[request+'，别了我自己来']], [[request+'，不用管了']],
+    [[request+'，明天不用跑步了']], [['不用你明天六点，提醒我跑步']],
+    [['如果明天不用上班，'+request]], [['她说，明天不用上班，'+request]],
+    [['明天不用上班，“'+request+'”']], [['明天不用上班，'+request],'上班']
+  ]){
+    const f=fixture(),ids=lines.map(text=>S.message(f.s,f.r,'user',text,'text',{status:'pending'}).id);
+    const job=await A.execute('future_task',{action:'create',note,userRequested:false,schedule:{type:'once',at:due}},
+      {...f,kind:'chat',targetId:ids.at(-1),liveRequestIds:new Set(ids),settings:R.values(f.s,'actions'),scheduler:J});
+    assert.equal(job.userRequested,false,lines.join(' / '));
+    const queued=[];
+    scheduler.run({...f,now:due,initiate:(_,task)=>{queued.push(task.jobId);return true;}});
+    assert.deepEqual(queued,[job.id]);
+    assert.ok(!f.s.messages.some(m=>m.sender==='assistant'));
+  }
+});
+test('F-33 a model edit without a source keeps automatic delivery and fires on time',async()=>{
   const f=fixture(),job=once(f,'喝水',at,false),due=Date.UTC(new Date().getUTCFullYear()+2,3,8,2);
   await A.execute('future_task',{action:'edit',id:job.id,schedule:{type:'once',at:due}},
     {...f,kind:'chat',settings:R.values(f.s,'actions'),scheduler:J});
   assert.equal(job.userRequested,false);assert.equal(job.nextAt,due);
-  assert.equal(J.due(f.s,due).length,0);assert.equal(job.deferredUntil,due+5*60*MIN);
+  const [ready]=J.due(f.s,due);
+  assert.equal(ready.id,job.id);assert.equal(ready.userRequested,false);assert.equal(ready.lastRunAt,due);
 });
-test('F-33 overnight quiet hours defer automatic jobs and promises without delaying explicit reminders',()=>{
+test('F-33 quiet hours leave scheduled deliveries on time without bypassing promise permissions',()=>{
   const due=Date.parse('2032-03-15T23:00:00Z'),wake=Date.parse('2032-03-16T07:00:00Z');
   for(const enabled of [true,false]){
     const f=fixture();f.r.outreachEnabled=enabled;
@@ -263,24 +311,23 @@ test('F-33 overnight quiet hours defer automatic jobs and promises without delay
     const manual=once(f,'用户指定',due),auto=once(f,'自动安排',due,false);add(f,'约定告知',due);
     const started=[],ctx={...f,initiate:(_,job)=>{started.push(job.jobId);return true;}};
     scheduler.run({...ctx,now:due});scheduler.run({...ctx,now:due});
-    assert.equal(manual.status,'completed');assert.equal(auto.deferredUntil,wake);
-    assert.equal(started.length,0);assert.equal(f.s.messages.length,1);
+    assert.equal(manual.status,'completed');assert.equal(auto.status,'running');
+    assert.equal(f.s.messages.length,1);assert.equal(auto.lastRunAt,due);
     const promise=f.s.engine.jobs.find(x=>x.promiseGenerated);
-    assert.equal(promise.deferredUntil,wake);assert.equal(promise.promiseAttempts,undefined);
-    scheduler.run({...ctx,now:wake-1});assert.equal(started.length,0);
-    scheduler.run({...ctx,now:wake});scheduler.run({...ctx,now:wake});
-    assert.equal(started.filter(id=>id===auto.id).length,1);
-    assert.equal(started.filter(id=>id===promise.id).length,Number(enabled));
-    J.finish(f.s,auto.id,{now:wake,deliveredText:true});
+    assert.equal(promise.deferredUntil,undefined);assert.equal(promise.promiseAttempts,undefined);
+    assert.deepEqual(started,enabled?[auto.id,promise.id]:[auto.id]);
+    J.finish(f.s,auto.id,{now:due,deliveredText:true});
     if(enabled){
-      J.finish(f.s,promise.id,{now:wake,error:'首轮失败'});
+      J.finish(f.s,promise.id,{now:due,error:'首轮失败'});
       const s=restore(f.s);J.recover(s);
-      assert.equal(J.due(s,wake+5*MIN).length,0);
+      assert.equal(J.due(s,due+5*MIN).length,0);
       assert.equal(s.engine.data.schedule.promises[f.id][0].status,'missed');
     }else{
-      assert.equal(promise.status,'pending');scheduler.run({...ctx,now:wake+30*MIN});
+      assert.equal(promise.status,'pending');scheduler.run({...ctx,now:due+30*MIN});
       assert.equal(promise.status,'expired');
     }
+    scheduler.run({...ctx,now:wake-1});scheduler.run({...ctx,now:wake});
+    assert.deepEqual(started,enabled?[auto.id,promise.id]:[auto.id]);
   }
 });
 test('F-33 user-specified dates in the promise and reminder editors fire on time even with contact disabled',()=>{
@@ -296,12 +343,17 @@ test('F-33 user-specified dates in the promise and reminder editors fire on time
   assert.equal(promises(f).find(x=>x.id===p.id).status,'done');assert.equal(auto.status,'pending');
   assert.equal(restore(f.s).engine.jobs.length,3);
 });
-test('F-33 deferred tell survives restart; cancellation and a disabled quiet period are respected',()=>{
+test('F-33 a legacy postponed tell runs on restore exactly once unless cancelled',()=>{
   const f=fixture(),due=Date.parse('2032-03-16T02:00:00Z'),wake=due+5*60*MIN;
-  const p=add(f,'取消约定',due);add(f,'正常约定',due);assert.equal(J.due(f.s,due).length,0);
+  const p=add(f,'取消约定',due);add(f,'正常约定',due);
+  for(const job of f.s.engine.jobs)Object.assign(job,{deferredUntil:wake,deferredByGlobalQuiet:true});
   const s=restore(f.s);Schedule.markPromiseStatus(s,f.id,p.id,'cancelled','',due+MIN);
-  assert.equal(J.due(s,wake-1).length,0);
-  const [job]=J.due(s,wake+1);assert.equal(job.note,'正常约定');assert.equal(J.due(s,wake+1).length,0);
+  const [job]=J.due(s,due+60*MIN);
+  assert.equal(job.note,'正常约定');assert.equal(job.promiseWindowAt,due+60*MIN);
+  assert.equal(J.promiseDeadline(job),due+90*MIN);assert.equal(job.deferredUntil,undefined);
+  J.finish(s,job.id,{now:due+60*MIN,deliveredText:true});
+  assert.deepEqual(J.due(s,wake),[]);
+  assert.deepEqual(promises({...f,s}).map(p=>p.status).sort(),['cancelled','done']);
   R.apply(f.s,'outreach',{quietHoursEnabled:false});
   assert.equal(J.due(f.s,due+60*MIN).length,2);
 });

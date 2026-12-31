@@ -62,7 +62,8 @@ test('语音只合成净化后的台词，纯草稿不合成，动态只存正�
   assert.deepEqual(spoken,[answer]);assert.equal(s.messages.at(-1).meta.transcript,answer);
   await assert.rejects(A.execute('send_voice',{text:'【思考】'+draft},ctx),/不能为空/);
   assert.deepEqual(spoken,[answer]);
-  await assert.rejects(A.execute('post_moment',{text:block+answer},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
+  await A.execute('post_moment',{text:block+answer},ctx);
+  assert.equal(s.moments.at(-1).content,answer);
   await A.execute('post_moment',{text:block+'外面下雪了'},ctx);
   assert.equal(s.moments.at(-1).content,'外面下雪了');
 });
@@ -137,11 +138,14 @@ for(const finish_reason of ['stop','length'])test('无工具全草稿仅请求�
   }finally{await rt.close();}
 });
 
-test('通知预览按正式台词生成，不展示历史草稿',()=>{
+test('通知预览按正式台词生成，语音仅显示类型，不展示历史草稿',()=>{
   const {s,role}=phone(),notice=require('../lib/android-notifications.cjs'),at=Date.now();
   const {cursor}=notice.view(s,null,at-1000);
-  S.message(s,role,'assistant',escaped+answer,'voice',{meta:{transcript:block+answer}});role.unread=1;
-  assert.equal(notice.view(s,cursor,at+1000,{preview:true}).messages[0].preview,answer);
+  const voice=S.message(s,role,'assistant',escaped+answer,'voice',{meta:{transcript:block+answer}});role.unread=1;
+  assert.equal(notice.view(s,cursor,at+1000,{preview:true}).messages.find(item=>item.id===voice.id).preview,'[语音]');
+  const textAt=at+2000;
+  const text=S.message(s,role,'assistant',escaped+answer,'text',{createdAt:textAt});role.unread=2;
+  assert.equal(notice.view(s,cursor,textAt+1000,{preview:true}).messages.find(item=>item.id===text.id).preview,answer);
 });
 test('旧消息只含草稿也会推进记忆提取游标，不为草稿请求提取模型',async()=>{
   const {s,role,ctx}=phone(),m=S.message(s,role,'assistant','【思考】'+draft);

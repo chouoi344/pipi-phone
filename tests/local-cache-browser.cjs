@@ -72,6 +72,65 @@ async function main(){
       loaded=await page.evaluate(scope=>cache.load(scope),scope);assert.deepEqual(loaded.ui.drafts.map(row=>[row.roleId,row.text]),[['b','乙好友后续草稿']]);
       return {mergedDifferentRoles:true,staleConflictRejected:true};
     });
+    await run('a bubble edits only its own draft and reading position, leaving the main view intact',async()=>{
+      const main={...ui([{roleId:'b',text:'主窗口草稿'}]),route:{name:'chat',arg:'b'},chats:[{roleId:'b',bottom:true}]};
+      // The preceding case deliberately left 'page' older than the owner of b.
+      assert.equal(await other.evaluate(({scope,main})=>cache.saveUi(scope,main),{scope,main}),true);
+      const bubble=await open();
+      await bubble.evaluate(scope=>cache.load(scope),scope);
+      const chat={...ui([{roleId:'a',text:'小窗草稿'},{roleId:'b',text:'过时的主窗口草稿'}]),route:{name:'chat',arg:'a'},chats:[{roleId:'a',bottom:true}]};
+      const save=display=>bubble.evaluate(({scope,display})=>cache.saveUi(scope,display,'a'),{scope,display});
+      assert.equal(await save(chat),true);
+      const read=()=>page.evaluate(async scope=>(await cache.load(scope)).ui,scope);
+      const saved=await read();
+      assert.equal(saved.route.arg,'b');
+      assert.deepEqual(saved.chats.map(c=>c.roleId).sort(),['a','b']);
+      assert.deepEqual(Object.fromEntries(saved.drafts.map(d=>[d.roleId,d.text])),{a:'小窗草稿',b:'主窗口草稿'});
+      assert.equal(await save({...chat,drafts:[]}),true);
+      const after=await read();
+      assert.equal(after.route.arg,'b');
+      assert.deepEqual(after.drafts.map(d=>d.text),['主窗口草稿']);
+      await bubble.close();
+      return {isolated:true};
+    });
+    await run('reload can preserve a pending quote without storing text or overwriting a newer draft',async()=>{
+      const tab=await open();
+      try{
+        const result=await tab.evaluate(async scope=>{
+          const key='pipi.draft-transition.v1',read=async()=>(await cache.load(scope)).ui;
+          const initial=await read(),draft=initial.drafts.find(row=>row.roleId==='b');
+          const edit=quote=>({...initial,drafts:[{...draft,quote}]});
+          const writing=cache.saveUi(scope,edit('b-1'),'b',true);
+          dispatchEvent(new PageTransitionEvent('pagehide'));
+          const pending=sessionStorage.getItem(key);
+          sessionStorage.removeItem(key);
+          await writing;
+          const current=await read();
+          await cache.saveUi(scope,{...current,drafts:[{...draft,text:'另一窗口的修改',quote:''}]},'b');
+          const replay=async change=>{
+            sessionStorage.setItem(key,JSON.stringify(change));
+            return (await read()).drafts.find(row=>row.roleId==='b');
+          };
+          const stale=await replay(JSON.parse(pending));
+          const version=await new Promise((resolve,reject)=>{
+            const req=indexedDB.open('pipi-cache-'+scope);
+            req.onerror=()=>reject(req.error);req.onsuccess=()=>{
+              const db=req.result,row=db.transaction('drafts').objectStore('drafts').get('draft:b');
+              row.onsuccess=()=>{resolve(row.result.version);db.close();};row.onerror=()=>reject(row.error);
+            };
+          });
+          const matching={...JSON.parse(pending),version};
+          const expired=await replay({...matching,at:Date.now()-60000});
+          const wrong=await replay({...matching,stamp:'previous-session'});
+          const restored=await replay(matching);
+          return {pending,stale,wrong,expired,restored,consumed:sessionStorage.getItem(key)===null};
+        },scope);
+        assert.ok(result.pending);assert.doesNotMatch(result.pending,/主窗口草稿|另一窗口|"text"|message|attachment/i);
+        for(const row of [result.stale,result.wrong,result.expired]){assert.equal(row.text,'另一窗口的修改');assert.equal(row.quote,'');}
+        assert.equal(result.restored.text,'另一窗口的修改');assert.equal(result.restored.quote,'b-1');assert.ok(result.consumed);
+        return {recovered:true,newerDraftPreserved:true,expiredAndOtherSessionsIgnored:true};
+      }finally{await tab.close();}
+    });
     await run('logout revokes both tabs immediately and interrupted physical clearing replays on next head',async()=>{
       const oldTicket=await page.evaluate(()=>cache.ticket());
       await other.evaluate(async scope=>{globalThis.delayedClear=Factory.create({indexedDB,storage:localStorage,eventTarget:new EventTarget()});await delayedClear.load(scope);},scope);
@@ -134,10 +193,24 @@ async function main(){
     });
     await run('simultaneous tabs fill different roles at the same server revision without losing either window',async()=>{
       const prepare=async(tab,roleId,visited)=>tab.evaluate(async({scope,roleId,visited})=>{const input=(await cache.load(scope)).checkpoint,rows=Array.from({length:300},(_,i)=>({id:roleId+'-'+(i+1),roleId,sender:'user',type:'text',content:'Synthetic '+i,createdAt:i,status:'sent'}));input.pages=input.pages.map(page=>page.roleId===roleId?{...page,rows,head:rows[299],loaded:true,visited}:page);input.active=roleId;input.at=Date.now();globalThis.simultaneous=input;},{scope,roleId,visited});
+      const delayed=await open();
+      await delayed.evaluate(scope=>cache.bind(scope,cache.ticket()),scope);
+      await prepare(delayed,'r29',1001);
+      await delayed.evaluate(()=>{simultaneous.at-=500;simultaneous.state.roles[0].name='stale contact';});
       await prepare(page,'r27',999);await prepare(other,'r28',1000);
       const saved=await Promise.all([page.evaluate(scope=>cache.saveCheckpoint(scope,simultaneous),scope),other.evaluate(scope=>cache.saveCheckpoint(scope,simultaneous),scope)]);assert(saved.every(Boolean));
       const value=await page.evaluate(async scope=>{const a=await cache.loadRole(scope,'r27'),b=await cache.loadRole(scope,'r28'),loaded=await cache.load(scope);return {a:a.rows.length,b:b.rows.length,heads:loaded.checkpoint.state.messages.length,revision:loaded.checkpoint.revision};},scope);
-      assert.deepEqual(value,{a:300,b:300,heads:29,revision:43});return value;
+      assert.deepEqual(value,{a:300,b:300,heads:29,revision:43});
+      const earlier=await page.evaluate(async scope=>(await cache.load(scope)).checkpoint,scope);
+      assert.equal(await delayed.evaluate(scope=>cache.saveCheckpoint(scope,simultaneous),scope),true);
+      const after=await page.evaluate(async scope=>{
+        const {checkpoint:current}=await cache.load(scope);
+        return {lengths:await Promise.all(['r27','r28','r29'].map(async id=>(await cache.loadRole(scope,id)).rows.length)),
+          at:current.at,active:current.active,name:current.state.roles[0].name};
+      },scope);
+      assert.deepEqual(after,{lengths:[300,300,300],at:earlier.at,active:earlier.active,name:earlier.state.roles[0].name});
+      await delayed.close();
+      return {...value,after};
     });
     await run('v1 database upgrades heads and UI once; later cold reads are meta only and accounts remain isolated',async()=>{
       const legacyScope='b'.repeat(64),legacy=fixture(9);legacy.scope=legacyScope;legacy.pages=[{...legacy.pages[0],rows:legacy.pages[0].rows.slice(-80)}];legacy.state.roles=legacy.state.roles.slice(0,1);

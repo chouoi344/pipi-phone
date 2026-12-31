@@ -566,6 +566,81 @@ test('地址保护、清除密钥、两窗口冲突、未完成渠道、保存�
   await view('.back-btn').tap();await page.locator('#alert-confirm').waitFor();assert.equal(writes.length,before);
   assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*\b(409|422)\b/.test(e)),[]);
 });
+for(const fromChat of [true,false])test('全分组一键 · '+(fromChat?'完成后只返回原好友，不发送两位好友的草稿':'直接打开仓库时完成后留在仓库'),async t=>{
+  const recommended=require('../lib/engine/builtin-source.cjs').RECOMMENDED_CHAT_MODEL;
+  const {page,stored,errors}=await isolated(t,{initialState:()=>{
+    const state=S.initial();
+    for(const name of ['好友甲','好友乙'])S.apply(state,'role.save',{name,outreachEnabled:false,momentsAutoEnabled:false});
+    return state;
+  },stationProbeRequest:async(config,route,options)=>{
+    assert.equal(route,'/models');assert.equal(options.method,'GET');
+    if(config.key==='fixture-invalid')throw Object.assign(Error('denied'),{upstreamStatus:403});
+    return {data:[{id:config.id==='pipi'?recommended:'breeze-tts-2',context_length:65536}]};
+  }});
+  const writes=[],sends=[];
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname==='/api/engine/models/station')writes.push(req.method());
+    if(req.method()==='POST'&&/^\/api\/chat(?:\/send|\/retry|\/edit-retry)?$/.test(url.pathname))sends.push(url.pathname);
+  });
+  const view=page.locator('#view'),modal=page.locator('#overlay > .page-editor');
+  const input=view.locator('#compose-text'),done=modal.locator('#relay-auto');
+  const [a,b]=await page.evaluate(()=>Pipi.getState().roles.map(r=>r.id));
+  const openChat=async id=>{
+    await view.locator('[data-open-chat="'+id+'"]').tap();
+    await page.locator('#view[data-route=chat][data-chat-role="'+id+'"]').waitFor();
+    await input.waitFor();
+  };
+  const openRelay=async()=>{await view.locator('#model-relay').tap();await done.waitFor();};
+  const confirm=async()=>{
+    await done.filter({hasText:'完成'}).waitFor();
+    assert.equal(await view.getAttribute('data-route'),'providers');
+    assert.ok(await modal.locator('[data-relay-summary]').isVisible());
+    const before=writes.length;
+    await done.tap();
+    await modal.waitFor({state:'detached'});
+    await page.evaluate(()=>Pipi.afterOverlayBack());
+    assert.equal(writes.length,before,'完成不再次提交模型配置');
+  };
+  if(fromChat){
+    await view.locator('.back-btn').tap();
+    await openChat(a);await input.fill('甲的草稿');
+    await view.locator('.back-btn').tap();
+    await openChat(b);await input.fill('乙的草稿');
+    await view.locator('[data-action=configure-chat-model]').tap();
+    await openRelay();
+    await modal.locator('[name=pipi]').fill('fixture-invalid');await done.tap();
+    await modal.locator('[data-relay-probe=pipi][data-status=error]').waitFor();
+    assert.equal(await view.getAttribute('data-route'),'providers');
+    await page.locator('#overlay').tap({position:{x:20,y:24}});
+    await modal.waitFor({state:'detached'});
+    assert.equal(await view.getAttribute('data-route'),'providers');
+    await openRelay();
+    await modal.locator('[name=pipi-voice]').fill('fixture-voice');await done.tap();
+    await confirm();
+    assert.equal(await view.getAttribute('data-route'),'providers');
+    assert.ok(!stored().assign.chat);
+  }
+  await openRelay();
+  await modal.locator('[name=pipi]').fill('fixture-valid');await done.tap();
+  await confirm();
+  const ai=stored();assert.equal(ai.models.find(m=>m.id===ai.assign.chat).model,recommended);
+  if(fromChat){
+    await page.locator('#view[data-route=chat][data-chat-role="'+b+'"]').waitFor();
+    assert.equal(await input.innerText(),'乙的草稿');
+    assert.equal(await view.locator('[data-action=configure-chat-model]').count(),0);
+    if(process.env.PIPI_REPO_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_REPO_SHOTS,'station-chat-draft.png')});
+    await view.locator('.back-btn').tap();await openChat(a);
+    assert.equal(await input.innerText(),'甲的草稿');
+  }else{
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+    assert.equal(await view.getAttribute('data-route'),'providers');
+  }
+  assert.deepEqual(sends,[]);
+  assert.deepEqual(writes,fromChat?['POST','POST','POST']:['POST']);
+  assert.deepEqual(errors.filter(e=>!/^Failed to load resource: .*422/.test(e)),[]);
+});
+
 test('本站验证警告不落盘，重新填写后自动选主并从仓库返回聊天',async t=>{
   const recommended=require('../lib/engine/builtin-source.cjs').RECOMMENDED_CHAT_MODEL;
   const {page,stored,errors}=await isolated(t,{initialState:()=>{

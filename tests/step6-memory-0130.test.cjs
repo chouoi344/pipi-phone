@@ -86,45 +86,53 @@ test('删卡后整理旧聊天仍不能重建，同一句话在另一位好友�
   assert.equal((await Memory.extractForRole({...args,roleId:other})).length,1);
   const marks=f.state.engine.data.memory.forgottenHashes[f.roleId];assert.match(Object.keys(marks).join(''),/^[a-f0-9]{64}$/);assert.deepEqual(Object.values(marks),[true]);
 });
-test('只有本轮本人明确要求忘记才会执行模型选的遗忘动作',async t=>{
+test('遗忘工具只允许当前好友仍在处理的本人消息，拒绝旧消息、转发和主动任务',async t=>{
   const f=fixture(t),card=add(f,'山顶看日出');
-  const run=text=>{f.state.messages=[];const msg=S.message(f.state,S.role(f.state,f.roleId),'user',text,'text',{status:'pending'});return Memory.tools[0].execute('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:msg.id});};
-  for(const text of ['你还记得我说过山顶看日出吗','“请忘掉这件事”是他的话','我没说要忘掉','如果我说忘掉这件事呢','忘掉这件事了吗？','把“忘掉这件事”这句话读一遍','别忘掉这件事','忘掉这件事是什么意思','忘了带伞了','忘掉这件事并不是我的要求','忘掉这件事是他的话']){
-    assert.equal((await run(text)).forgotten,false,text);assert.equal(Store.getCard(f.dataDir,f.state,f.roleId,card.id).status,'active');
+  const role=S.role(f.state,f.roleId);
+  const msg=S.message(f.state,role,'user','请忘掉山顶看日出','text',{status:'pending'});
+  const call=extra=>R.executeTool('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:msg.id,...extra});
+  for(const extra of [{kind:'reminder'},{outreach:true},{targetId:'missing'},{liveChat:false}]){
+    assert.equal((await call(extra)).forgotten,false);
   }
-  assert.equal((await run('请忘掉这件事')).needsConfirmation,true);
-  assert.equal((await run('请忘掉山顶看日出')).forgotten,true);
+  for(const meta of [{kind:'recalled'},{forwardedFromRole:'other'}]){
+    msg.meta=meta;assert.equal((await call()).forgotten,false);
+  }
+  delete msg.meta;msg.status='sent';assert.equal((await call()).forgotten,false);
+  assert.equal(Store.getCard(f.dataDir,f.state,f.roleId,card.id).status,'active');
 });
 
-test('逐句验证本轮忘掉和删卡的明确说法',async t=>{
+test('相同的聊天原文在工具调用前始终保留记忆，调用时只按参数执行',async t=>{
   const cases=[
-    {texts:['请忘掉这件事'],allowed:false,unclear:true},
-    {texts:['忘掉我前任的名字'],allowed:false,unclear:true},
-    {texts:['把这条记忆删掉'],allowed:false,unclear:true},
-    {texts:['删掉那条记忆'],allowed:false,unclear:true},
-    {texts:['删除关于我前任的记忆'],allowed:false,unclear:true},
-    {texts:['清除我说过的地址'],allowed:false,unclear:true},
-    {texts:['删掉那条记忆','谢谢'],allowed:false,unclear:true},
-    {texts:['把山顶看日出忘掉'],allowed:true},
-    {texts:['删除关于日出的记忆'],allowed:false,unclear:true},
-    {texts:['删掉日出那条记忆','谢谢'],allowed:false,unclear:true},
-    {texts:['忘掉日出','算了，别删'],allowed:false},
-    {texts:['忘了这件事吧'],allowed:false},
-    {texts:['我忘了带钥匙'],allowed:false},
-    {texts:['你还记得我说过的话吗'],allowed:false},
-    {texts:['我没说要忘掉'],allowed:false},
-    {texts:['删掉了吗'],allowed:false},
-    {texts:['如果我让你删除这条记忆呢'],allowed:false},
-    {texts:['别删'],allowed:false}
+    ['请忘掉这件事'],['忘掉我前任的名字'],['把这条记忆删掉'],['删掉那条记忆'],
+    ['删除关于我前任的记忆'],['清除我说过的地址'],['删掉那条记忆','谢谢'],
+    ['把山顶看日出忘掉'],['删除关于日出的记忆'],['删掉日出那条记忆','谢谢'],
+    ['忘掉日出','算了，别删'],['忘了这件事吧'],['我忘了带钥匙'],['你还记得我说过的话吗'],
+    ['我没说要忘掉'],['删掉了吗'],['如果我让你删除这条记忆呢'],['别删'],
+    ['你还记得我说过山顶看日出吗'],['“请忘掉这件事”是他的话'],['如果我说忘掉这件事呢'],
+    ['忘掉这件事了吗？'],['把“忘掉这件事”这句话读一遍'],['别忘掉这件事'],
+    ['忘掉这件事是什么意思'],['忘了带伞了'],['忘掉这件事并不是我的要求'],['忘掉这件事是他的话']
   ];
-  for(const {texts,allowed,unclear} of cases)await t.test(texts.join(' / '),async t=>{
-    const f=fixture(t,{disk:false}),card=add(f,'山顶看日出');
-    const role=S.role(f.state,f.roleId);
+  for(const texts of cases)await t.test(texts.join(' / '),async t=>{
+    const f=fixture(t,{disk:false}),card=add(f,'山顶看日出'),role=S.role(f.state,f.roleId);
     const messages=texts.map(text=>S.message(f.state,role,'user',text,'text',{status:'pending'}));
-    const receipt=await Memory.tools[0].execute('forget_memory',{memoryId:card.id},{...f,kind:'chat',targetId:messages.at(-1).id});
-    assert.equal(receipt.forgotten,allowed);
-    assert.equal(Store.getCard(f.dataDir,f.state,f.roleId,card.id).status,allowed?'forgotten':'active');
-    if(unclear)assert.equal(receipt.needsConfirmation,true);
-    else if(!allowed)assert.equal(receipt.message,'用户本轮没有明确要求忘掉，记忆没有删除。不要说已经忘掉。');
+    const ctx={...f,kind:'chat',targetId:messages.at(-1).id};
+    const status=()=>Store.getCard(f.dataDir,f.state,f.roleId,card.id).status;
+    const config={id:'test',model:'local',capabilities:['text','tool_use'],maxContextTokens:128000};
+    const api={resolve:()=>config,call:async(s,req)=>{
+      const wire=await req.prepareMessages(config,req.messages);
+      req.beforeRequest();
+      const raw=wire.filter(m=>m.role==='user').map(m=>m.content).join('\n');
+      for(const line of texts)assert.ok(raw.includes(line),line);
+      assert.doesNotMatch(raw,/已按对方要求忘掉|还没有忘掉任何记忆/);
+      assert.equal(status(),'active');
+      return {message:{content:'好呀。'},model:config,modelId:config.id};
+    }};
+    await require('../lib/engine/pipeline.cjs').run({...ctx,modelApi:api,tools:R.tools(f.state,role,config),executeTool:R.executeTool});
+    assert.equal(status(),'active');
+    // Inject a tool choice independently of the wording. This tests dispatch,
+    // not what a real model would prefer to do with the sentence.
+    const receipt=await R.executeTool('forget_memory',{memoryId:card.id},ctx);
+    assert.equal(receipt.forgotten,true);assert.equal(status(),'forgotten');
+    assert.deepEqual(messages.map(m=>m.content),texts);
   });
 });

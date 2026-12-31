@@ -24,7 +24,7 @@ const tavern={name:'临空市 · 世界观',entries:{
   2:{comment:'沿革',key:['海边'],content:'山'.repeat(1400)},
   3:{comment:'航线',key:['/码头[0-9]{2,3}/i'],content:'港口。',extensions:{scan_depth:5,depth:4}}
 }};
-test('共用人设的好友可以单独取消、重新勾选，刷新后名单与实际生效范围一致',async t=>{
+test('两份人设共用一本世界书时，好友可以单独取消、重新勾选，刷新后名单与实际生效范围一致',async t=>{
   const root=await fs.realpath(process.env.PIPI_VALIDATION_DIR||os.tmpdir());
   const dir=await fs.mkdtemp(path.join(root,'wb-card-'));
   let app,browser;
@@ -40,10 +40,12 @@ test('共用人设的好友可以单独取消、重新勾选，刷新后名单�
   const s=seed(),errors=[];
   S.apply(s,'worldbook.save',{name:'校园设定',scope:'roles',entries:[{title:'校庆',constant:true,content:'九月校庆'}]});
   const book=s.worldbooks[0];
-  S.apply(s,'rolePersona.save',{name:'阿宁',prompt:'同班同学',worldbookIds:[book.id]});
-  const id=s.rolePersonas[0].id;
+  const card={name:'阿宁',prompt:'同班同学',worldbookIds:[book.id]};
+  S.apply(s,'rolePersona.save',card);
+  S.apply(s,'rolePersona.save',{...card,prompt:'同事'});
+  const [{id},{id:workId}]=s.rolePersonas;
   S.apply(s,'role.save',{id:s.roles[0].id,rolePersonaId:id,remark:'阿宁 · 校园线'});
-  S.apply(s,'role.save',{name:'阿宁',rolePersonaId:id,remark:'阿宁 · 工作线',outreachEnabled:false,momentsAutoEnabled:false});
+  S.apply(s,'role.save',{name:'阿宁',rolePersonaId:workId,remark:'阿宁 · 工作线',outreachEnabled:false,momentsAutoEnabled:false});
   app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>structuredClone(s),mediaTimers:false,
     resetPassword:false,fcm:{credentialFile:''},updates:{updateDir:''},providerUrlAllowlist:[]});
   const origin='http://127.0.0.1:'+(await app.listen()).port;

@@ -6,6 +6,18 @@ function form(dataset={},options={}){return {id:'editor',dataset,querySelector:(
 
 test('incoming chat: a clean page opens directly and missing contacts do not navigate',()=>{const f=fixture();assert.equal(f.open(),true);assert.deepEqual(f.calls,[['view','chat','friend']]);assert.equal(f.context.openIncomingChat('gone'),false);assert.equal(f.calls.length,1);});
 
+test('a single incoming banner replaces the current chat even with an unfinished draft',()=>{
+  for(const draft of [{},{composeText:'还差一句'},{quoteId:'m1'},{composeImage:'local-image'},{composeStickerId:'sticker'}]){
+    const visits=[];
+    const {context}=fixture({route:{name:'chat',arg:'writing'},composeText:'',composeImage:'',composeStickerId:'',quoteId:'',...draft,
+      showView:(...args)=>visits.push(args)});
+    assert.equal(context.openIncomingChat('friend',{fromBanner:true}),true);
+    assert.equal(context.openIncomingChat('friend',{cold:false}),true);
+    assert.deepEqual(visits,[['chat','friend',false,true],['chat','friend',false,true]]);
+    for(const [key,value] of Object.entries(draft))assert.equal(context[key],value);
+  }
+});
+
 test('a summary opens the unread conversations without selecting a friend, preserving editor guards',async()=>{
   const f=fixture({forms:[form()],chatFilter:'pinned',chatsReturn:320});
   assert.equal(f.context.openIncomingChat(null,{unreadList:true}),true);

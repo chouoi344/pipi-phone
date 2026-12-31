@@ -125,7 +125,7 @@ test('聊天HTTP按需选择引用和撤回，下一轮舍弃候选；只查询�
   const first=await send('first',ask);
   const quotedTurn=await send('quote','请引用我刚才说的面试时间。');
   const ordinary=quotedTurn.calls[0].messages.filter(m=>['user','assistant'].includes(m.role)).map(m=>m.content);
-  assert.ok(ordinary.includes(ask));
+  assert.ok(ordinary.some(content=>content.startsWith(ask+'\n<message_time>')));
   assert.ok(ordinary.includes('好。'));
   assert.ok(ordinary.every(content=>typeof content==='string'&&!content.includes(first.id)));
   assert.equal(chosen.messageId,first.id);
@@ -208,11 +208,12 @@ test('朋友圈 HTTP 使用双方引用原图，未引用时不提供旧图，�
   const f=await fixture(t,(body,res)=>{
     const schema=body.tools?.find(t=>t.function.name==='post_moment')?.function.parameters;
     const choice=schema?.properties.albumPhoto;
+    const albumEnum=choice?.enum||choice?.anyOf?.find(x=>Array.isArray(x.enum))?.enum;
     const followUp=body.messages.at(-1).role==='tool';
-    if(schema&&!followUp)offered.push(choice?.enum.length||0);
-    const message=choice&&!followUp
+    if(schema&&!followUp)offered.push(albumEnum?.length||0);
+    const message=albumEnum?.length&&!followUp
       ?{role:'assistant',content:null,tool_calls:[{id:randomUUID(),type:'function',function:{name:'post_moment',
-        arguments:JSON.stringify({text:offered.length===1?'夕阳落下来了。':'夜色好看。',albumPhoto:choice.enum[0]})}}]}
+        arguments:JSON.stringify({text:offered.length===1?'夕阳落下来了。':'夜色好看。',albumPhoto:albumEnum[0]})}}]}
       :{role:'assistant',content:followUp?'发好了。':'想用哪一张呀？'};
     res.end(JSON.stringify({choices:[{message}]}));
   },{disableAutomaticSchedules:true});
@@ -307,9 +308,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
     assert.equal(prompt.match(/^参考图[4-6]：角色体态/gm)?.length,3);
     assert.match(prompt,/以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色/);
     assert.match(prompt,/参考图2、3只补主参考图看不到的脸部角度和遮挡细节/);
-    assert.doesNotMatch(prompt,/延续主参考图的画风和质感|画风沿用原图|手机前置随手拍质感|棚拍柔光|磨皮拉满|电影感光效|45\s*[度°]|回眸/);
-    const aiDetails=prompt.split('\n').filter(line=>line.startsWith('具体画面（模型补充）')||line.startsWith('本张具体拍摄方案')).join('\n');
-    assert.doesNotMatch(aiDetails,/固定机位|固定姿势/);
+    assert.doesNotMatch(prompt,/延续主参考图的画风和质感|画风沿用原图|手机前置随手拍质感/);
   }
   const drawText='给我画个排风井，不要人物。';
   function workImages(originals){const Media=require('../lib/media-store.cjs'),Images=require('../lib/engine/model-images.cjs');return originals.map(original=>{const ref=Media.saveImage(f.dataDir,original),prepared=Images.cached(f.dataDir,original)||Images.cached(f.dataDir,ref);assert(prepared,'Each actually used reference has a server model copy');assert.deepEqual(Media.resolveImageBytes(f.dataDir,ref).buffer,Buffer.from(original.split(',')[1],'base64'));return Media.toDataUrl(f.dataDir,prepared.url);});}
@@ -382,7 +381,7 @@ test('image HTTP modes: plain drawing, exact quoted edits and wardrobe portraits
 
   const scenery=await send('给我两张你窗外现在的风景。','send_photo',{description:'拍给我看，窗外实景',mode:'scene',count:2});
   assert.deepEqual(scenery.map(request=>request.url),['/v1/images/generations','/v1/images/generations']);
-  assert.ok(scenery.every(request=>request.body.prompt.includes('验收窗边')));
+  assert.ok(scenery.every(request=>request.body.prompt.includes('拍给我看，窗外实景')&&!request.body.prompt.includes('验收窗边')));
   const [vertical]=await send('拍一张 9:16 的窗外风景，不要人物。','send_photo',{description:'窗外实景',mode:'scene',aspectRatio:'9:16'});
   assert.equal(vertical.body.size,'1152x2048');
 });
@@ -425,7 +424,7 @@ test('engine HTTP: send returns before generation, burst combines, usage and bac
   const sent=await until(async()=>{const s=await f.read();return ids.every(id=>s.messages.find(m=>m.id===id).status==='sent')&&s.messages.some(m=>m.content==='第二句！')&&s;},'三条合并回复');
   assert.equal(f.requests.length-before,1);assert.equal(sent.messages.filter(m=>m.sender==='assistant'&&m.status==='sent').length,2);
   const payload=JSON.stringify(f.requests.at(-1).body);for(const text of ['一','二','三'])assert.ok(payload.includes(text));
-  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^<turn_context>[\s\S]*<\/turn_context>\n一\n二\n三$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
+  const projected=f.requests.at(-1).body.messages,latest=projected.at(-1);assert.equal(latest.role,'user');assert.match(latest.content,/^<turn_context>[\s\S]*<\/turn_context>\n一\n<message_time>[^<]+<\/message_time>\n二\n<message_time>[^<]+<\/message_time>\n三\n<message_time>[^<]+<\/message_time>$/);assert.equal(projected.filter(message=>message.role==='system').length,1);
   assert.doesNotMatch(JSON.stringify(projected),/system_reminder|【回复要求】/);assert.doesNotMatch(projected[0].content,/当前时间：|<turn_context>/);
   assert.doesNotMatch(JSON.stringify(sent.messages),/turn_context|system_reminder|【回复要求】/);
   assert.doesNotMatch(JSON.stringify((await f.request('/api/backup')).body.state.messages),/turn_context|system_reminder|【回复要求】/);
@@ -453,19 +452,20 @@ test('engine HTTP: moments generation isolates private chats and removes voice t
   assert.equal(state.moments.at(-1).content,'花开了。阳光正好。');
 });
 
-test('engine HTTP: manual post verifies actual private text without adding it to the public prompt',async t=>{
+for(const confidential of [false,true])test('engine HTTP: manual post keeps private history out of the prompt, confidential='+confidential,async t=>{
   const secret='橙色纽扣已经收进木头匣子里了';
   let answer='嗯，知道了。';
   const f=await fixture(t,(_body,res)=>res.end(JSON.stringify({choices:[{message:{role:'assistant',content:answer}}]})),{disableAutomaticSchedules:true});
-  const sent=await f.request('/api/chat',{roleId:f.roleId,text:secret,requestId:randomUUID()});
+  const sent=await f.request('/api/chat',{roleId:f.roleId,text:confidential?'请保密，'+secret:secret,requestId:randomUUID()});
   assert.equal(sent.status,200);
   await until(async()=>(await f.read()).messages.find(m=>m.id===sent.body.messageId)?.status==='sent','私聊结束');
   const before=(await f.read()).moments.length,count=f.requests.length;
   answer=secret;
   assert.equal((await f.request('/api/moments/generate',{roleId:f.roleId})).status,200);
-  await until(()=>FixtureState.readState(f.app.db).settings.backgroundStatus?.lastError?.includes('私聊原话'),'发圈原文校验');
-  assert.equal((await f.read()).moments.length,before);
-  assert.ok(f.requests.length>count);
+  if(confidential)await until(()=>FixtureState.readState(f.app.db).settings.backgroundStatus?.lastError?.includes('私聊原话'),'发圈原文校验');
+  else await until(async()=>(await f.read()).moments.at(-1)?.content===secret,'普通聊天原话正常发布');
+  assert.equal((await f.read()).moments.length,before+Number(!confidential));
+  assert.equal(f.requests.length,count+1);
   assert.equal(JSON.stringify(f.requests.slice(count)).includes(secret),false);
 });
 
@@ -516,7 +516,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
     state.settings.modules.voice={...state.settings.modules.voice,enabled:true};state.settings.modules.selfie={...state.settings.modules.selfie,enabled:true};
   });
   const gates=['allowImages','allowStickers','allowQuote','allowRecall','allowPat','allowMoments','allowProfile','allowPayments','allowReminders'];
-  const expected=['send_voice','send_photo','reply_quote','recall_message','pat_user','select_message_targets','send_redpacket','send_transfer','handle_payment','post_moment','like_moment','comment_moment','update_own_profile','future_task'];
+  const expected=['search_stickers','send_sticker','send_voice','send_photo','reply_quote','recall_message','pat_user','select_message_targets','send_redpacket','send_transfer','handle_payment','post_moment','like_moment','comment_moment','update_own_profile','future_task'];
   const names=body=>(body.tools||[]).map(tool=>tool.function.name);
   const send=async(text,answer)=>{const result=await f.request('/api/chat',{roleId:f.roleId,text,requestId:randomUUID()});assert.equal(result.status,200);return until(async()=>{const state=await f.read();return state.messages.some(m=>m.sender==='assistant'&&m.content===answer)&&state;},answer);};
   assert.equal((await f.request('/api/engine/modules',{id:'actions',values:Object.fromEntries(gates.map(key=>[key,true]))})).status,200);
@@ -527,7 +527,7 @@ test('engine tools HTTP: permission gates reach provider, yuan payment executes,
   const enabled=f.requests.slice(initial).filter(({body})=>names(body).includes('send_redpacket'));
   assert.equal(enabled.length,2);assert.equal(JSON.stringify(enabled[0].body.tools),JSON.stringify(enabled[1].body.tools));
   for(const name of expected)assert.ok(names(enabled[0].body).includes(name),name);
-  for(const retired of ['send_sticker','wallet_action','life_action','memory_action'])assert.ok(!names(enabled[0].body).includes(retired),retired);
+  for(const retired of ['wallet_action','life_action','memory_action'])assert.ok(!names(enabled[0].body).includes(retired),retired);
   const payment=state.wallet.transactions.find(row=>row.note==='八块八毛八');assert.ok(payment,JSON.stringify(enabled[1].body.messages.filter(m=>m.role==='tool')));assert.equal(payment.amountCents,888);assert.equal(payment.direction,'in');
   const bubble=state.messages.find(m=>m.meta?.transactionId===payment.id);assert.equal(bubble.sender,'assistant');assert.equal(bubble.meta.amountCents,888);
   assert.ok(state.messages.some(m=>m.meta?.kind==='pat'&&m.meta.author===f.roleId));
@@ -675,7 +675,7 @@ test('voice tool keeps distinct companion text before speech, honors tag model c
     releaseReply();
     await waitCompleted(sent.body.messageId);
     const received=(await f.read()).messages.slice(previous).filter(m=>m.sender==='assistant');
-    const texts=phase==='offDifferent'?['我想念你（今天尤其想）。','我明天再问你。']:phase==='offDuringTts'?['合成时关闭语音也能收到这句。']:['我想念你（今天尤其想）。'];
+    const texts=phase==='offSame'?['我想念你（今天尤其想）。','我想念你（今天尤其想）。']:phase==='offDifferent'?['我想念你（今天尤其想）。','我明天再问你。']:phase==='offDuringTts'?['合成时关闭语音也能收到这句。']:['我想念你（今天尤其想）。'];
     assert.deepEqual(received.map(m=>m.content),texts,phase);
     if(phase==='offDuringTts'){
       assert.ok(received.every(m=>m.type==='text'&&!m.meta?.audio));
@@ -1006,7 +1006,7 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
     assert.equal(requests.length,n);
     return Promise.all(requests.map(async row=>{
       const prompt=row.multipart?(await new Response(row.multipart,{headers:{'Content-Type':row.contentType}}).formData()).get('prompt'):row.body.prompt;
-      assert.doesNotMatch(prompt,/红竹九号|私聊门牌|【出镜人物】|【人物核对】|再次强调|棚拍柔光/);
+      assert.doesNotMatch(prompt,/红竹九号|私聊门牌|【出镜人物】|【人物核对】|再次强调/);
       return prompt;
     }));
   }
@@ -1021,7 +1021,7 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
     assert.equal(await form(),expected);
     const [prompt]=await shoot('给我拍张自拍。');
     assert.equal(prompt.split(expected||core.SELFIE_STYLE).length,2);
-    if(value!==near)assert.doesNotMatch(prompt.replace(core.SELFIE_STYLE,''),/美颜磨皮/);
+    assert.ok(prompt.includes('本次画面要求：'+description));
     if(value===near||value===long)assert.ok(!prompt.includes(core.SELFIE_STYLE));
   }
   assert.equal((await update({stylePrompt:long+'超'})).status,400);
@@ -1037,16 +1037,14 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
   await f.restart();
   assert.equal(await config(),saved);
   const [first,second]=await shoot('拍两张自拍。第一张不要硬光，用自然光。第二张要彩色。',2);
-  assert.match(first,/不要硬光/);
-  assert.match(first,/拍摄质感与画风：黑白、保留毛孔/);
-  assert.match(second,/拍摄质感与画风：硬光、保留毛孔/);
-  assert.doesNotMatch(second,/自然光|黑白/);
+  for(const prompt of [first,second]){
+    assert.ok(prompt.includes('默认画风与拍照质感：'+saved));
+    assert.ok(prompt.includes('本次画面要求：'+description));
+  }
   assert.equal(await config(),saved);
 
   const mixed='自然光不要黑白滤镜';
   const instruction='拍两张自拍，第一张用硬光，第二张要彩色。';
-  // Without a face reference only the second shot carries an image. Then
-  // exercise each wire format for both shots.
   description='窗边，使用黑白滤镜';
   for(const format of ['mixed','json','multipart']){
     if(format!=='mixed'){
@@ -1058,7 +1056,7 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
       assert.equal((await f.request('/api/engine/models',{ai:settings})).status,200);
     }
     for(const value of [mixed,(mixed+'\n').padEnd(2000,'云')]){
-      await t.test('F-71 同句否定与逐张覆盖 '+value.length+' 字 '+format,async()=>{
+      await t.test('第 1 站预设与AI描述共存 '+value.length+' 字 '+format,async()=>{
         assert.equal(await form(value),value);
         assert.equal((await update({useScheduleOutfit:false})).status,200);
         await f.restart();
@@ -1068,21 +1066,14 @@ test('F-71 real selfie form, restart, backup and send_photo reach an isolated HT
         const types=f.requests.slice(start).filter(row=>row.url.includes('/images/')).map(row=>row.multipart?'multipart':'json');
         assert.deepEqual(types,format==='mixed'?['json','multipart']:[format,format]);
         assert.equal(await config(),value);
-        const tail=value.slice(mixed.length);
-        assert.ok(hard.includes('拍摄质感与画风：不要黑白滤镜'+tail+'\n'));
-        assert.match(hard,/本张指定画风：硬光\n/);
-        assert.match(color,/本张指定画风：彩色\n/);
-        assert.ok(color.includes('拍摄质感与画风：自然光'+tail+'\n'));
-        assert.doesNotMatch(hard,/自然光|彩色/);
-        assert.doesNotMatch(color,/不要|硬光|黑白|滤镜/);
         for(const prompt of [hard,color]){
           if(format==='mixed')assert.doesNotMatch(prompt,/严格保持参考图|身份复核/);
           else{
             assert.match(prompt,/^严格保持参考图1对应人物的长相。/);
             assert.equal(prompt.split('身份复核：').length,2);
           }
-          assert.match(prompt,/具体画面（模型补充）：窗边\n/);
-          assert.doesNotMatch(prompt.replace('不要黑白滤镜',''),/黑白|滤镜/);
+          assert.ok(prompt.includes('本次画面要求：'+description));
+          assert.ok(prompt.includes('默认画风与拍照质感：'+value));
         }
       });
     }

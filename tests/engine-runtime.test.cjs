@@ -165,6 +165,100 @@ test('同好友同时到期的两条明确提醒均直接发送，聊天忙时�
     assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content),['第一件事','第二件事']);
   }finally{await f.runtime.close();}
 });
+test('用户设提醒没保存时，角色拿到真实结果，聊天单独显示一次失败提示，旧任务不变',async t=>{
+  const f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());
+  R.apply(f.state(),'scheduler',{maxJobs:1});
+  const at=Date.now()+86400000;
+  const old=J.add(f.state(),f.roleId,{note:'取快递',userRequested:true,schedule:{type:'once',at:at+60000}});
+  const args={action:'create',note:'带书',schedule:{type:'once',at},userRequested:true};
+  const notice='提醒未保存，到时不会通知你',reply='好，我记着呢，明早八点喊你。';
+  f.api.call=async(s,req)=>{
+    const messages=await req.prepareMessages(f.config,req.messages);
+    f.requests.push(messages);
+    const message=f.requests.length===1?{content:'已经设好。',tool_calls:[{id:'book',type:'function',
+      function:{name:'future_task',arguments:JSON.stringify(args)}}]}:{content:f.requests.length===2?reply:'好呀。'};
+    return {message,model:f.config,modelId:'isolated'};
+  };
+  f.send('明天早上八点提醒我带书。');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(f.requests.length,2);
+  const receipt=JSON.parse(f.requests[1].findLast(m=>m.role==='tool').content);
+  assert.equal(receipt.ok,false);assert.match(receipt.error,/上限/);
+  assert.deepEqual(J.list(f.state(),f.roleId),[old]);
+  assert.deepEqual(f.state().messages.slice(1).map(m=>[m.sender,m.content]),[['assistant',reply],['system',notice]]);
+  assert.equal(receipt.saved,false);assert.match(receipt.result,/没有创建.*不会唤醒.*无法在约定时间/);
+  const restored=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(f.state())},f.state());
+  assert.equal(restored.messages.at(-1).meta.reminderFailed,true);
+  f.send('我们继续聊。');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.ok(!f.requests[2].some(m=>m.role==='user'&&JSON.stringify(m.content).includes(notice)));
+  assert.equal(f.state().messages.filter(m=>m.sender==='system').length,1);
+});
+test('提醒时间有误后，角色根据回执自行改正并保存，聊天不再提示失败',async t=>{
+  const f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());
+  const due=Date.now()+86400000;
+  f.api.call=async(s,req)=>{
+    const messages=await req.prepareMessages(f.config,req.messages);
+    f.requests.push(messages);
+    const n=f.requests.length,args={action:'create',note:'带书',schedule:{type:'once',at:n===1?due-172800000:due},userRequested:true};
+    const message=n<=2?{content:null,tool_calls:[{id:'book-'+n,type:'function',
+      function:{name:'future_task',arguments:JSON.stringify(args)}}]}:{content:'明天提醒你。'};
+    return {message,model:f.config,modelId:'isolated'};
+  };
+  f.send('提醒我带书。');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(f.requests.length,3);
+  assert.equal(JSON.parse(f.requests[1].findLast(m=>m.role==='tool').content).saved,false);
+  assert.equal(JSON.parse(f.requests[2].findLast(m=>m.role==='tool').content).ok,true);
+  assert.deepEqual(J.list(f.state(),f.roleId).map(j=>j.nextAt),[due]);
+  assert.deepEqual(f.state().messages.slice(1).map(m=>[m.sender,m.content]),[['assistant','明天提醒你。']]);
+});
+test('同轮原话交给模型，是否创建提醒由实际工具调用决定，到点沿用原有发送方式',async()=>{
+  const hour=3600000,due=Date.UTC(new Date().getUTCFullYear()+1,4,17,6);
+  const coffee=['明天六点提醒我跑步。','咖啡就算了，我喝白水。'];
+  const changed=['明天早上六点提醒我跑步','算了不用了'];
+  for(const [lines,note,expected] of [
+    [['明天早上六点提醒我跑步'],'跑步','direct'],
+    [coffee,'跑步','direct'],[coffee,'跑步','none'],
+    [changed,'跑步','none'],[changed,'跑步','direct'],
+    [['上午十点提醒我开会'],'开会','direct'],
+    [['早上六点提醒我去上班'],'去上课','direct'],
+    [['明天六点别提醒我跑步'],'问问休息得怎么样','care']
+  ]){
+    const f=fixture({capabilities:['text','tool_use'],clock:due-9*hour});
+    R.apply(f.state(),'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'07:00'});
+    const callsTool=expected!=='none',args={action:'create',userRequested:expected==='direct',note,schedule:{type:'once',at:due}};
+    f.api.call=async(s,req)=>{
+      const messages=await req.prepareMessages(f.config,req.messages);
+      f.requests.push({...req,messages});
+      const message=f.requests.length===1&&callsTool?{content:null,tool_calls:[{id:'timer',type:'function',
+        function:{name:'future_task',arguments:JSON.stringify(args)}}]}:{content:f.requests.length<=2?'我知道啦。':'昨天睡得好吗？'};
+      return {model:f.config,modelId:'isolated',message};
+    };
+    try{
+      lines.forEach(f.send);await until(()=>!f.runtime.isBusy(f.roleId));
+      const initial=f.requests[0];
+      assert.ok(initial.tools.some(t=>t.function.name==='future_task'));
+      const content=initial.messages.findLast(m=>m.role==='user').content;
+      assert.ok(content.replace(/\n<message_time>[^<]+<\/message_time>/g,'').endsWith(lines.join('\n')),JSON.stringify(content));
+      assert.equal(f.requests.length,callsTool?2:1);
+      const tasks=J.list(f.state(),f.roleId);
+      assert.equal(tasks.length,Number(callsTool));
+      if(callsTool){
+        const receipt=JSON.parse(f.requests[1].messages.findLast(m=>m.role==='tool').content);
+        assert.equal(receipt.ok,true);assert.equal(receipt.id,tasks[0].id);
+        assert.equal(receipt.note,note);assert.equal(receipt.nextAt,due);
+        assert.equal(typeof receipt.nextAtText,'string');assert.match(receipt.nextAtText,/^\d{4}-\d{2}-\d{2} 星期[日一二三四五六] \d{2}:\d{2}（/);
+        assert.equal(tasks[0].userRequested,args.userRequested);
+      }
+      for(const now of [due-1,due,due,due+hour,due+hour+1]){
+        f.setClock(now);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));
+        if(now===due&&callsTool)assert.equal(f.state().messages.filter(m=>m.sender==='assistant').at(-1).createdAt,due);
+      }
+      assert.equal(f.requests.length,expected==='care'?3:callsTool?2:1);
+      const messages=f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content);
+      const later=expected==='care'?['昨天睡得好吗？']:expected==='direct'?[note]:[];
+      assert.deepEqual(messages,['我知道啦。',...later]);
+    }finally{await f.runtime.close();}
+  }
+});
 test('AI 自己安排的提醒到点走模型工具循环，只能聊天，不能发红包',async()=>{
   const f=fixture({capabilities:['text','tool_use']}),at=f.clock();
   f.state().roles[0].outreachEnabled=true;
@@ -227,7 +321,7 @@ test('手动提醒在睡眠中准时发一次，关闭 AI 安排提醒仍可送�
     assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content),['出门记得带伞']);
   }finally{await f.runtime.close();}
 });
-test('已安排的 AI 提醒只按全局免打扰延期，好友关闭主动信息后仍发送一次',async()=>{
+test('已安排的 AI 提醒按时执行，关闭主动消息或后续创建权限不影响这次任务',async()=>{
   const at=Date.parse('2026-11-15T05:00:00Z'),f=fixture({clock:at});
   const job=J.add(f.state(),f.roleId,{note:'聊聊晨读',userRequested:false,schedule:{type:'once',at:at+1000}},at);
   f.state().roles[0].outreachEnabled=false;
@@ -235,13 +329,29 @@ test('已安排的 AI 提醒只按全局免打扰延期，好友关闭主动信�
   R.apply(f.state(),'actions',{allowReminders:false});
   try{
     f.setClock(at+1000);await f.runtime.tick();
-    const waiting=f.state().engine.jobs.find(j=>j.id===job.id);
-    assert.equal(waiting.status,'pending');assert.equal(waiting.deferredUntil,at+2*3600000);
-    f.setClock(waiting.deferredUntil);await f.runtime.tick();
     await until(()=>!f.runtime.isBusy(f.roleId));
-    assert.equal(f.state().engine.jobs.find(j=>j.id===job.id).status,'completed');
-    await f.runtime.tick();
-    assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>m.content),['模拟回复']);
+    const done=f.state().engine.jobs.find(j=>j.id===job.id);
+    assert.equal(done.status,'completed');assert.equal(done.lastRunAt,at+1000);assert.equal(done.deferredUntil,undefined);
+    f.setClock(at+2*3600000);await f.runtime.tick();
+    assert.equal(f.requests.length,1);
+    assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>[m.createdAt,m.content]),[[at+1000,'模拟回复']]);
+  }finally{await f.runtime.close();}
+});
+test('AI 提醒生成期间进入免打扰，回复仍交付且不会在结束后重新调用',async()=>{
+  const due=Date.parse('2032-03-15T21:59:59Z'),f=fixture({clock:due-1000});
+  R.apply(f.state(),'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'07:00'});
+  const job=J.add(f.state(),f.roleId,{note:'早点休息',userRequested:false,schedule:{type:'once',at:due}},due-1000);
+  f.api.call=async(s,req)=>{
+    f.requests.push(req);f.setClock(due+2000);
+    return {message:{content:'早点睡，晚安。'},model:f.config,modelId:'isolated'};
+  };
+  try{
+    for(const at of [due,due+3000,Date.parse('2032-03-16T07:00:00Z')]){
+      f.setClock(at);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));
+      assert.equal(f.state().engine.jobs.find(j=>j.id===job.id).status,'completed');
+    }
+    assert.equal(f.requests.length,1);
+    assert.deepEqual(f.state().messages.filter(m=>m.sender==='assistant').map(m=>[m.createdAt,m.content]),[[due+2000,'早点睡，晚安。']]);
   }finally{await f.runtime.close();}
 });
 test('删除正在运行的提醒后，已合并的用户消息仍会作为普通聊天回答',async()=>{
@@ -361,11 +471,11 @@ test('追加消息重组回复时，本轮已完成的待发动作保留并只�
   }finally{await f.runtime.close();}
 });
 
-test('角色允许跳过发消息时，没有匹配表情的行内标签仍可不发消息且只请求一次',async()=>{
+test('第 5 站：角色允许跳过发消息时，模型误写行内表情标签会被清理且安静跳过，同时拥有正规表情工具',async()=>{
   const f=fixture({capabilities:['text','tool_use']}),s=f.state(),r=S.role(s,f.roleId),K=require('../lib/engine/stickers.cjs');
   r.stickers=[{id:'s',image:'IMG'}];s.stickerSemantics={[K.key('IMG')]:{status:'ready',meaning:'开心',tags:[],usage:''}};
   let count=0;
-  f.api.call=async(state,request)=>{f.requests.push(request);assert.ok(!request.tools.some(t=>t.function.name==='send_sticker'));return {message:{content:++count===1?'[[表情:没有匹配的情绪]]':'[NO_ACTION]'},model:f.config,modelId:'isolated'};};
+  f.api.call=async(state,request)=>{f.requests.push(request);assert.ok(request.tools.some(t=>t.function.name==='send_sticker'));assert.ok(request.tools.some(t=>t.function.name==='search_stickers'));return {message:{content:++count===1?'[[表情:没有匹配的情绪]]':'[NO_ACTION]'},model:f.config,modelId:'isolated'};};
   try{f.runtime.initiate(r.id,{instruction:'按需聊天',allowNoAction:true});await until(()=>!f.runtime.isBusy(r.id));assert.equal(f.state().messages.length,0);assert.equal(count,1);}finally{await f.runtime.close();}
 });
 

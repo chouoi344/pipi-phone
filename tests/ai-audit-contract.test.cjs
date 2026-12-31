@@ -28,9 +28,9 @@ async function waitFor(fn){
   const end=Date.now()+6000;
   while(!fn()){if(Date.now()>end)throw Error('模拟任务超时');await new Promise(ok=>setTimeout(ok,5));}
 }
-test('公开动态核对近期私聊时独立读取，压缩掉的历史也不传给模型',async t=>{
+test('公开动态独立核对要求保密的消息，压缩掉的历史也不传给模型',async t=>{
   const f=fixture(),secret='我把橙色的纽扣藏在木匣里了';
-  S.message(f.s,f.role,'user',secret);
+  S.message(f.s,f.role,'user','请保密，'+secret);
   f.readChatContext=f.getMetadata;
   let checked=0;
   f.getRecentRoleMessages=(id,purpose)=>{
@@ -48,6 +48,8 @@ test('本地查重范围按角色、语音、撤回和标点计算，收尾时�
   const f=fixture(),secret='甲乙丙丁戊己庚辛壬癸';
   const messages=[{roleId:f.roleId,type:'voice',sender:'user',meta:{transcript:secret}}];
   const verify=value=>life.assertNoPrivateQuote(f.s,f.roleId,value,()=>messages);
+  assert.doesNotThrow(()=>verify(secret));
+  messages[0].meta.transcript='请保密，'+secret;
   assert.throws(()=>verify(secret.slice(1)),{code:'MOMENT_PRIVATE_QUOTE'});
   assert.throws(()=>verify('甲乙，丙丁戊己庚辛壬癸'),{code:'MOMENT_PRIVATE_QUOTE'});
   messages[0]={roleId:f.roleId,sender:'system',meta:{recalledBy:'user',recalledText:secret}};
@@ -81,7 +83,7 @@ for(const count of [0,1,20])test('主动消息原文上限 '+count+'，不借引
   assert.doesNotMatch(seen,/乙的专属内容|上一轮遗留内容/);
   assert.equal(s.messages[1].meta.quote.content,'甲的上句');
 });
-test('遗忘只能命中本人明确指定的一张卡，错误、重复或多条匹配不会误删',async()=>{
+test('遗忘以工具指定的唯一目标为准，错误、重复或多条匹配不会误删',async()=>{
   const f=fixture(),{s,roleId,role}=f;
   const card=content=>Memory.upsertCard(null,s,roleId,{content});
   const tea=card('喜欢红茶'),garden=card('喜欢去植物园');
@@ -89,11 +91,12 @@ test('遗忘只能命中本人明确指定的一张卡，错误、重复或多�
     s.messages=[];const msg=S.message(s,role,'user',text,'text',{status:'pending'});
     return R.executeTool('forget_memory',args,{...f,kind:'chat',targetId:msg.id});
   };
-  assert.equal((await run('忘掉红茶',{memoryId:garden.id})).forgotten,false);
+  assert.equal((await run('忘掉红茶',{memoryId:'missing'})).forgotten,false);
+  assert.equal((await run('忘掉红茶',{memoryId:garden.id,keyword:'红茶'})).forgotten,false);
   assert.equal((await run('忘掉红茶',{memoryId:tea.id,keyword:'植物园'})).forgotten,false);
   const extra=card('不喝红茶拿铁');
   assert.equal((await run('忘掉红茶',{keyword:'红茶'})).needsConfirmation,true);
-  assert.equal((await run('忘掉喜欢红茶',{memoryId:tea.id})).forgotten,true);
+  assert.equal((await run('刚刚提到的第一条，去掉吧。',{memoryId:tea.id})).forgotten,true);
   assert.equal((await run('忘掉喜欢红茶',{memoryId:tea.id})).forgotten,false);
   for(const item of [extra,garden])assert.equal(Memory.getCard(null,s,roleId,item.id).status,'active');
 });
@@ -176,19 +179,23 @@ test('网关临时故障只在模型层重试一次然后切一次备用',async 
   f.s.settings.ai.models.push({...f.s.settings.ai.models[0],id:'second'});f.s.settings.ai.assign.chatFallbacks=['second'];
   f.add('user','有限重试');await assert.rejects(f.run(),{code:'PROVIDER_ERROR'});assert.equal(f.requests.length,3);
 });
-test('凌晨免打扰例外需来自本轮明确请求并对应相同事项',async()=>{
-  for(const [text,expected] of [['今天吃了面。',false],['明天别提醒我喝水',false],['他让我转述“提醒我喝水”',false],['明天提醒我开会',false],['刚喝水了。明天提醒我开会',false],['明天凌晨三点提醒我喝水',true],['别忘了提醒我喝水',true]]){
-    const f=fixture(),when=Date.UTC(new Date().getUTCFullYear()+1,1,10,3);
-    const targetId=S.message(f.s,f.role,'user',text,'text',{status:'pending'}).id;
-    const ctx={...f,kind:'chat',targetId};
-    const job=await R.executeTool('future_task',{action:'create',schedule:{type:'once',at:when},note:'喝水啦',userRequested:true},ctx);
-    assert.equal(job.userRequested,expected,text);
-    if(!expected){
-      const edited=await R.executeTool('future_task',{action:'edit',id:job.id,userRequested:true},ctx);
-      assert.equal(edited.userRequested,false);
+test('凌晨按工具指定的来源处理，改时间未写来源时保持原值',async()=>{
+  for(const text of ['今天吃了面。','明天别提醒我喝水','他让我转述“提醒我喝水”','明天提醒我开会',
+    '刚喝水了。明天提醒我开会','明天凌晨三点提醒我喝水','别忘了提醒我喝水']){
+    for(const userRequested of [true,false]){
+      const f=fixture(),when=Date.UTC(new Date().getUTCFullYear()+1,1,10,3);
+      const targetId=S.message(f.s,f.role,'user',text,'text',{status:'pending',createdAt:when-6*3600000}).id;
+      const ctx={...f,kind:'chat',targetId};
+      const job=await R.executeTool('future_task',{action:'create',schedule:{type:'once',at:when+3600000},note:'喝水啦',userRequested},ctx);
+      assert.equal(job.userRequested,userRequested,text);
+      const edited=await R.executeTool('future_task',{action:'edit',id:job.id,schedule:{type:'once',at:when}},ctx);
+      assert.equal(edited.userRequested,userRequested,text);
+      assert.equal(edited.nextAt,when,text);
+      const calls=[];
+      R.get('scheduler').jobs[0].run({...f,now:when,isBusy:()=>false,initiate:(_,event)=>{calls.push(event.jobId);return true;}});
+      assert.equal(f.s.messages.length,userRequested?2:1,text);
+      assert.deepEqual(calls,userRequested?[]:[job.id],text);
     }
-    R.get('scheduler').jobs[0].run({...f,now:when,isBusy:()=>false,initiate:()=>false});
-    assert.equal(f.s.messages.length,expected?2:1,text);
   }
 });
 test('不看 TA 的动态不会改变 TA 阅读我公开动态的权限',async()=>{

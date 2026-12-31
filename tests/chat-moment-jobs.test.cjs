@@ -54,9 +54,9 @@ function fixture(t){
   const f={roleId,getState,mutate,requests,shots,snapshots,dataDir,
     get state(){return s;},get runtime(){return runtime;},setTime:time=>clock=time,
     generate:async()=>image(shots.length===1?'c':'d'),
-    async chat(calls,content='发条带图的朋友圈吧。',meta={}){
+    async chat(calls,content='发条带图的朋友圈吧。',meta={},type='text'){
       if(calls)responses.push({content:'我已经发好了。',tool_calls:calls},{content:'等我一下呀。'});
-      const target=mutate(st=>S.message(st,S.role(st,roleId),'user',content,'text',{status:'pending',createdAt:clock,meta})).value;
+      const target=mutate(st=>S.message(st,S.role(st,roleId),'user',content,type,{status:'pending',createdAt:clock,meta})).value;
       runtime.enqueue(roleId,target.id);await wait(()=>!runtime.isBusy(roleId));
       const run=Object.values(E.data(s).runs).find(r=>r.targetId===target.id);
       assert.equal(run?.status,'completed',run?.error);return target;
@@ -73,6 +73,123 @@ function fixture(t){
   t.after(async()=>{await runtime.close();require('../lib/engine/memory-store.cjs').close(dataDir);fs.rmSync(dataDir,{recursive:true,force:true});});
   return f;
 }
+const priorText='早晨的咖啡刚刚好。';
+function seedAutomaticPost(f,content=priorText){
+  f.state.moments.push({id:'automatic',authorId:f.roleId,content,opportunityKey:'breakfast',
+    visibility:'all',images:[],createdAt:at-3600000,likes:[],comments:[],mentions:[]});
+}
+// Fix the model's choice. A change of wording must not change whether
+// a valid post_moment call runs. A request alone never creates a post.
+for(const [request,meta] of [
+  ['把上一条原文再发一遍。'],
+  ['麻烦你把刚刚那条动态再贴一次，字别改。'],
+  ['能把上一条动态原文再发一次吗？'],
+  ['Please repost your last moment verbatim.'],
+  ['把你上次发的这条朋友圈一字不改再发一次。'],
+  ['重发一下刚才那条朋友圈吧。'],
+  ['请把上一条动态按原文再发一遍。'],
+  ['麻烦你把上次那条朋友圈再发一下。'],
+  ['不要配图，把刚才的朋友圈原样再发一遍。'],
+  ['那条朋友圈，按原文发。'],
+  ['那条朋友圈原文是你上次发的。'],
+  ['我没有让你重发那条朋友圈。'],
+  ['我不希望你重发朋友圈。'],
+  ['请把这条朋友圈再发一次给我看看。'],
+  ['这是我昨天重发的朋友圈。'],
+  ['我已经重发过朋友圈了。'],
+  ['不重发朋友圈。'],
+  ['我没说要重发朋友圈。'],
+  ['她让我重发朋友圈。'],
+  ['我在考虑重发朋友圈。'],
+  ['明天我自己重发朋友圈。'],
+  ['他昨天说要重发朋友圈。'],
+  ['重发朋友圈的事明天再说。'],
+  ['不重新发朋友圈了。'],
+  ['你重发一下上一条朋友圈吧。'],
+  ['请把那条动态原文再发一遍吧。'],
+  ['重发那条朋友圈。'],
+  ['请把原文再发一次到朋友圈。'],
+  ['帮我重发一下昨天那条动态。'],
+  ['你把今天那条朋友圈原封不动再发一遍。'],
+  ['我想让你把刚才发的朋友圈原样再发一次。'],
+  ['我说的是刚才朋友圈的原文，发给我。'],
+  ['再发一条新的朋友圈吧。'],
+  ['发条关于咖啡的朋友圈。'],
+  ['如果把上次那条朋友圈再发一次呢？'],
+  ['不要把刚才那条朋友圈原文再发一次。'],
+  ['那条朋友圈再发一次。算了，不用了。'],
+  ['那条朋友圈重发给我看看。'],
+  ['她说“把那条朋友圈原文再发一次”。'],
+  ['把你上次发的这条朋友圈一字不改再发一次。',{forwardedFromRole:'other'}],
+  ['再发一次这条消息。',{quote:{content:'把朋友圈原文再发一次',type:'text',messageId:'old'}}]
+])test('聊天中由模型选择重新发表文字，措辞不决定结果 '+request+(meta?'（带上下文）':''),async t=>{
+  const f=fixture(t);seedAutomaticPost(f);
+  await f.chat(null,request,meta);
+  await f.settle();
+  assert.deepEqual(f.state.moments.map(m=>m.content),[priorText]);
+  assert.equal(actions(f.state).length,0);
+  assert.ok(pick(f.requests[0].tools));
+  await f.chat([post({text:priorText}),post({text:priorText},'again')],request,meta);
+  await f.settle();
+  assert.deepEqual(f.state.moments.map(m=>m.content),[priorText,priorText]);
+  assert.equal(f.state.moments[0].id,'automatic');
+  assert.equal(f.state.moments[0].opportunityKey,'breakfast');
+  assert.equal(f.state.moments[1].opportunityKey,undefined);
+  assert.equal(actions(f.state).length,1);
+  assert.equal(actions(f.state)[0].result.momentId,f.state.moments[1].id);
+  assert.equal(f.requests.length,3);assert.equal(f.shots.length,0);
+});
+test('聊天中同一动作不重复写入，下一轮新的工具调用可以发表相同文字',async t=>{
+  const f=fixture(t);seedAutomaticPost(f);
+  for(const [message,count] of [['请把之前那条朋友圈原样再发一遍。',2],['发一条朋友圈。',3],['上一条朋友圈再发一次。',4]]){
+    await f.chat([post({text:priorText})],message);await f.settle();
+    assert.equal(f.state.moments.length,count,message);
+    assert.equal(new Set(f.state.moments.map(m=>m.id)).size,count);
+  }
+  assert.equal(f.shots.length,0);
+});
+test('同一轮模型选择发表两条不同正文，分别按动作执行',async t=>{
+  const f=fixture(t),another='刚刚开始下雨了。';seedAutomaticPost(f);
+  f.state.moments.push({...f.state.moments[0],id:'second',content:another,opportunityKey:'rain',createdAt:at-7200000});
+  await f.chat([post({text:priorText}),post({text:another},'second')],'把早上那两条动态再贴一次。');
+  await f.settle();
+  assert.deepEqual(f.state.moments.map(m=>m.content),[priorText,another,priorText,another]);
+  assert.deepEqual(actions(f.state).map(a=>a.result.momentId),f.state.moments.slice(2).map(m=>m.id));
+});
+test('语音转写的重发请求在重启、丢回执重试后只发布一次',async t=>{
+  const f=fixture(t);seedAutomaticPost(f);
+  await f.chat([post({text:priorText})],'[语音]',{transcript:'把上一条朋友圈再发一次。'},'voice');
+  await f.settle();assert.equal(f.state.moments.length,2);
+  const row=actions(f.state)[0];assert.equal(row.result.momentId,f.state.moments[1].id);
+  await f.restart(f.state);
+  const again=await E.execute('post_moment',{text:priorText},{roleId:f.roleId,executionId:row.runId,getState:f.getState,mutate:f.mutate,opSeq:{post_moment:1}},()=>assert.fail('不应重复提交'));
+  assert.deepEqual(again,row.result);assert.equal(f.state.moments.length,2);
+  assert.equal(f.requests.length,2);assert.equal(f.shots.length,0);
+});
+test('明确要求重发也不能跳过敏感信息保护',async t=>{
+  const f=fixture(t),content='密码是 PipiTest42。';seedAutomaticPost(f,content);
+  await f.chat([post({text:content})],'请把上条朋友圈原样再发一次。');await f.settle();
+  assert.deepEqual(f.state.moments.map(m=>m.content),[content]);assert.equal(f.shots.length,0);
+});
+test('普通聊天没有发圈动作时，不读取公开分享的记忆检查材料，不增加请求',async t=>{
+  const store=require('../lib/engine/memory-store.cjs'),f=fixture(t);
+  const read=t.mock.method(store,'cardContents');
+  await f.chat(null,'周末想去吃火锅。');
+  await f.settle();
+  assert.equal(read.mock.callCount(),0);
+  assert.equal(f.requests.length,1);
+  assert.equal(f.shots.length,0);
+  assert.equal(f.state.moments.length,0);
+  assert.equal(f.state.messages.filter(m=>m.sender==='assistant').length,1);
+});
+test('聊天要求配图发圈，正文和配图描述与普通私聊相同仍只生成和发布一次',async t=>{
+  const f=fixture(t),body='今天下班去吃了火锅。',description='桌上的番茄火锅';
+  await f.chat([post({text:body,photo:'food',imagePrompt:description})],body+description+'，帮我发条带图的朋友圈。');
+  await f.settle();
+  assert.equal(f.shots.length,1);
+  assert.deepEqual(f.state.moments.map(m=>m.content),[body]);
+  assert.equal(f.state.moments[0].images.length,1);
+});
 test('A 聊天继续，自拍只用当前活动，成片只发动态并入相册',async t=>{
   const f=fixture(t),gate=Promise.withResolvers();
   f.generate=()=>gate.promise;
@@ -156,8 +273,8 @@ test('引用的那句与补充文案一起连发时只取当轮指定原图',t=>
     liveRequestIds:new Set(rows.map(m=>m.id)),dataDir:f.dataDir,liveChat:true};
   const jobs=require('../lib/engine/chat-moment-jobs.cjs');
   assert.equal(jobs.quotedPhoto(f.state,role,ctx).image,url);
-  ctx.userText+='\n先别发了';
-  assert.equal(jobs.quotedPhoto(f.state,role,ctx).image,undefined);
+  rows[0].meta.kind='recalled';
+  assert.equal(jobs.quotedPhoto(f.state,role,ctx),undefined);
 });
 
 test('同一次引用换配文也只能发布一次，之后用户仍可明确引用',async t=>{
@@ -167,7 +284,7 @@ test('同一次引用换配文也只能发布一次，之后用户仍可明确�
   await f.chat(p=>[post({text:'换个角度看落日。',albumPhoto:p.albumPhoto.enum[0]})],'再用这张发个朋友圈',{quote});
   assert.equal(f.state.moments.length,2);
 });
-for(const mode of ['仅讨论','拒绝','疑问','他人转发','配图关闭','原图已删','原图失效','原图撤回','其他好友','伪造预览','新旧同时选','缺少原图参数'])test('引用无效时不代发 '+mode,async t=>{
+for(const mode of ['他人转发','配图关闭','原图已删','原图失效','原图撤回','其他好友','伪造预览','新旧同时选'])test('引用无效时不代发 '+mode,async t=>{
   const f=fixture(t),old=publicPicture(f),{source,quote}=quotedPicture(f);
   if(mode==='其他好友')source.roleId=f.state.roles[1].id;
   if(mode==='配图关闭')f.state.roles[0].momentsPhotoMode='off';
@@ -176,35 +293,57 @@ for(const mode of ['仅讨论','拒绝','疑问','他人转发','配图关闭','
   if(mode==='原图撤回')source.meta.kind='recalled';
   if(mode==='他人转发')source.meta.forwardedFromRole='someone';
   if(mode==='伪造预览')quote.image=old;
-  const request=({'仅讨论':'这张照片拍得真好看。','拒绝':'不要把这张照片发到朋友圈','疑问':'你觉得这张照片适合发朋友圈吗？'})[mode]||'用这张图发朋友圈，配文你来写';
+  const request='用这张图发朋友圈，配文你来写';
   await f.chat(p=>{
     if(mode==='新旧同时选')return [post({text,albumPhoto:p.albumPhoto.enum[0],photo:'selfie'})];
-    if(mode==='缺少原图参数')return [post({text})];
     return chooseOld(p);
   },request,{quote});
   await f.settle();
   assert.equal(f.state.moments.length,1);assert.equal(f.shots.length,0);
-  if(!['新旧同时选','缺少原图参数'].includes(mode))assert.equal(pick(f.requests[0].tools).albumPhoto,undefined);
+  if(mode!=='新旧同时选')assert.equal(pick(f.requests[0].tools).albumPhoto,undefined);
 });
-for(const request of ['不要把我的照片发到朋友圈','你昨天发朋友圈的照片很好看','我想用这张照片发朋友圈','如果用这张发圈，你会怎么写？'])test('谈论或否定公开照片不授予原图 '+request,async t=>{
-  const f=fixture(t),{quote}=quotedPicture(f,'user');
+for(const request of ['发吧！','别忘了把这张发朋友圈','不用修图直接发朋友圈吧','把这张猫猫照发朋友圈吧'])test('第 9 站：引用有效图片后任意自然说法均可选用原图 '+request,async t=>{
+  const f=fixture(t),{url,quote}=quotedPicture(f,'user');
   await f.chat(chooseOld,request,{quote});
-  assert.equal(pick(f.requests[0].tools).albumPhoto,undefined);
-  assert.equal(f.state.moments.length,0);
+  assert.equal(pick(f.requests[0].tools).albumPhoto?.enum?.length,1);
+  assert.deepEqual(f.state.moments.map(m=>m.image),[url]);
 });
-test('指定已有照片时，模型误选新拍或纯文字也不会代发',async t=>{
-  const f=fixture(t);
-  await f.chat([post(selfie),post({text:'再发一次'})],'用已有照片发朋友圈。');
+test('第 9 站：引用图片时也允许好友改拍新图发圈',async t=>{
+  const f=fixture(t),{quote}=quotedPicture(f,'user');
+  await f.chat([post({text,photo:'scene',imagePrompt:'傍晚的晚霞'})],'别发这张了，你新拍一张晚霞发朋友圈吧',{quote});
   await f.settle();
-  assert.equal(f.shots.length,0);assert.equal(f.state.moments.length,0);
+  assert.equal(f.shots.length,1);assert.equal(f.state.moments.length,1);
 });
-test('要求只发文字，不允许悄悄附加图片',async t=>{
+for(const request of ['这张真好看。请把上一条动态再发一次。','发一条不带图的朋友圈。','发条纯文字朋友圈。'])
+  test('聊天里引用图片不应拦住好友选择的纯文字 '+request,async t=>{
+    const f=fixture(t),{quote}=quotedPicture(f,'user');
+    const before=f.state.moments.length;
+    await f.chat([post({text})],request,{quote});
+    await f.settle();
+    const postTool=f.requests[0].tools.find(t=>t.function.name==='post_moment');
+    assert.deepEqual(postTool.function.parameters.required,['text']);
+    assert.equal(f.shots.length,0);
+    assert.equal(f.state.moments.length,before+1);
+    const published=f.state.moments.at(-1);
+    assert.equal(published.content,text);
+    assert.equal(published.images?.length||0,0);
+    assert.ok(!published.image);
+  });
+test('未引用任何图片时，转述用旧照不拦截角色选择的纯文字',async t=>{
   const f=fixture(t);
-  await f.chat([post(selfie)],'发一条纯文字朋友圈。');
+  await f.chat([post({text})],'小明说发朋友圈用旧照，你发条新文字吧。');
   await f.settle();
-  assert.equal(f.shots.length,0);assert.equal(f.state.moments.length,0);
+  assert.equal(f.shots.length,0);assert.equal(f.state.moments.length,1);
+  assert.equal(f.state.moments[0].content,text);
 });
-test('公开配图不能复制私聊文字，不能带出图片链接或单独传入描述',async t=>{
+for(const request of ['同学说发朋友圈只发文字，但你今天拍张新图发吧。','姐姐说发朋友圈不要配图，我想看你新拍的图。'])
+  test('无引用的发圈按角色选定的新图执行 '+request,async t=>{
+    const f=fixture(t);
+    await f.chat([post({text,photo:'scene_required',imagePrompt:'傍晚的草地'})],request);
+    await f.settle();
+    assert.equal(f.shots.length,1);assert.equal(f.state.moments.length,1);
+  });
+test('公开配图不能复制私聊暗号，不能带出图片链接或单独传入描述',async t=>{
   const f=fixture(t);
   S.message(f.state,f.state.roles[0],'user','记住这串纸飞机的暗号','text',{createdAt:at-2000});
   await f.chat([post({text,photo:'scene',imagePrompt:'记住这串纸飞机的暗号'}),post({text:'第二张图',photo:'scene',imagePrompt:'https://example.invalid/private.png'}),post({text:'不传图片',imagePrompt:'花店'})]);
@@ -212,30 +351,20 @@ test('公开配图不能复制私聊文字，不能带出图片链接或单独�
   assert.equal(f.state.moments.length,0);assert.equal(f.shots.length,0);
 });
 
-test('明确只拍风景时即使模型选了自拍，也不带人物或私聊内容',async t=>{
-  const f=fixture(t);
-  await f.chat([post(selfie)],'发条朋友圈，配图只拍风景，不要有人。');
-  await f.settle();
-  assert.equal(f.shots.length,1);
-  assert.deepEqual(f.shots[0].refs,[]);
-  assert.match(f.shots[0].prompt,/人物不入镜/);
-  assert.doesNotMatch(f.shots[0].prompt,/单人自拍|发条朋友圈|浅蓝夹克|牵狗/);
-  assert.equal(f.state.moments.length,1);
-});
 for(const [photo,imagePrompt,request,expected] of [
-  ['scene','窗前穿深绿毛衣的我端着白色马克杯','发条朋友圈吧',true],
+  ['scene','窗前穿深绿毛衣的我端着白色马克杯','发条朋友圈吧',false],
   ['selfie','只有我一个人，其他人不要入镜','发条朋友圈吧',true],
   ['outfit','本人倚着摩托车，全身照','发条朋友圈，配张你的全身照，背景是荒无人烟的公路',true],
   ['selfie','本人在窗前，窗外没有人','发条朋友圈，拍张自拍，背景里不要有人',true],
-  ['selfie','本人倚在摩托车旁，身后是荒无人烟的公路','发条朋友圈，只拍无人的公路',false],
-  ['selfie','午后公园的大树下','只拍朋友，发条朋友圈',false],
-  ['scene','公园里的陌生男生在拍照','发条朋友圈吧',false]
-])test('朋友圈后台任务按实际出镜者传图且不转发私聊内容 '+imagePrompt,async t=>{
+  ['scene','荒无人烟的公路','发条朋友圈，只拍无人的公路',false],
+  ['scene','午后公园的大树下','只拍朋友，发条朋友圈',false],
+  ['food','我捧着刚出炉的可颂','发条朋友圈吧',false]
+])test('发圈配图按模型选定路线执行，选风景不锁脸、选本人自拍或穿搭锁脸，且不转发私聊内容 '+photo+' '+imagePrompt,async t=>{
   const f=fixture(t);
   await f.chat([post({text,photo,imagePrompt})],request+'，私聊暗号青橘。');
   await f.settle();
   assert.equal(f.shots.length,1);assert.equal(f.state.moments.length,1);
-  assert.deepEqual(f.shots[0].refs,expected?[image('e')]:[]);
+  assert.deepEqual(f.shots[0].refs,expected?[image('e')]:[],photo+' '+imagePrompt);
   assert.doesNotMatch(f.shots[0].prompt,/私聊暗号|发条朋友圈/);
   assert.doesNotMatch(JSON.stringify(f.state.moments),/私聊暗号/);
   if(expected)assert.match(f.shots[0].prompt,/双眼间距和口鼻位置/);
@@ -251,12 +380,19 @@ for(const kind of ['food','scene','outfit'])test('新拍配图使用角色选定
   assert.deepEqual(f.shots[0].refs,kind==='outfit'?[image('e')]:[]);
   assert.doesNotMatch(JSON.stringify(f.requests[1].messages),/海边的长桌/);
 });
-for(const photo of ['scene','selfie',null])test('要求带图时缺图不改发文字 '+photo,async t=>{
+test('转述别人的配图要求不会拦截角色选定的文字动态',async t=>{
+  const f=fixture(t);
+  await f.chat([post({text})],'朋友说发朋友圈必须配图，我觉得你发条纯文字就行。');
+  await f.settle();
+  assert.equal(f.shots.length,0);assert.equal(f.state.moments.length,1);
+  assert.equal(f.state.moments[0].content,text);
+});
+for(const photo of ['scene_required','selfie_required'])test('角色选定必须带图时缺图不改发文字 '+photo,async t=>{
   const f=fixture(t);
   f.generate=async()=>{throw Object.assign(Error('rejected'),{upstreamStatus:400});};
   await f.chat([post({text,photo})],'请发一条带图的朋友圈。');
   await f.settle();
-  assert.equal(f.shots.length,photo?1:0);
+  assert.equal(f.shots.length,1);
   assert.equal(f.state.moments.length,0);
 });
 test('B 原始素材编号不给发帖，旧编号及伪造字段明确拒绝，续答和历史不带出原参数',async t=>{
@@ -266,31 +402,33 @@ test('B 原始素材编号不给发帖，旧编号及伪造字段明确拒绝，
   assert.equal(f.state.moments.length,0);assert.equal(f.shots.length,0);
   assert.match(JSON.stringify(f.requests[1]),/旧图不可用.*未发布/);
   await f.chat(null,'自拍配图呢？');
-  assert.doesNotMatch(JSON.stringify(f.requests),/old-media|old-group|old-photo|旧咖啡摘要|signature=OLD/);
+  const toolHistory=f.requests.flatMap(r=>r.messages.filter(m=>m.role==='assistant'||m.role==='tool'));
+  assert.doesNotMatch(JSON.stringify(toolHistory),/old-media-auto|signature=OLD|internal/);
+  assert.doesNotMatch(JSON.stringify(f.requests),/signature=OLD/);
 });
-test('C 空占位兼容，纯文字立刻发，不能拍照时隐藏 photo',async t=>{
-  const f=fixture(t);f.state.settings.modules.selfie.useScheduleOutfit=false;
+test('C 空占位兼容，纯文字立刻发，关闭发圈配图时隐藏 photo',async t=>{
+  const f=fixture(t);f.state.roles[0].momentsPhotoMode='off';
   await f.chat([post({text,photo:null,images:[],visibility:null})],'发条纯文字朋友圈吧。');
   assert.equal(pick(f.requests[0].tools).photo,undefined);assert.equal(f.state.moments[0].content,text);
   assert.equal(f.shots.length,0);assert.equal(jobs(f.state).length,0);
 });
-test('D 同批不同正文各发一次，同文归并优先必带图，独立新轮重拍',async t=>{
+test('D 同批不同正文各发一次，同文归并优先带图，独立新轮重拍',async t=>{
   const f=fixture(t);
   const target=await f.chat([post({text}),post(selfie),post({text:'[轻笑]'+text,photo:'selfie_required'}),post({text:'风吹过树梢'})],'发两条朋友圈吧。');
   await f.settle();
   assert.equal(actions(f.state).length,2);assert.equal(f.shots.length,1);
   assert.equal(f.state.moments.filter(m=>m.image).length,1);
-  assert.equal(actions(f.state)[0].result.photo,'selfie_required');
+  assert.equal(actions(f.state)[0].result.photo,'selfie');
   assert.doesNotMatch(JSON.stringify(H.messages(f.state,target)),/还没发出/);
   await f.chat([post(selfie)]);await f.settle();
   assert.equal(f.shots.length,2);assert.deepEqual(f.state.moments.filter(m=>m.image).map(m=>m.image),[image('c'),image('d')]);
 });
-for(const [photo,body,count] of [['selfie',text,1],['selfie_required',text,0],['selfie','看这张照片！',0]])test('E 明确拒绝 '+photo+' '+body,async t=>{
+for(const [photo,body] of [['selfie',text],['selfie_required',text],['selfie','看这张照片！']])test('E 明确拒绝不静默扔图发纯文字 '+photo+' '+body,async t=>{
   const f=fixture(t);f.generate=async()=>{throw Object.assign(Error('rejected'),{code:'PROVIDER_ERROR',upstreamStatus:400});};
   const target=await f.chat([post({photo,text:body})],'发条朋友圈吧，配图随意。');await f.settle();
-  assert.equal(f.shots.length,1);assert.equal(f.state.moments.length,count);
+  assert.equal(f.shots.length,1);assert.equal(f.state.moments.length,0);
   for(const state of [f.state,S.backupState(f.state)])
-    assert.match(JSON.stringify(H.messages(state,target)),count?/已发纯文字，未附图/:/未发布/);
+    assert.match(JSON.stringify(H.messages(state,target)),/未发布/);
 });
 test('F 重启后排队可开拍，提交结果未知停下，轮询、下载、已存图只续取，落库不重发',async t=>{
   const f=fixture(t),resumed=[];
@@ -315,17 +453,19 @@ test('F 重启后排队可开拍，提交结果未知停下，轮询、下载、
   const queued=f.snapshots.get('queued');assert.ok(actions(queued)[0].result.pending);
   await f.restart(queued);assert.equal(f.shots.length,2);assert.equal(f.state.moments.length,1);
 });
-test('G 私聊重发、编辑和换头像封面仍可选历史，普通自拍不列旧图',async t=>{
+test('G 第 5 站：私聊不再按关键词藏起近期相册目录，关闭图片与资料开关后才隐藏',async t=>{
   const f=fixture(t);
   for(const request of ['把上张照片再发给我','修改上次的图','用旧照片换头像和封面','拍张新自拍','再发张新自拍给我','发圈用一张自拍']){
     await f.chat(null,request);const raw=JSON.stringify(f.requests.at(-1));
-    if(request.includes('自拍'))assert.doesNotMatch(raw,/old-photo|old-media/);
-    else{assert.match(raw,/old-photo/);assert.match(raw,/old-media/);}
+    assert.match(raw,/old-photo/);assert.match(raw,/old-media/);
   }
+  R.apply(f.state,'actions',{allowImages:false,allowProfile:false});
+  await f.chat(null,'拍张新自拍');
+  assert.doesNotMatch(JSON.stringify(f.requests.at(-1)),/old-photo|old-media/);
 });
-test('H 活动摘要和正文过私聊检查，导出、接口没有任务，导入不恢复',async t=>{
+test('H 活动摘要和正文不泄露保密内容，导出、接口没有任务，导入不恢复',async t=>{
   const f=fixture(t),secret='柜子背后的蓝色纸片';
-  f.state.messages.push({id:'secret',sender:'user',roleId:f.roleId,content:secret,type:'text',createdAt:at-5000,status:'sent'});
+  f.state.messages.push({id:'secret',sender:'user',roleId:f.roleId,content:'请保密，'+secret,type:'text',createdAt:at-5000,status:'sent'});
   await f.chat([post({...selfie,text:secret})]);await f.settle();
   f.state.engine.data.schedule.days[f.roleId].slots[1].activity=secret;
   await f.chat([post(selfie)]);await f.settle();
@@ -423,18 +563,24 @@ test('A 跨午夜仍取当前业务日，改变未来计划不使当前自拍失
   await f.chat([post(selfie)]);await f.settle();
   assert.match(f.shots[0].prompt,/阳台观星/);assert.equal(f.state.moments.length,1);
 });
-test('B 在旧日程空档、休息、禁用自拍或无图片模型时不接受配图；非实时聊天无配图权限',t=>{
+test('B 禁用自拍、关闭发圈配图或无图片模型时不接受配图；日程空档/午休/关闭穿搭仍可拍；非实时聊天无配图权限',t=>{
   const f=fixture(t);
   for(const change of [
     s=>{s.settings.ai.assign.image='';},
-    s=>{s.engine.data.schedule.days[f.roleId]={day:'2026-12-12',slots:[{start:'16:00',end:'17:00',activity:'下一项'}]};},
-    s=>{s.engine.data.schedule.days[f.roleId].slots[1].restType='sleep';},
     s=>{s.settings.modules.selfie.enabled=false;},
-    s=>{s.roles[0].momentsPhotoMode='off';},
-    s=>{s.engine.data.schedule.generation={[f.roleId]:{status:'running'}};}
+    s=>{s.roles[0].momentsPhotoMode='off';}
   ]){
     const s=f.getState();change(s);
     assert.equal(pick(R.tools(s,s.roles[0],null,{now:()=>at,liveChat:true})).photo,undefined);
+  }
+  for(const change of [
+    s=>{s.settings.modules.selfie.useScheduleOutfit=false;},
+    s=>{s.engine.data.schedule.days[f.roleId]={day:'2026-12-12',slots:[{start:'16:00',end:'17:00',activity:'下一项'}]};},
+    s=>{s.engine.data.schedule.days[f.roleId].slots[1].restType='nap';},
+    s=>{s.engine.data.schedule.generation={[f.roleId]:{status:'running'}};}
+  ]){
+    const s=f.getState();change(s);
+    assert.ok(pick(R.tools(s,s.roles[0],null,{now:()=>at,liveChat:true})).photo);
   }
   assert.equal(pick(R.tools(f.state,f.state.roles[0],null,{now:()=>at})).photo,undefined);
 });
@@ -530,10 +676,10 @@ for(const moment of ['beforeCommit','afterCommit'])test('F 发布事务回滚或
   assert.equal(f.state.moments.length,1);assert.equal(f.state.engine.data.actions.roleMedia.length,3);
   assert.equal(actions(f.state)[0].result.momentId,f.state.moments[0].id);
 });
-test('H 出站提示含私聊原话时禁止提交，不能降级为文字',async t=>{
+test('H 出站提示含明确保密的私聊原话时禁止提交，不能降级为文字',async t=>{
   const f=fixture(t),secret='墙上的时钟坏了两天';
   f.state.roles[0].appearancePrompt=secret;
-  f.state.messages.push({id:'prior',roleId:f.roleId,sender:'user',type:'text',status:'sent',content:secret,createdAt:at-10000});
+  f.state.messages.push({id:'prior',roleId:f.roleId,sender:'user',type:'text',status:'sent',content:'请保密，'+secret,createdAt:at-10000});
   await f.chat([post(selfie)]);await f.settle();
   assert.equal(f.shots.length,0);assert.equal(f.state.moments.length,0);
   assert.equal(actions(f.state)[0].result.status,'cancelled');

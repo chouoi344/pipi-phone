@@ -91,17 +91,26 @@ public final class NotificationPrivacyTest {
         check(path.contains(name ? "name=1" : "name=0") && path.contains("preview=1")==body, "request flags");
         Notification n = device.notifications.active.get("chat:a");
         check(n != null && (name ? "名字a" : "屁屁机").equals(n.extras.getCharSequence(Notification.EXTRA_TITLE)), "sender privacy");
-        check((body ? "正文a" + clock : "收到新消息").equals(n.extras.getCharSequence(Notification.EXTRA_TEXT)), "text privacy");
+        check((body ? "正文a" + clock : "你收到了一条新消息").equals(n.extras.getCharSequence(Notification.EXTRA_TEXT)), "text privacy");
         if ((name || body) && lock) check(n.visibility==Notification.VISIBILITY_PUBLIC, "public preview opt-in");
         else {
             check(n.publicVersion!=null && "屁屁机".equals(n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE)), "lock-screen identity");
-            check("收到新消息".equals(n.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT)), "lock-screen public text");
+            check("你收到了一条新消息".equals(n.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT)), "lock-screen public text");
         }
-        if (!name) check("收到新消息".equals(device.notifications.summary.extras.getCharSequence(Notification.EXTRA_TEXT)), "summary");
-        if (Build.VERSION.SDK_INT>=30) {
-            check(!device.shortcuts.data.isEmpty(), "missing conversation shortcut");
-            for (ShortcutInfo info : device.shortcuts.data.values())
-                check(name ? info.label.toString().startsWith("名字") : info.label.equals("屁屁机"), "stale shortcut name");
+        if (!name) check("你收到了一条新消息".equals(device.notifications.summary.extras.getCharSequence(Notification.EXTRA_TEXT)), "summary");
+        if (!name && !body) {
+            check(n.actions.isEmpty(), "anonymous notification must hide quick actions");
+            check(n.getBubbleMetadata() == null, "anonymous notification must hide bubble metadata");
+        } else {
+            check(!n.actions.isEmpty(), "detailed notification must include quick actions");
+            if (Build.VERSION.SDK_INT>=30) {
+                check(!device.shortcuts.data.isEmpty(), "missing conversation shortcut");
+                for (Notification card : device.notifications.active.values()) {
+                    check((card.getBubbleMetadata() != null) == PhoneNotifications.prefs(device).getBoolean("bubbles_enabled", true), "bubble preference ignored");
+                }
+                for (ShortcutInfo info : device.shortcuts.data.values())
+                    check(name ? info.label.toString().startsWith("名字") : info.label.equals("屁屁机"), "stale shortcut name");
+            }
         }
     }
 
@@ -116,6 +125,15 @@ public final class NotificationPrivacyTest {
             check(PhoneNotifications.previewEnabled(device) && PhoneNotifications.nameEnabled(device)
                     && PhoneNotifications.lockscreenDetailEnabled(device), "new installation defaults");
             expectFields(device, true, true, true);
+            if (sdk >= 30) {
+                PhoneNotifications.prefs(device).edit().putBoolean("bubbles_enabled", false)
+                        .remove("ordinary_conversations_v1").apply();
+                PhoneNotifications.setVisible(device, true);
+                PhoneNotifications.setVisible(device, false);
+                check(!PhoneNotifications.prefs(device).getBoolean("bubbles_enabled",true), "old opt-out lost");
+                expectFields(device, true, true, true);
+                PhoneNotifications.prefs(device).edit().remove("bubbles_enabled").apply();
+            }
             long before = PhoneNotifications.currentGeneration(device);
             PhoneNotifications.setDetailsEnabled(device, false);
             check(PhoneNotifications.currentGeneration(device)==before+1, "one atomic revocation");
@@ -138,7 +156,7 @@ public final class NotificationPrivacyTest {
             check(sync(device)>0, "quiet catch-up failed");
             Notification quietCard = device.notifications.active.get("chat:a");
             check("屁屁机".equals(quietCard.extras.getCharSequence(Notification.EXTRA_TITLE))
-                    && "收到新消息".equals(quietCard.extras.getCharSequence(Notification.EXTRA_TEXT)),
+                    && "你收到了一条新消息".equals(quietCard.extras.getCharSequence(Notification.EXTRA_TEXT)),
                     "quiet catch-up replayed private content");
             check(quietCard.groupAlertBehavior==Notification.GROUP_ALERT_SUMMARY && quietCard.onlyAlertOnce,
                     "quiet catch-up alerted");
@@ -169,6 +187,12 @@ public final class NotificationPrivacyTest {
             inFlight = null;
             awaitCleanup(device);
             expectFields(device, false, false, true);
+            // When visible==true skips posting new messages, cursor must not advance past them.
+            String savedCursor = PhoneNotifications.prefs(device).getString("cursor", "");
+            PhoneNotifications.setVisible(device, true);
+            check(sync(device) > 0, "visible sync failed");
+            check(savedCursor.equals(PhoneNotifications.prefs(device).getString("cursor", "")), "visible sync must not consume unposted cursor");
+            PhoneNotifications.setVisible(device, false);
             PhoneNotifications.setEnabled(device, false);
             awaitCleanup(device);
             check(device.shortcuts.data.isEmpty(), "logout retained a chat shortcut");

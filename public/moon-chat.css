@@ -361,6 +361,12 @@ html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .comp
   color:var(--mc-action);margin-top:0;margin-bottom:0;min-height:44px;border-radius:10px;
   background:transparent;font-family:var(--moon-serif);font-weight:400;
 }
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .icon-btn,
+html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more,
+html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .compose-trailing .classic-inline-more {
+  padding:3px;background-clip:content-box;border-radius:12px;
+}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn > .icon,
 html[data-skin="moon"] .view-stack-layer[data-route="chat"] .chat-composer .classic-compose-row .icon-btn > .icon {width:26px;height:26px;margin:0;color:inherit}
 html[data-skin="moon"] #view[data-route="chat"] .chat-composer .classic-compose-row .icon-btn:active,

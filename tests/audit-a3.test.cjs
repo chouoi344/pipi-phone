@@ -20,14 +20,14 @@ function fixture(){
   return {state,role,add,pair,roleId,getState:()=>state,mutate:fn=>({value:fn(state)}),now:()=>at};
 }
 // The real server owns SQL pagination, metadata mutations and cursor persistence.
-async function disk(t,f){
+async function disk(t,f,modelApi){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'pipi-a3-'));
-  let app,readers;
+  let app,readers,runtime;
   async function restart(){
     if(app)await app.close();
     const create=Runtime.create;
     try{
-      Runtime.create=options=>{readers=options;return create(options);};
+      Runtime.create=options=>{readers=options;runtime=create(modelApi?{...options,modelApi}:options);return runtime;};
       app=require('../server.cjs').createApp({dataDir,host:'127.0.0.1',port:0,mediaTimers:false,initialState:()=>f.state});
     }finally{Runtime.create=create;}
     await app.listen();
@@ -37,7 +37,7 @@ async function disk(t,f){
     assert.equal(path.dirname(dataDir),os.tmpdir());fs.rmSync(dataDir,{recursive:true,force:true});
   });
   await restart();
-  return {get db(){return {...readers,roleId:f.roleId,now:()=>at};},restart};
+  return {get db(){return {...readers,roleId:f.roleId,now:()=>at};},get runtime(){return runtime;},restart};
 }
 async function chat(opts,{answer=()=>'整理了早期的行程。',candidate=config,dispatch,...extras}={}){
   const sent=[],summaries=[],stamps=[];
@@ -111,18 +111,38 @@ test('F-10 删除卡片保留摘要中的暗号及独立画像，去除直接引
   assert.match((await chat(f)).sent[0][0].content,/暗号“青鸟77”/);
   assert.deepEqual(await reflect(f,()=>({memories:[content]})),[]);
 });
-for(const strategy of ['summary','truncate'])test('F-10 「请忘掉」在纯文字聊天中直接生效，旧消息与引用仅在模型副本中遮盖 '+strategy,async t=>{
+for(const strategy of ['summary','truncate'])for(const useTool of [false,true])test('F-10 遗忘只在工具成功后对历史、引用和重启生效 '+strategy+(useTool?' 工具调用':' 纯文字'),async t=>{
   const f=fixture(),{state:s,roleId:id}=f;
   R.apply(s,'compression',{strategy,maxTurns:20});
+  S.apply(s,'worldbook.save',{name:'饮料',scope:'global',entries:[
+    {title:'常点的饮料',keys:['紫桃冰沙'],content:'杯底印有一只银色海豚'}
+  ]});
   const old=f.add('我最喜欢的饮料是紫桃冰沙，周六去郊游。');
   f.add('好。','assistant');
   const app=await disk(t,f),{dataDir,mutate}=app.db;
   mutate(st=>Store.upsertCard(dataDir,st,id,{id:'old',content:fact},{sourceMessages:[old]}),{messages:false});
   const target=mutate(st=>S.message(st,S.role(st,id),'user','请忘掉紫桃冰沙','text',{status:'pending',meta:{quote:{sender:'user',type:'text',content:fact}}})).value;
-  const {sent}=await chat(app.db,{targetId:target.id});
-  assert.equal(sent.length,1);
-  assert.doesNotMatch(JSON.stringify(sent),/紫桃冰沙/);assert.match(JSON.stringify(sent),/周六去郊游/);
-  assert.match(JSON.stringify(sent),/已按对方要求忘掉/);
+  const candidate=useTool?{...config,capabilities:['text','tool_use']}:config;
+  let calls=0;
+  const {sent}=await chat(app.db,{targetId:target.id,candidate,
+    tools:useTool?R.tools(app.db.getState(),f.role,candidate):[],executeTool:R.executeTool,
+    dispatch:async send=>{
+      await send();calls++;
+      if(useTool&&calls===1)return {role:'assistant',content:null,tool_calls:[
+        {id:'forget-old',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({keyword:'紫桃冰沙'})}}
+      ]};
+      return '知道了。';
+    }});
+  assert.equal(sent.length,useTool?2:1);
+  assert.match(JSON.stringify(sent[0]),/请忘掉紫桃冰沙/);
+  assert.match(JSON.stringify(sent[0]),/银色海豚/);
+  assert.doesNotMatch(JSON.stringify(sent[0]),/已按对方要求忘掉/);
+  assert.match(JSON.stringify(sent[0]),/周六去郊游/);
+  if(useTool){
+    assert.equal(JSON.parse(sent[1].at(-1).content).forgotten,true);
+    assert.doesNotMatch(JSON.stringify(sent[1]),/紫桃冰沙|银色海豚/);
+    assert.match(JSON.stringify(sent[1]),/周六去郊游/);
+  }
   app.db.mutate(st=>{
     st.messages.at(-1).status='sent';
     S.message(st,S.role(st,id),'assistant','知道了。');
@@ -131,8 +151,82 @@ for(const strategy of ['summary','truncate'])test('F-10 「请忘掉」在纯文
   app.db.mutate(st=>S.message(st,S.role(st,id),'user','还记得我的饮料吗？','text',{status:'pending'}));
   const st=app.db.getState();
   assert.equal(st.messages[0].content,old.content);
-  assert.equal(Store.getCard(dataDir,st,id,'old').status,'forgotten');
-  assert.doesNotMatch(JSON.stringify((await chat(app.db,{targetId:st.messages.at(-1).id})).sent),/紫桃冰沙/);
+  assert.equal(st.messages.find(m=>m.id===target.id).meta.quote.content,fact);
+  assert.equal(Store.getCard(dataDir,st,id,'old').status,useTool?'forgotten':'active');
+  const later=JSON.stringify((await chat(app.db,{targetId:st.messages.at(-1).id})).sent);
+  assert.equal(later.includes('紫桃冰沙'),!useTool);
+  assert.equal(later.includes('银色海豚'),!useTool);
+});
+test('SQLite 聊天全程先送原话，工具成功后才停用卡，重试同一调用只处理一次，重启后继续遮盖',async t=>{
+  const f=fixture(),{state,roleId}=f,sent=[],statuses=[];
+  for(const name of ['waiting','schedule','segments'])R.apply(state,name,{enabled:false});
+  R.apply(state,'memory',{enabled:true,autoExtract:false,useEmbedding:false,enableDecay:false});
+  const candidate={...config,capabilities:['text','tool_use']};
+  const status=()=>Store.getCard(app.db.dataDir,app.db.getState(),roleId,'drink').status;
+  const app=await disk(t,f,{resolve:()=>candidate,call:async(s,req)=>{
+    const wire=await req.prepareMessages(candidate,req.messages);req.beforeRequest?.();
+    sent.push(structuredClone(wire));statuses.push(status());
+    const message=sent.length===2||sent.length===3
+      ?{role:'assistant',content:null,tool_calls:[{id:'remove-'+sent.length,type:'function',function:{name:'forget_memory',arguments:JSON.stringify({keyword:'紫桃冰沙'})}}]}
+      :{role:'assistant',content:'我在听。'};
+    return {message,model:candidate,modelId:candidate.id};
+  }});
+  app.db.mutate(st=>Store.upsertCard(app.db.dataDir,st,roleId,{content:fact,id:'drink'}),{messages:false});
+  async function send(text){
+    const row=app.db.mutate(st=>S.message(st,S.role(st,roleId),'user',text,'text',{status:'pending'})).value;
+    app.runtime.enqueue(roleId,row.id);
+    const deadline=Date.now()+6000;
+    while(app.runtime.isBusy(roleId)&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));
+    const saved=app.db.getRoleMessage(roleId,row.id);
+    assert.equal(saved.status,'sent',saved.error);
+    assert.equal(saved.content,text);
+  }
+  await send('请忘掉紫桃冰沙。');
+  assert.equal(status(),'active');assert.equal(sent.length,1);
+  assert.match(JSON.stringify(sent[0]),/请忘掉紫桃冰沙/);
+  await send('那款饮料从记忆里去掉吧。');
+  assert.deepEqual(statuses,['active','active','forgotten','forgotten']);
+  assert.match(JSON.stringify(sent[1]),/那款饮料从记忆里去掉吧/);
+  assert.equal(JSON.parse(sent[2].at(-1).content).forgotten,true);
+  assert.equal(app.db.getState().engine.data.memory.forgetRevisions[roleId],1);
+  assert.doesNotMatch(JSON.stringify(sent.slice(2)),/紫桃冰沙/);
+  await app.restart();
+  await send('继续聊吧。');
+  assert.equal(status(),'forgotten');
+  assert.equal(sent.length,5);
+  assert.doesNotMatch(JSON.stringify(sent.at(-1)),/紫桃冰沙/);
+});
+test('试聊预览与真实请求按同一份遗忘记录匹配世界书，不改动原消息或其他好友',async t=>{
+  const f=fixture(),{state:s,roleId:id,role}=f;
+  S.apply(s,'role.save',{name:'另一位朋友'});
+  const other=s.roles.find(r=>r.id!==id);
+  S.apply(s,'worldbook.save',{name:'街坊',scope:'global',entries:[
+    {title:'老巷',keys:['栀子巷'],content:'巷口有蓝色门帘的小茶馆'},
+    {title:'公园',keys:['风铃公园'],content:'园内有白色秋千'}
+  ]});
+  const line='我住在栀子巷';
+  S.message(s,role,'user','[语音]','voice',{meta:{transcript:line}});
+  S.message(s,role,'user','风铃公园怎么样','text',{meta:{quote:{type:'text',sender:'user',content:line}}});
+  S.message(s,other,'user',line);
+  const app=await disk(t,f),{dataDir,mutate}=app.db;
+  mutate(st=>{
+    const card=Store.upsertCard(dataDir,st,id,{content:'用户住在栀子巷'});
+    Store.setCardStatus(dataDir,st,id,card.id,{status:'forgotten',term:'栀子巷'});
+  },{messages:false});
+  await app.restart();
+  const snapshot=app.db.getState(),original=structuredClone(snapshot.messages);
+  const parkId=snapshot.worldbooks[0].entries.find(e=>e.title==='公园').id;
+  for(const text of ['继续聊',line]){
+    const preview=await P.previewWorldbook(snapshot,id,text,dataDir);
+    assert.deepEqual(preview.selected.map(entry=>entry.id),[parkId]);
+  }
+  assert.equal((await P.previewWorldbook(snapshot,other.id,'继续聊',dataDir)).counts.selected,1);
+  assert.deepEqual(snapshot.messages,original);
+  const target=app.db.mutate(st=>S.message(st,S.role(st,id),'user','继续聊','text',{status:'pending'})).value;
+  const {sent}=await chat(app.db,{targetId:target.id});
+  assert.equal(sent.length,1);
+  assert.doesNotMatch(JSON.stringify(sent),/栀子巷|蓝色门帘/);
+  assert.match(JSON.stringify(sent),/白色秋千/);
 });
 test('F-10 模糊、否定、撤销、转述、另一个好友及锁定卡不能因关键词被自动遗忘',async()=>{
   for(const [text,options] of [['请忘掉这个',{}],['请忘掉饮料',{duplicate:true}],['别忘掉饮料',{}],
@@ -150,6 +244,33 @@ test('F-10 模糊、否定、撤销、转述、另一个好友及锁定卡不能
     assert.doesNotMatch(JSON.stringify(sent),/已按对方要求忘掉/);
     assert.equal(Store.getCard(null,s,id,card.id).status,'active',text);
     assert.equal(Store.getCard(null,s,other,foreign.id).status,'active');
+  }
+});
+test('短句、疑问和明确要求都先把原话送给好友，未调用遗忘时记忆不变',async()=>{
+  // 第 7 站 7.1 A：不再靠“别提/忘掉”字眼误杀口语；只有真正遗忘过的事实才由遗忘红线遮盖
+  assert.equal(History.cleanSummary('今天去游乐园玩，别提多开心了！下周三去上海出差。',v=>v),'今天去游乐园玩，别提多开心了！下周三去上海出差。');
+  const f0=fixture();
+  const oldAddr=Store.upsertCard(null,f0.state,f0.roleId,{content:'用户住在旧住址'});
+  Store.setCardStatus(null,f0.state,f0.roleId,oldAddr.id,{status:'forgotten',term:'旧住址'});
+  assert.equal(History.cleanSummary('请把我的旧住址，和门牌号都忘掉。今天去看了海。',M.forgottenRedactor(f0.state,f0.roleId)),'今天去看了海。');
+  for(const [text,voice] of [['忘记带伞了。'],['忘记带伞了',true],['你忘记我的生日了！'],['把约定忘掉了'],['忘记了暗号'],['忘记打卡啦'],['你忘记暗号了吗？'],['忘记带伞'],['忘记带伞',true],['你忘记我的生日']]){
+    const f=fixture(),{state:s,roleId:id}=f;
+    const card=Store.upsertCard(null,s,id,{content:'雨天记得带伞，我的生日有约定，暗号是打卡'});
+    const target=f.add(voice?'[语音]':text,'user',{status:'pending',...(voice?{type:'voice',meta:{transcript:text}}:{})});
+    const {sent}=await chat(f,{targetId:target.id});
+    assert.equal(sent.length,1);
+    assert.equal(Store.getCard(null,s,id,card.id).status,'active',text);
+    assert.doesNotMatch(JSON.stringify(sent),/已按对方要求忘掉|还没有忘掉任何记忆/,text);
+    assert.ok(sent[0].some(m=>m.role==='user'&&JSON.stringify(m.content).includes(text)),text);
+    assert.match(History.preserveIdentifiers('相约。',[target],'原话中的约定：暗号“青鸟七号”'),/青鸟七号/);
+  }
+  for(const text of ['请忘掉带伞','彻底忘记带伞','忘记带伞这件事吧','把带伞这件事忘掉吧']){
+    const f=fixture(),card=Store.upsertCard(null,f.state,f.roleId,{content:'雨天记得带伞'});
+    const target=f.add(text,'user',{status:'pending'});
+    const {sent}=await chat(f,{targetId:target.id});
+    assert.equal(Store.getCard(null,f.state,f.roleId,card.id).status,'active',text);
+    assert.ok(sent[0].some(m=>m.role==='user'&&JSON.stringify(m.content).includes(text)),text);
+    assert.doesNotMatch(JSON.stringify(sent),/已按对方要求忘掉/);
   }
 });
 test('F-10 遗忘中止在途压缩与提炼，旧档重放、画像和引用均不能带回被遗忘事实',async()=>{
@@ -260,7 +381,7 @@ test('F-13 连发、分段、工具、失败、朋友圈不独自增加轮数，
   await idle(3600000);assert.equal(requests,prior+1);
   await idle(7200000);assert.equal(requests,prior+1);
 });
-test('F-14 三轮摘要漏写、改写、漏写后仍继承原话，纠正和遗忘优先',async()=>{
+test('F-14 三轮摘要仍继承原话，更新暗号后，聊天措辞本身不会清掉新暗号',async()=>{
   const f=fixture(),{state:s,roleId:id}=f;
   f.add('暗号定为“红叶77”');f.add('好','assistant');for(let i=0;i<5;i++)f.pair(i);
   for(const answer of ['准备出门。','他们使用的暗号为红叶77。','计划郊游。']){
@@ -274,7 +395,7 @@ test('F-14 三轮摘要漏写、改写、漏写后仍继承原话，纠正和遗
   const keep=History.preserveIdentifiers;
   const changed=keep('他们使用的暗号为红叶77。',[f.add('暗号改成“青松88”')],previous);
   assert.match(changed,/青松88/);assert.doesNotMatch(changed,/红叶77/);
-  assert.doesNotMatch(keep(changed,[f.add('忘掉暗号')],changed),/青松88/);
+  assert.match(keep(changed,[f.add('忘掉暗号')],changed),/青松88/);
   assert.doesNotMatch(keep('摘要。\n原话中的约定：暗号“虚构11”',[f.add('暗号“轉述22”','user',{meta:{forwardedFromRole:'someone'}})]),/虚构11|轉述22/);
 });
 test('F-15 大窗口收至五轮，失败重启后按最早连续段追赶，与同一序列的提炼游标对齐',async t=>{

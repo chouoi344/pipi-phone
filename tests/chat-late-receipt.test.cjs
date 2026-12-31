@@ -50,6 +50,34 @@ function page(storage=new Map(),{omitGuard=false}={}){
   };
   return {context,storage,requests,removed,notices,deliver,fail};
 }
+test('a deliberate send leaves search after local storage, without waiting for the history view',async()=>{
+  const f=page(),c=f.context,events=[],view=Promise.withResolvers();
+  f.deliver(1);
+  c.chatHistoryWindows=new Map();c.chatPageTask=null;
+  c.window.PipiStateSync={client:{paging:{
+    info:()=>({endId:'old'}),async fillLatest(id,wanted){if(wanted())events.push('fill '+id);}
+  }}};
+  c.requestChatPage=(kind,id)=>{events.push(kind+' '+id);return view.promise;};
+  const sending=c.submitOutgoing(draft('history-send'),()=>events.push('stored'));
+  await turn();
+  assert.deepEqual(events,['stored','followLatest alice']);
+  assert.deepEqual(f.requests.map(r=>r.url),['/api/chat/send']);
+  view.resolve();f.requests[0].resolve({});
+  assert.equal(await sending,true);assert.deepEqual(events,['stored','followLatest alice','fill alice']);
+});
+test('automatic delivery, a normal send and switching friends during storage never leave the current reading position',async()=>{
+  for(const mode of ['automatic','normal','switched']){
+    const f=page(),c=f.context,events=[];
+    f.deliver(1);
+    c.chatHistoryWindows=new Map();c.chatPageTask=null;
+    c.window.PipiStateSync={client:{paging:{info:()=>({endId:mode==='normal'?'':'old'}),async fillLatest(){events.push('fill');}}}};
+    c.requestChatPage=kind=>events.push(kind);
+    const stored=()=>{if(mode==='switched')c.route={name:'chat',arg:'bob'};};
+    const sending=c.submitOutgoing(draft('send-'+mode),stored,undefined,false,mode==='automatic');
+    await turn();assert.equal(f.requests.length,1,mode);f.requests[0].resolve({});
+    assert.equal(await sending,true,mode);assert.deepEqual(events,[],mode);
+  }
+});
 test('late delivery removes only the corresponding unconfirmed row and persists the other failure',async()=>{
   const f=page(),first=tagged('first-send'),second=tagged('other-send');
   f.deliver(1);await f.fail(first);await f.fail(second);

@@ -422,7 +422,7 @@ test('engine UI models: ownstation submits four key groups once and accepts the 
 
 test('长对话保存时同步先于请求返回，当前表单与重进页面都显示新值',async()=>{
   const f=await fixture(),render=()=>f.engine.render('engine-module','compression');
-  assert.match(render(),/name="triggerRatio"[^>]*value="0\.7"/);
+  assert.match(render(),/name="triggerRatio"[^>]*value="0\.5"/);
   const form={dataset:{module:'compression'},elements:{triggerRatio:{value:'0.8'}}};
   f.nodes.set('#engine-module-form',form);
   f.engine.bind('engine-module','compression');

@@ -218,8 +218,19 @@ async function run() {
             await page.locator('#overlay > '+selector).waitFor({state:'detached'});
           };
           await page.locator('[data-life-category=schedule]').click();
-          await page.locator('[data-life-action=viewTimeline]').click();
+          const schedule = page.getByRole('switch',{name:'开启日程',exact:true});
+          const timeline = page.locator('[data-life-action=viewTimeline]');
+          const wasEnabled = await schedule.isChecked();
+          if(!wasEnabled){
+            assert.equal(await timeline.count(),0,'disabled schedule must hide its timeline');
+            await schedule.check();
+          }
+          await timeline.click();
           await closeViewer('.life-view-dialog','life-view');
+          if(!wasEnabled){
+            await schedule.uncheck();
+            await timeline.waitFor({state:'detached'});
+          }
           await page.evaluate(()=>PipiUsage.open());
           await page.locator('[data-usage-action=info]').click();
           await closeViewer('.usage-sheet','usage-info');

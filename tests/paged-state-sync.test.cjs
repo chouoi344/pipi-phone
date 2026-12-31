@@ -23,9 +23,12 @@ function fixture(length=130,options={}){
       return {...meta(),roleId:id,messages,missingIds:messages.length?[]:[query.get('ids')]};
     }
     assert.equal(url.pathname,'/api/messages');
-    const limit=Number(query.get('limit')),before=query.get('beforeId'),end=before?r.findIndex(m=>m.id===before):r.length;
-    if(end<0)throw Object.assign(Error('Message anchor was deleted'),{code:'MESSAGE_ANCHOR_GONE'});
-    const page={...meta(),roleId:id,messages:r.slice(Math.max(0,end-limit),end),hasMore:end>limit};
+    const limit=Number(query.get('limit')),before=query.get('beforeId'),around=query.get('aroundId'),after=query.get('afterId');
+    const key=before||around||after,edge=key?r.findIndex(m=>m.id===key):r.length;
+    if(edge<0)throw Object.assign(Error('Message anchor was deleted'),{code:'MESSAGE_ANCHOR_GONE'});
+    const left=around?Math.floor(limit/2):limit;
+    const first=after?edge+1:Math.max(0,edge-left),end=after?first+limit:around?edge+limit-left:edge;
+    const page={...meta(),roleId:id,messages:r.slice(first,end),hasMore:first>0,...(after||around?{hasNewer:end<r.length}:{})};
     if(gate){const hold=gate;gate=null;hold.start();await hold.wait;}
     return page;
   }
@@ -37,6 +40,146 @@ function fixture(length=130,options={}){
   }
   return {client,request,calls,rows,change,reboot(){epoch+='R';revision=0;},hold(){const done=Promise.withResolvers(),started=Promise.withResolvers();gate={wait:done.promise,start:started.resolve};return {release:done.resolve,started:started.promise};}};
 }
+
+test('first and cached searches show the next turn without delivering old messages as new',async()=>{
+  const {client,calls,rows}=fixture(22,{contextPages:true}),p=client.paging;
+  await client.refresh();p.setActive('a');
+  const next=await p.around('a','a9');
+  assert.deepEqual(p.rows('a'),rows.a);assert.equal(p.info('a').endId,'');
+  assert.deepEqual(p.arrivals(next),[]);assert.ok(p.delta(next).history);
+  assert.equal(calls.length,2);assert.match(calls[1],/aroundId=a9/);
+  await p.around('a','a9');assert.equal(calls.length,2);
+  await assert.rejects(p.around('a','b9'),{code:'MESSAGE_NOT_FOUND'});
+  assert.deepEqual(p.rows('a'),rows.a);
+});
+
+test('walk both directions from a search hit and keep the live preview separate until the gap closes',async()=>{
+  const {client,rows}=fixture(208,{contextPages:true,scope:'a'.repeat(64)}),p=client.paging;
+  await client.refresh();p.setActive('a');await p.enter('a');await p.around('a','a93');
+  assert.deepEqual(p.rows('a'),rows.a.slice(52,132));assert.equal(p.info('a').endId,'a132');
+  assert.equal(p.needsContext('a','a131'),true);assert.equal(p.needsContext('a','a93'),false);
+  assert.deepEqual(client.checkpoint().pages.find(r=>r.roleId==='a').rows,rows.a.slice(-80));
+  await p.older('a');assert.deepEqual(p.rows('a'),rows.a.slice(0,132));
+  const next=await p.newer('a');assert.equal(p.info('a').endId,'');assert.deepEqual(p.rows('a'),rows.a);
+  assert.deepEqual(p.arrivals(next),[]);
+});
+
+test('a delayed newer page cannot move a reader who already left, and a manual send still returns to the tail',async()=>{
+  const f=fixture(144,{contextPages:true}),p=f.client.paging;
+  await f.client.refresh();p.setActive('a');await p.enter('a');await p.around('a','a13');
+  let reading=true;const held=f.hold(),pending=p.newer('a',()=>reading);
+  await held.started;reading=false;held.release();await assert.rejects(pending,{stale:true});
+  assert.equal(p.info('a').endId,'a52');
+  await p.followLatest('a');assert.deepEqual(p.rows('a'),f.rows.a.slice(-80));
+});
+
+for(const direction of ['older','newer'])test('live replies and sending do not wait for a slow '+direction+' search page',async()=>{
+  const f=fixture(208,{contextPages:true}),p=f.client.paging;
+  await f.client.refresh();p.setActive('a');await p.enter('a');await p.around('a','a93');
+  let reading=true;const held=f.hold(),pending=p[direction]('a',()=>reading);
+  await held.started;
+  const reply=msg('a',209);f.change([reply]);
+  const live=await f.client.refresh();
+  assert.deepEqual(p.arrivals(live.state),[reply]);
+  assert.equal(p.info('a').endId,'a132');
+  reading=false;await p.followLatest('a');
+  assert.equal(p.rows('a').at(-1).id,reply.id);
+  held.release();await assert.rejects(pending,{stale:true});
+  assert.equal(p.info('a').endId,'');assert.equal(p.rows('a').at(-1).id,reply.id);
+});
+
+test('sending before the search hit loads shows the reply immediately and discards the late result',async()=>{
+  const f=fixture(208,{contextPages:true}),p=f.client.paging;
+  await f.client.refresh();p.setActive('a');
+  let reading=true;const gate=f.hold(),pending=p.around('a','a93',()=>reading);
+  await gate.started;reading=false;await p.followLatest('a');
+  assert.deepEqual(p.rows('a'),[f.rows.a.at(-1)]);assert.equal(p.info('a').loaded,true);
+  const mine=msg('a',209),reply=msg('a',210);
+  f.change([mine]);await f.client.refresh();f.change([reply]);await f.client.refresh();
+  assert.deepEqual(p.rows('a').slice(-2),[mine,reply]);
+  gate.release();await assert.rejects(pending,{stale:true});
+  assert.deepEqual(p.rows('a').slice(-2),[mine,reply]);
+  assert.equal(p.info('a').endId,'');
+});
+
+test('a direct jump uses a complete saved page without an extra history request',async()=>{
+  let reads=0;
+  const f=fixture(22,{contextPages:true,scope:'a'.repeat(64),cache:{available:true,loadRole:async()=>{
+    reads++;
+    return {roleId:'a',loaded:true,rows:f.rows.a,hasMore:false,head:f.rows.a.at(-1),epoch:'A',revision:1};
+  },saveCheckpoint:async()=>true}});
+  const p=f.client.paging;await f.client.refresh();p.setActive('a');
+  const result=await p.around('a','a9',()=>true);
+  assert.equal(reads,1);assert.equal(f.calls.length,1);
+  assert.deepEqual(p.rows('a'),f.rows.a);assert.deepEqual(p.arrivals(result),[]);
+});
+
+test('sending from a search result rejoins the live tail without fetching or treating history as arrivals',async()=>{
+  const {client,rows,calls,change}=fixture(22),p=client.paging;
+  await client.refresh();p.setActive('a');await p.around('a','a9');
+  assert.equal(p.info('a').endId,'a9');
+  const count=calls.length,live=await p.followLatest('a');
+  assert.equal(calls.length,count);assert.equal(p.info('a').endId,'');
+  assert.deepEqual(p.rows('a'),[rows.a.at(-1)]);assert.equal(p.needsInitialPage('a'),true);
+  assert.equal(p.delta(live).history,true);assert.deepEqual(p.arrivals(live),[]);
+  const mine=msg('a',23),reply=msg('a',24);
+  change([mine]);await client.refresh();change([reply]);await client.refresh();
+  assert.deepEqual(p.rows('a').slice(-2),[mine,reply]);
+  await p.enter('a');assert.deepEqual(p.rows('a'),rows.a);
+});
+
+test('reading history stays put for incoming messages and an explicit return uses the current cached tail',async()=>{
+  const {client,rows,calls}=fixture(108),p=client.paging;
+  await client.refresh();await p.enter('b');p.setActive('a');await p.enter('a');await p.around('a','a8');
+  const fresh=msg('a',109);
+  await client.acceptStream({schema:1,mode:'delta',epoch:'A',cursor:'A-2',revision:2,fromRevision:1,
+    changes:{upsertMessages:[fresh],deleteMessageIds:[],replace:{},appended:[fresh.id]}});
+  assert.equal(p.info('a').endId,'a8');
+  const count=calls.length;
+  const next=await p.followLatest('a');
+  assert.equal(calls.length,count);assert.equal(p.info('a').endId,'');
+  assert.deepEqual(p.rows('b'),rows.b.slice(-80));
+  assert.deepEqual(p.arrivals(next),[fresh]);
+  assert.deepEqual(p.rows('a'),[...rows.a.slice(-80),fresh]);
+  assert.equal(p.needsInitialPage('a'),false);
+  assert.equal(await p.fillLatest('a',()=>true),undefined);
+  assert.equal(calls.length,count);
+});
+
+test('a first send after search fills just one screen after delivery and older messages remain reachable',async()=>{
+  const {client,calls,rows}=fixture(37),p=client.paging;
+  await client.refresh();p.setActive('a');await p.around('a','a9');await p.followLatest('a');
+  const first=await p.fillLatest('a',()=>true);
+  assert.equal(p.delta(first).history,true);
+  assert.deepEqual(p.rows('a'),rows.a.slice(-12));assert.equal(p.info('a').hasMore,true);
+  const count=calls.length;
+  await p.fillLatest('a',()=>true);assert.equal(calls.length,count);
+  await p.older('a');assert.deepEqual(p.rows('a'),rows.a);assert.equal(p.info('a').hasMore,false);
+});
+
+test('a slow background read cannot block a live reply or replace it with older data',async()=>{
+  const f=fixture(37),p=f.client.paging;
+  await f.client.refresh();p.setActive('a');await p.around('a','a9');await p.followLatest('a');
+  const gate=f.hold(),fill=p.fillLatest('a',()=>true);await gate.started;
+  const reply=msg('a',38);
+  try{
+    const live=await f.client.acceptStream({schema:1,mode:'delta',epoch:'A',cursor:'A-2',revision:2,fromRevision:1,
+      changes:{upsertMessages:[reply],deleteMessageIds:[],replace:{},appended:[reply.id]}});
+    assert.deepEqual(p.arrivals(live),[reply]);
+    assert.equal(p.rows('a').at(-1).id,reply.id);
+  }finally{gate.release();}
+  assert.equal(await fill,undefined);assert.equal(p.rows('a').at(-1).id,reply.id);
+});
+
+test('leaving the chat during a background read leaves the next reading window alone',async()=>{
+  const f=fixture(37),p=f.client.paging;
+  await f.client.refresh();p.setActive('a');await p.around('a','a9');await p.followLatest('a');
+  let here=true;
+  const gate=f.hold(),fill=p.fillLatest('a',()=>here);await gate.started;
+  here=false;p.setActive('b');await p.around('b','b8');
+  gate.release();assert.equal(await fill,undefined);
+  assert.equal(p.info('b').endId,'b8');assert.deepEqual(p.rows('a'),[f.rows.a.at(-1)]);
+});
 
 test('head-only bootstrap negotiates without a cursor, loads just the visited role and paginates v0.13.28 by-id targets',async()=>{
   const {client,rows,calls}=fixture(210,{old:true}),p=client.paging;
@@ -73,6 +216,60 @@ test('entering a chat preserves another friend’s live arrival consumed by a pa
   assert.deepEqual(p.delta(page).fresh,[incoming]);
   assert.deepEqual(p.delta(await p.older('b')).fresh,[]);
   assert.deepEqual(p.delta((await client.refresh()).state).fresh,[]);
+});
+
+test('切走的记录页已读到另一好友的新消息，下一次页面接收时只提醒一次',async()=>{
+  for(const outcome of ['leave','interrupt','error']){
+    const f=fixture(),message=msg('a',131);
+    let reads=0;
+    const client=Sync.client=Sync.create({paged:true,request:(url,options)=>{
+      if(url.startsWith('/api/messages?roleId=b')&&++reads===2&&outcome!=='leave')
+        throw Object.assign(new Error('page interrupted'),outcome==='interrupt'?{name:'AbortError'}:{status:429});
+      return f.request(url,options);
+    }});
+    try{
+      const first=(await client.refresh()).state;
+      Sync.observe(first);
+      client.paging.setActive('b');
+      f.change([message]);
+      const loading=client.paging.enter('b');
+      if(outcome==='leave')await loading;
+      else await assert.rejects(loading,/page interrupted/);
+      client.paging.setActive(null);
+      const next=(await client.refresh(first.revision)).state;
+      assert.deepEqual(Sync.newMessages(next),[message],outcome);
+      Sync.observe(next);
+      assert.deepEqual(Sync.newMessages(next),[]);
+      assert.deepEqual(Sync.newMessages((await client.refresh()).state),[]);
+      assert.deepEqual(Sync.newMessages(await client.paging.enter('a')),[]);
+    }finally{Sync.reset();}
+  }
+});
+
+test('迟到的旧页面不确认更新的消息，已删除、重新同步和换账号均不补旧提醒',async()=>{
+  for(const outcome of ['edit','delete','reboot','reset']){
+    const f=fixture(),client=Sync.client=f.client,a=msg('a',131),b=msg('b',101);
+    try{
+      const first=(await client.refresh()).state;
+      Sync.observe(first);
+      f.change([a]);const older=(await client.refresh()).state;
+      f.change([b]);const newer=(await client.refresh()).state;
+      assert.deepEqual(Sync.newMessages(older),[a]);
+      Sync.observe(older);
+      assert.deepEqual(Sync.newMessages(newer),[b]);
+      const corrected={...b,content:'修正后的新消息'};
+      if(outcome==='edit')f.change([corrected]);
+      if(outcome==='delete')f.change([],[b.id]);
+      if(outcome==='reboot')f.reboot();
+      if(outcome==='reset')client.reset();
+      const after=(await client.refresh()).state;
+      if(outcome==='edit')Sync.observe(newer);
+      assert.deepEqual(Sync.newMessages(after),outcome==='edit'?[corrected]:[]);
+      assert.deepEqual(Sync.newMessages(newer),[]);
+      Sync.observe(after);
+      assert.deepEqual(Sync.newMessages((await client.refresh()).state),[]);
+    }finally{Sync.reset();}
+  }
 });
 
 test('a second page retry combines arrivals, keeps edits and drops deleted or pre-reset arrivals',async()=>{

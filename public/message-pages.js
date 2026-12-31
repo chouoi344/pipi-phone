@@ -18,12 +18,14 @@
       if(page.schema!==1||page.roleId!==id||!Array.isArray(page.messages)||page.messages.some(m=>m.roleId!==id||typeof m.id!=='string'))throw Error('服务器返回的聊天记录无效');
       return page;
     }
-    function read(fetch,id,before='',limit=pageSize){
+    function read(fetch,id,anchor='',limit=pageSize,edge='beforeId'){
       limit=Math.min(100,limit);
-      const url='/api/messages?roleId='+encodeURIComponent(id)+'&limit='+limit+(before?'&beforeId='+encodeURIComponent(before):'');
+      const url='/api/messages?roleId='+encodeURIComponent(id)+'&limit='+limit+(anchor?'&'+edge+'='+encodeURIComponent(anchor):'');
       return fetch(url).then(page=>{
         valid(page,id);
-        if(typeof page.hasMore!=='boolean'||page.hasMore&&!page.messages.length)throw Error('服务器返回的聊天分页无效');
+        if(typeof page.hasMore!=='boolean'||page.hasMore&&!page.messages.length&&edge==='beforeId')throw Error('服务器返回的聊天分页无效');
+        if(edge!=='beforeId'&&(typeof page.hasNewer!=='boolean'||page.hasNewer&&!page.messages.length||
+          page.messages.some(m=>m.id===anchor)!==(edge==='aroundId')))throw Error('服务器返回的聊天定位无效');
         return page;
       });
     }
@@ -47,8 +49,25 @@
       if(!r.detached)retainRecent(r,r.rows,r.hasMore);
     }
     function around(id,page,target){
-      const r=role(id);r.rows=page.messages.concat(target);r.loaded=true;r.hasMore=page.hasMore;
-      r.detached=r.head?.id!==target.id;r.visited=++clock;
+      if(page.hasNewer===false)return latest(id,page);
+      const r=role(id);r.rows=target?page.messages.concat(target):page.messages;r.loaded=true;r.hasMore=page.hasMore;
+      r.detached=r.head?.id!==r.rows[r.rows.length-1]?.id;r.visited=++clock;
+    }
+    function newer(id,page){
+      const r=role(id),rows=r.rows.concat(page.messages);
+      if(!page.hasNewer)return latest(id,{messages:rows,hasMore:r.hasMore});
+      r.rows=rows;r.visited=++clock;
+    }
+    function followLatest(id){
+      const r=roles.get(id);
+      if(!r||r.loaded&&!r.detached)return false;
+      // Never join a search result to the tail across a gap. An unopened
+      // conversation may have only the last message from the chat list.
+      const cached=r.recentLoaded&&r.head&&r.recent[r.recent.length-1]?.id===r.head.id;
+      r.rows=cached?r.recent:r.head?[r.head]:[];
+      r.hasMore=cached?r.recentMore:Boolean(r.head);
+      r.loaded=true;r.detached=false;r.visited=++clock;
+      return true;
     }
     function count(r){
       const ids=new Set(r.rows.map(row=>row.id));for(const row of r.recent)ids.add(row.id);if(r.head)ids.add(r.head.id);return ids.size;
@@ -66,7 +85,7 @@
         const r=roles.get(keep);
         if(total>budget&&r?.loaded){
           const size=Math.max(1,r.rows.length-(total-budget));
-          if(focus===keep&&direction==='older'||r.detached){
+          if(focus===keep&&direction==='older'||r.detached&&direction!=='newer'){
             // Keep the cursor and old reading anchor together. The head stays available for chat previews.
             const room=budget-(total-count(r))-r.recent.length-(r.head?1:0);
             r.rows=r.rows.slice(0,Math.max(1,Math.min(size,room)));
@@ -179,7 +198,7 @@
       for(const record of records)hydrate(record);
       active=roles.has(focus)?focus:null;return flatten(active);
     }
-    return {clear,heads,read,valid,latest,prepend,around,flatten,needed,appendTail,readTail,merge,info,setActive,checkpoint,restore,hydrate,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
+    return {clear,heads,read,valid,latest,prepend,around,newer,followLatest,flatten,needed,appendTail,readTail,merge,info,setActive,checkpoint,restore,hydrate,get active(){return active;},rows:id=>roles.get(id)?.rows||[]};
   }
   const api={create};if(typeof module==='object')module.exports=api;else globalThis.PipiMessagePages=api;
 })();

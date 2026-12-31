@@ -4,6 +4,7 @@ import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import org.json.JSONException;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ public final class PhoneNotificationsJobService extends JobService {
             boolean retry=false;
             String serverOrigin = PhoneNotifications.origin(this);
             String sessionCookie = PhoneNotifications.sessionCookie(this, serverOrigin);
+            PowerManager.WakeLock lock = acquireWakeLock("pipi:notify-job", 75_000L);
             try {
                 if(FcmTransport.active(this)){
                     FcmTransport.checkRegistration(this,generation);
@@ -64,6 +66,7 @@ public final class PhoneNotificationsJobService extends JobService {
                     retry=params.getJobId()==PhoneNotifications.RECONNECT_JOB_ID;
                 }
             } finally {
+                releaseWakeLock(lock);
                 final String finalOrigin = serverOrigin;
                 final boolean retryRequested=retry;
                 new Handler(Looper.getMainLooper()).post(() -> {
@@ -74,6 +77,27 @@ public final class PhoneNotificationsJobService extends JobService {
         }, "pipi-notification-catch-up-"+params.getJobId());
         run.worker.start();
         return true;
+    }
+
+    private PowerManager.WakeLock acquireWakeLock(String tag, long timeoutMs) {
+        try {
+            PowerManager power = getSystemService(PowerManager.class);
+            if (power == null) return null;
+            PowerManager.WakeLock lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag);
+            lock.setReferenceCounted(false);
+            lock.acquire(timeoutMs);
+            return lock;
+        } catch (RuntimeException error) {
+            android.util.Log.w("PipiNotifications", "无法申请延迟检查唤醒锁", error);
+            return null;
+        }
+    }
+
+    private static void releaseWakeLock(PowerManager.WakeLock lock) {
+        if (lock == null) return;
+        try {
+            if (lock.isHeld()) lock.release();
+        } catch (RuntimeException ignored) {}
     }
 
     @Override public boolean onStopJob(JobParameters params) {

@@ -27,9 +27,10 @@ test('发现页的全局开关统一限制角色工具可见性与执行，重�
   f.mutate(s=>{s.roles[0].stickers=[{id:'one',name:'微笑',image:'data:image/png;base64,AA=='}];const K=require('../lib/engine/stickers.cjs');K.ensure(s)[K.key(s.roles[0].stickers[0].image)].status='ready';});
   const names=()=>R.tools(f.state(),f.state().roles[0]).map(tool=>tool.function.name);
   for(const name of Object.values(toggles))assert.ok(names().includes(name),name);
-  assert.ok(!names().includes('send_sticker'));
+  assert.ok(names().includes('search_stickers'));
+  assert.ok(names().includes('send_sticker'));
   f.mutate(s=>R.apply(s,'actions',{...Object.fromEntries(Object.keys(toggles).map(key=>[key,false])),allowStickers:false}));
-  for(const name of Object.values(toggles)){
+  for(const name of [...Object.values(toggles),'search_stickers','send_sticker']){
     assert.ok(!names().includes(name),name);
     await assert.rejects(R.executeTool(name,{},f.ctx(f.a)),/当前不可用/);
   }
@@ -170,17 +171,37 @@ test('朋友圈发布、点赞、评论保存，权限与可见范围约束有�
   await assert.rejects(A.execute('like_moment',{momentId:'mine'},f.ctx(f.b)),/不可见/);const post=await A.execute('post_moment',{text:'自己的朋友圈'},f.ctx(f.a));assert.equal(S.find(f.state().moments,post.momentId).authorId,f.a);
   f.state().roles[0].permissions.onlyChat=true;await assert.rejects(A.execute('post_moment',{text:'不应发布'},f.ctx(f.a)),/不可用/);
 });
-test('表情库按好友隔离，表情不占工具位，语音工具仅在配置后出现',async()=>{
+test('第 5 站：表情库按好友隔离，有就绪表情时提供 search_stickers/send_sticker，语音工具仅在配置后出现',async()=>{
   const f=fixture(),s=f.state(),K=require('../lib/engine/stickers.cjs');s.roles[0].stickers=[{id:'a-sticker',name:'开心',image:testImage}];s.roles[1].stickers=[{id:'b-sticker',name:'秘密',image:'OTHER_IMAGE'}];s.stickerSemantics={[K.key(testImage)]:{status:'ready',meaning:'开心',tags:['快乐'],usage:'庆祝'}};
-  const names=A.definitions(s,s.roles[0]).map(t=>t.function.name);assert.ok(!names.includes('send_sticker'));assert.ok(!names.includes('send_voice'));
+  const names=A.definitions(s,s.roles[0]).map(t=>t.function.name);assert.ok(names.includes('search_stickers'));assert.ok(names.includes('send_sticker'));assert.ok(!names.includes('send_voice'));
   assert.deepEqual(K.roleStickerThemes(s,s.roles[0]),['快乐']);
   s.settings.ai.assign.tts='missing-tts';assert.ok(!A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
   addVoiceModel(s);
   assert.ok(A.definitions(s,s.roles[0]).some(t=>t.function.name==='send_voice'));
-  assert.equal((await A.execute('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);const result=await A.execute('send_sticker',{mood_or_query:'庆祝'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,testImage);
+  assert.equal((await A.execute('send_sticker',{mood_or_query:'秘密'},f.ctx(f.a))).sent,false);
+  const searched=await A.execute('search_stickers',{query:'庆祝'},f.ctx(f.a));
+  assert.equal(searched.stickers.length,1);assert.equal(searched.stickers[0].stickerId,'a-sticker');
+  const result=await A.execute('send_sticker',{stickerId:'a-sticker'},f.ctx(f.a));assert.equal(S.find(f.state().messages,result.messageId).content,testImage);
 });
-test('未来事项只列出和修改自己的提醒，已取消动作不落盘',async()=>{
-  const f=fixture(),job=await A.execute('future_task',{action:'create',note:'将来喝水',userRequested:true,schedule:{type:'once',at:Date.now()+60000}},f.ctx(f.a));
+test('未来事项只列出和修改自己的提醒，已取消动作不落盘，并返回可读本地时间',async()=>{
+  const f=fixture();f.state().settings.timezone='Asia/Shanghai';
+  const due=Date.now()+120000;
+  const job=await A.execute('future_task',{action:'create',note:'将来喝水',userRequested:true,schedule:{type:'once',at:due}},f.ctx(f.a));
+  assert.equal(job.nextAt,due);
+  assert.match(job.nextAtText,/^\d{4}-\d{2}-\d{2} 星期[日一二三四五六] \d{2}:\d{2}（Asia\/Shanghai）$/);
+  assert.equal(Object.hasOwn(f.state().engine.jobs[0],'nextAtText'),false,'不污染存储的提醒记录');
+  const listed=await A.execute('future_task',{action:'list'},f.ctx(f.a));
+  assert.equal(listed.tasks[0].nextAt,due);assert.equal(listed.tasks[0].nextAtText,job.nextAtText);
+  const byId=await A.execute('future_task',{action:'list',id:job.id},f.ctx(f.a));
+  assert.equal(byId.nextAt,due);assert.equal(byId.nextAtText,job.nextAtText);
+  const due2=due+60000;
+  const edited=await A.execute('future_task',{action:'edit',id:job.id,schedule:{type:'once',at:due2}},f.ctx(f.a));
+  assert.equal(edited.nextAt,due2);assert.match(edited.nextAtText,/（Asia\/Shanghai）$/);
+  const Receipt=require('../lib/engine/tool-receipt.cjs');
+  const legacyReplay=Receipt.toolResultForModel('future_task',{id:job.id,note:'将来喝水',schedule:{type:'once',at:due2},nextAt:due2},{action:'create'},false,{timezone:'Asia/Shanghai'});
+  assert.equal(legacyReplay.nextAt,due2);assert.equal(legacyReplay.nextAtText,edited.nextAtText);
+  const nyReplay=Receipt.toolResultForModel('future_task',{id:job.id,note:'将来喝水',schedule:{type:'once',at:due2},nextAt:due2,nextAtText:edited.nextAtText},{action:'create'},false,{timezone:'America/New_York'});
+  assert.match(nyReplay.nextAtText,/（America\/New_York）$/);
   assert.equal((await A.execute('future_task',{action:'list'},f.ctx(f.b))).tasks.length,0);await assert.rejects(A.execute('future_task',{action:'delete',id:job.id},f.ctx(f.b)),/不存在/);
   const controller=new AbortController();controller.abort();await assert.rejects(A.execute('pat_user',{}, {...f.ctx(f.a),signal:controller.signal}),{name:'AbortError'});assert.equal(f.state().messages.length,0);
 });
@@ -276,20 +297,157 @@ test('表情一步按语义发送，跳过未标注、其他好友和最近用�
   assert.equal(new Set(ids).size,7);assert.ok(ids.every(id=>/^s[0-6]$/.test(id)));assert.equal(ids.at(-1),'s0');
   f.state().stickerSemantics={};assert.equal(f.state().messages.at(-1).meta.stickerSemantic.meaning,'开心庆祝');
 });
-test('表情改为单轮行内标签，公开工具不含 send_sticker/search_stickers，关闭开关后直接拒绝',async()=>{
-  const f=fixture(),s=f.state(),r=s.roles[0];r.stickers=[{id:'s',image:'IMG'}];
-  const K=require('../lib/engine/stickers.cjs');K.ensure(s);
-  assert.ok(!R.tools(s,r,{}).some(t=>t.function.name==='send_sticker'));
-  K.get(s,'IMG').status='ready';
-  K.get(s,'IMG').meaning='开心';
+test('第 5 站：表情升级为正规工具（search_stickers + send_sticker），支持先查后发、快捷直发、语义检索、无 60 秒冷却且关闭开关后拒绝',async()=>{
+  const f=fixture(),s=f.state(),r=s.roles[0],K=require('../lib/engine/stickers.cjs');
+  r.stickers=[{id:'s-happy',name:'开心',image:testImage}];
+  K.ensure(s);
+  assert.ok(!R.tools(s,r,{}).some(t=>['send_sticker','search_stickers'].includes(t.function.name)));
+  Object.assign(K.get(s,testImage),{status:'ready',meaning:'社死捂脸逃跑',tags:['社死','尴尬'],usage:'出糗时',description:'小熊钻桌底',visibleText:'让我消失'});
   const definitions=R.tools(s,r,{});
-  assert.ok(!definitions.some(t=>t.function.name==='send_sticker'));
-  assert.ok(!definitions.some(t=>t.function.name==='search_stickers'));
-  assert.deepEqual(K.roleStickerThemes(s,r),['开心']);
-  await assert.rejects(R.executeTool('search_stickers',{query:'开心'},f.ctx(r.id)),/不可用/);
-  await assert.rejects(R.executeTool('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
-  R.apply(s,'actions',{allowStickers:false});
-  await assert.rejects(A.execute('send_sticker',{mood_or_query:'开心'},f.ctx(r.id)),/不可用/);
+  assert.ok(definitions.some(t=>t.function.name==='search_stickers'));
+  assert.ok(definitions.some(t=>t.function.name==='send_sticker'));
+  assert.deepEqual(K.roleStickerThemes(s,r),['社死']);
+  // Browse & pagination
+  const browse=await R.executeTool('search_stickers',{},f.ctx(r.id));
+  assert.equal(browse.total,1);assert.equal(browse.stickers[0].stickerId,'s-happy');assert.equal(browse.stickers[0].visibleText,'让我消失');
+  // Semantic paraphrase via embedding model
+  s.settings.ai.sources.push({id:'emb-s',baseUrl:'https://isolated.example/v1',key:'k'});
+  s.settings.ai.models.push({id:'emb-m',sourceId:'emb-s',kind:'embedding',model:'emb'});
+  s.settings.ai.assign.embedding='emb-m';
+  let embedCalls=0;
+  const mockEmbed=async(_s,inputs)=>{embedCalls++;return inputs.map(t=>t.includes('地缝')||t.includes('社死')?[1,0]:[0,1]);};
+  const sem=await R.executeTool('search_stickers',{query:'尴尬得想找地缝钻进去'},{...f.ctx(r.id),modelApi:{embed:mockEmbed}});
+  assert.equal(sem.stickers.length,1);assert.equal(sem.stickers[0].stickerId,'s-happy');
+  // Second search hits cached sticker vector (only query embedded)
+  const callsAfterFirst=embedCalls;
+  await R.executeTool('search_stickers',{query:'地缝'},{...f.ctx(r.id),modelApi:{embed:mockEmbed}});
+  assert.equal(embedCalls,callsAfterFirst+1);
+  // Exact send + repeat within 60s without cooldown block
+  const sent1=await R.executeTool('send_sticker',{stickerId:'s-happy'},f.ctx(r.id));
+  const sent2=await R.executeTool('send_sticker',{mood_or_query:'社死'},f.ctx(r.id));
+  assert.ok(sent1.messageId);assert.ok(sent2.messageId);assert.notEqual(sent1.messageId,sent2.messageId);
+  assert.equal(sent1.stickerId,'s-happy');assert.equal(sent1.meaning,'社死捂脸逃跑');
+  // Missing sticker returns availableThemes
+  const miss=await R.executeTool('send_sticker',{stickerId:'nonexistent'},f.ctx(r.id));
+  assert.equal(miss.sent,false);assert.deepEqual(miss.availableThemes,['社死']);
+  // Empty arguments rejected
+  await assert.rejects(R.executeTool('send_sticker',{},f.ctx(r.id)),{code:'TOOL_ARGUMENT_INVALID'});
+  // Embedding error falls back cleanly to lexical search; user abort propagates
+  const fallback=await R.executeTool('search_stickers',{query:'社死'},{...f.ctx(r.id),modelApi:{embed:async()=>{throw new Error('upstream down');}}});
+  assert.equal(fallback.stickers.length,1);assert.equal(fallback.stickers[0].stickerId,'s-happy');
+  const ac=new AbortController();ac.abort();
+  await assert.rejects(R.executeTool('search_stickers',{query:'地缝'},{...f.ctx(r.id),signal:ac.signal,modelApi:{embed:mockEmbed}}),{name:'AbortError'});
+  // Browse pagination across 10 stickers
+  f.mutate(st=>{
+    const role=st.roles[0];
+    for(let i=1;i<=9;i++){
+      const img='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([100+i])]).toString('base64');
+      role.stickers.push({id:'page-'+i,name:'图'+i,image:img});
+      st.stickerSemantics[K.key(img)]={status:'ready',meaning:'图'+i,tags:['日常'],usage:'',description:'',visibleText:''};
+    }
+  });
+  const p1=await R.executeTool('search_stickers',{},f.ctx(r.id));
+  assert.equal(p1.total,10);assert.equal(p1.stickers.length,8);assert.equal(p1.nextOffset,8);
+  const p2=await R.executeTool('search_stickers',{offset:p1.nextOffset},f.ctx(r.id));
+  assert.equal(p2.stickers.length,2);assert.equal(p2.nextOffset,undefined);
+  // Disabled switch blocks both tools
+  f.mutate(st=>R.apply(st,'actions',{allowStickers:false}));
+  assert.ok(!R.tools(f.state(),f.state().roles[0],{}).some(t=>['send_sticker','search_stickers'].includes(t.function.name)));
+  await assert.rejects(R.executeTool('search_stickers',{query:'社死'},f.ctx(r.id)),/不可用/);
+  await assert.rejects(R.executeTool('send_sticker',{mood_or_query:'社死'},f.ctx(r.id)),/不可用/);
+});
+
+test('第 5 站复审回归：否定情绪贴图可命中难过查询、不可读文件不进 availableThemes、effectiveSources/extraBody 生效且空标注不污染向量批',async()=>{
+  const f=fixture(),K=require('../lib/engine/stickers.cjs');
+  const imgSad='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([201])]).toString('base64');
+  const imgHappy='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([202])]).toString('base64');
+  const imgBlank='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([203])]).toString('base64');
+  const imgEmoji='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([204])]).toString('base64');
+  const imgCalm='data:image/png;base64,'+Buffer.concat([Buffer.from(testImage.split(',')[1],'base64'),Buffer.from([205])]).toString('base64');
+  const gone='/api/media/'+'f'.repeat(64)+'.png';
+  f.mutate(st=>{
+    const role=st.roles[0];
+    role.stickers=[
+      {id:'sad',name:'不开心',image:imgSad},
+      {id:'happy',name:'开心',image:imgHappy},
+      {id:'calm',name:'不生气',image:imgCalm},
+      {id:'blank',name:'',image:imgBlank},
+      {id:'emoji',name:'😂',image:imgEmoji},
+      {id:'missing-file',name:'失效',image:gone}
+    ];
+    st.stickerSemantics={
+      [K.key(imgSad)]:{status:'ready',meaning:'不开心',tags:['不开心','委屈','难过'],usage:'低落时',description:'垂头丧气',visibleText:''},
+      [K.key(imgHappy)]:{status:'ready',meaning:'开心，大笑',tags:['开心'],usage:'庆祝',description:'欢呼',visibleText:''},
+      [K.key(imgCalm)]:{status:'ready',meaning:'不生气',tags:['别生气'],usage:'消气',description:'顺毛',visibleText:'^_^'},
+      [K.key(imgBlank)]:{status:'ready',meaning:'',usage:'',description:'',visibleText:''},
+      [K.key(imgEmoji)]:{status:'ready',meaning:'笑哭',tags:['😂'],usage:'搞笑',description:'笑出眼泪',visibleText:'😂'},
+      [K.key(gone)]:{status:'ready',meaning:'幽灵表情',tags:['幽灵主题'],usage:'',description:'',visibleText:''}
+    };
+  });
+  const roleId=f.state().roles[0].id;
+  // Symmetric polarity checks: "难过"/"我不开心" -> sad (not happy); "开心"/"高兴" -> happy (not sad); "生气"/"愤怒" -> [] (not calm); "别生气" -> calm
+  const sadBySad=await R.executeTool('search_stickers',{query:'难过'},f.ctx(roleId));
+  assert.deepEqual(sadBySad.stickers.map(x=>x.stickerId),['sad']);
+  const sadByNeg=await R.executeTool('search_stickers',{query:'我不开心'},f.ctx(roleId));
+  assert.deepEqual(sadByNeg.stickers.map(x=>x.stickerId),['sad']);
+  const happyByPos=await R.executeTool('search_stickers',{query:'开心'},f.ctx(roleId));
+  assert.deepEqual(happyByPos.stickers.map(x=>x.stickerId),['happy']);
+  const happyBySyn=await R.executeTool('search_stickers',{query:'高兴'},f.ctx(roleId));
+  assert.equal(happyBySyn.stickers.some(x=>x.stickerId==='sad'),false);
+  const angryHit=await R.executeTool('search_stickers',{query:'生气'},f.ctx(roleId));
+  assert.deepEqual(angryHit.stickers,[]);
+  const furiousHit=await R.executeTool('search_stickers',{query:'愤怒'},f.ctx(roleId));
+  assert.deepEqual(furiousHit.stickers,[]);
+  const calmHit=await R.executeTool('search_stickers',{query:'别生气'},f.ctx(roleId));
+  assert.deepEqual(calmHit.stickers.map(x=>x.stickerId),['calm']);
+  // Emoji & kaomoji lexical queries work; plain punctuation must not match arbitrary stickers
+  const emojiHit=await R.executeTool('search_stickers',{query:'😂'},f.ctx(roleId));
+  assert.deepEqual(emojiHit.stickers.map(x=>x.stickerId),['emoji']);
+  const kaomojiHit=await R.executeTool('search_stickers',{query:'^_^'},f.ctx(roleId));
+  assert.deepEqual(kaomojiHit.stickers.map(x=>x.stickerId),['calm']);
+  const punctHit=await R.executeTool('search_stickers',{query:'，'},f.ctx(roleId));
+  assert.deepEqual(punctHit.stickers,[]);
+  // Missing media file must NOT leak into availableThemes on miss
+  const miss=await R.executeTool('send_sticker',{mood_or_query:'完全无关的冷门词'},f.ctx(roleId));
+  assert.equal(miss.sent,false);
+  assert.ok(!miss.availableThemes.includes('幽灵主题'));
+  // Malformed missing semantic.tags must not throw when sending blank sticker by explicit ID
+  const blankSent=await R.executeTool('send_sticker',{stickerId:'blank'},f.ctx(roleId));
+  assert.ok(blankSent.messageId);
+  // Direct A.execute rejects float offset
+  await assert.rejects(A.execute('search_stickers',{offset:1.5},f.ctx(roleId)),/格式无效/);
+  // Unconfigured embedding key (empty key) must NOT invoke modelApi.embed
+  let embedBatches=[];
+  const spyEmbed=async(_s,inputs)=>{embedBatches.push(inputs);return inputs.map(()=>[1,0]);};
+  f.mutate(st=>{
+    st.settings.ai.sources.push({id:'emb-nokey',baseUrl:'https://isolated.example/v1',key:''});
+    st.settings.ai.models.push({id:'emb-nokey-m',sourceId:'emb-nokey',kind:'embedding',model:'e1'});
+    st.settings.ai.assign.embedding='emb-nokey-m';
+  });
+  await R.executeTool('search_stickers',{query:'低落'},{...f.ctx(roleId),modelApi:{embed:spyEmbed}});
+  assert.equal(embedBatches.length,0);
+  // Configured embedding skips empty semanticDocument & invalidates cache on extraBody.dimensions change
+  f.mutate(st=>{
+    st.settings.ai.sources.push({id:'emb-ok',baseUrl:'https://isolated.example/v1',key:'k1'});
+    st.settings.ai.models.push({id:'emb-ok-m',sourceId:'emb-ok',kind:'embedding',model:'e1',extraBody:{dimensions:2}});
+    st.settings.ai.assign.embedding='emb-ok-m';
+  });
+  await R.executeTool('search_stickers',{query:'低落'},{...f.ctx(roleId),modelApi:{embed:spyEmbed}});
+  assert.ok(embedBatches.length>=2);
+  assert.ok(embedBatches[0].every(text=>text.length>0),'empty semanticDocument must not enter embed batch');
+  const beforeDimChange=embedBatches.length;
+  f.mutate(st=>{st.settings.ai.models.find(m=>m.id==='emb-ok-m').extraBody={dimensions:3};});
+  const unitEmbed3=async(_s,inputs)=>{embedBatches.push(inputs);return inputs.map(()=>[1,0,0]);};
+  await R.executeTool('search_stickers',{query:'低落'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
+  assert.ok(embedBatches.length>=beforeDimChange+2,'changing extraBody.dimensions must bust sticker vector cache');
+  // Even with cosine similarity 1.0, polarity guard must block negated/opposed emotions symmetrically
+  const semHappy=await R.executeTool('search_stickers',{query:'开心'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
+  assert.equal(semHappy.stickers.some(x=>x.stickerId==='sad'),false);
+  const semAngry=await R.executeTool('search_stickers',{query:'生气'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
+  assert.equal(semAngry.stickers.some(x=>x.stickerId==='calm'),false);
+  const semSad=await R.executeTool('search_stickers',{query:'难过'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
+  assert.equal(semSad.stickers.some(x=>x.stickerId==='happy'),false);
+  assert.equal(semSad.stickers.some(x=>x.stickerId==='sad'),true);
 });
 
 test('普通画图不带自拍素材，编辑只用可信本轮素材与提炼的描述',async()=>{

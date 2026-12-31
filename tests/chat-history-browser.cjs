@@ -22,7 +22,7 @@ async function run(){
   assert.equal(setup.status,200);await setup.arrayBuffer();
   const cookie=setup.headers.get('set-cookie').split(';')[0],split=cookie.indexOf('=');
   const driver=require((old?process.env.PIPI_BROWSER_DRIVER:process.env.PIPI_PLAYWRIGHT_MODULE)||(old?'puppeteer-core':'playwright'));
-  const browser=await (old?driver:driver[engine]).launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
+  const browser=await (old?driver:driver[engine]).launch({headless:true,...(engine==='webkit'?{}:{executablePath:process.env.PIPI_BROWSER_EXECUTABLE})});
   const page=await browser.newPage(); page.setDefaultTimeout(20000);
   try{
     const sessionCookie={url:origin,name:cookie.slice(0,split),value:cookie.slice(split+1)};
@@ -93,9 +93,18 @@ async function run(){
     await page.evaluate(()=>Pipi.showView('chats'));await page.reload();
     await wait(()=>document.querySelectorAll('[data-open-chat]').length===5&&!Pipi.isReadOnly());
     await openChat();await wait(()=>!!document.querySelector('[data-chat-older]'));
-    let pages=1,maxDelta=0,olderRequests=0;
+    let pages=1,maxDelta=0,olderRequests=0,throttled=0,interrupted=0;
+    const pageResponses=[],cancelled=new Set();
+    page.on('requestfailed',request=>{
+      const url=new URL(request.url());
+      if(url.pathname==='/api/messages'&&/abort|cancel/i.test(request.failure()?.errorText||''))cancelled.add(request);
+    });
+    page.on('response',response=>{
+      const url=new URL(response.url());
+      if(url.pathname==='/api/messages')pageResponses.push({id:url.searchParams.get('beforeId'),status:response.status(),request:response.request()});
+    });
     while(!await page.$('[data-message="history-5"]')) {
-      const requestStart=paths.length;
+      const requestStart=paths.length,responseStart=pageResponses.length;
       const anchor=await page.evaluate(async id=>{
         const list=document.getElementById('chat-messages'),first=list.querySelector('[data-message]');
         first.scrollIntoView({block:'start'});await new Promise(r=>requestAnimationFrame(r));
@@ -107,8 +116,15 @@ async function run(){
       },role);
       await wait(id=>{const list=document.getElementById('chat-messages');return list.querySelector('[data-message]')?.dataset.message!==id&&!list.querySelector('[aria-busy=true]');},anchor.id);
       const requests=paths.slice(requestStart).map(p=>new URL(p,origin)).filter(url=>url.pathname==='/api/messages');
-      assert.deepEqual(requests.map(url=>url.searchParams.get('beforeId')),anchor.fetch?[anchor.id]:[],'fetch only at the oldest loaded row');
-      olderRequests+=requests.length;
+      // Headers may arrive before a network-change event aborts the body.
+      // Count only completed responses, and still reject duplicate successful reads.
+      const batch=pageResponses.slice(responseStart);
+      const replies=batch.filter(row=>!cancelled.has(row.request));
+      interrupted+=batch.length-replies.length;
+      assert.ok(requests.every(url=>anchor.fetch&&url.searchParams.get('beforeId')===anchor.id),'fetch only at the oldest loaded row');
+      assert.ok(replies.every(row=>row.status===200||row.status===429),'unexpected history response');
+      assert.deepEqual(replies.filter(r=>r.status===200).map(r=>r.id),anchor.fetch?[anchor.id]:[],'read each cursor exactly once');
+      olderRequests+=requests.length;throttled+=replies.filter(row=>row.status===429).length;
       const delta=await page.evaluate(({id,top})=>{const n=document.querySelector('[data-message="'+id+'"]');return n?Math.abs(n.getBoundingClientRect().top-top):null;},anchor);
       assert.notEqual(delta,null,'previous first row retained');maxDelta=Math.max(maxDelta,delta);
       assert.ok(delta<=3,'reading anchor drift '+delta+'px');assert.ok(++pages<=100);
@@ -116,7 +132,7 @@ async function run(){
 
     assert.ok(pages>=40);assert.equal(await page.$('[data-chat-older]'),null);
     assert.ok(await page.evaluate(()=>document.querySelectorAll('#chat-messages [data-message]').length<=120));
-    console.log('PASS',engine,'oldest of 4000',pages,'windows,',olderRequests,'older requests; max anchor change',maxDelta,'px');
+    console.log('PASS',engine,'oldest of 4000',pages,'windows,',olderRequests,'older requests,',throttled,'rate limited,',interrupted,'bodies interrupted; max anchor change',maxDelta,'px');
     // Only the advertised features are changed. Every message request still reaches the real server.
     const omitFeatures=()=>{
       const fetchOriginal=window.fetch;

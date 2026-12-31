@@ -206,6 +206,32 @@ public final class PhoneNotificationsServiceTest {
             PhoneNotifications.cookie+="; __cf_bm=old";PhoneNotificationsService service=start();
             try{PhoneNotifications.cookie="pipi_session="+"a".repeat(64)+"; __cf_bm=new";service.onStartCommand(new Intent(),0,2);check(PhoneNotifications.connections.get()==1&&PhoneNotifications.syncs.get()==1,"proxy refresh replaced the live connection");PhoneNotifications.cookie="pipi_session="+"b".repeat(64)+"; __cf_bm=new";service.onStartCommand(new Intent(),0,3);until(()->PhoneNotifications.connections.get()==2);check(PhoneNotifications.maxOpen.get()==1,"new login overlapped the old connection");}finally{destroy(service);}
         });
+        test("active stream returns START_STICKY, stop returns START_NOT_STICKY, WakeLocks never leak, and continuous failures do not reset reconnect job",()->{
+            PhoneNotificationsService service=new PhoneNotificationsService();service.onCreate();
+            try{
+                int startResult=service.onStartCommand(new Intent(),0,1);
+                check(startResult==android.app.Service.START_STICKY,"active stream must return START_STICKY");
+                until(()->PhoneNotifications.open.get()==1);
+                check(android.os.PowerManager.instance.acquires.get()>=1&&android.os.PowerManager.instance.active.get()==0,"connect WakeLock must be released before SSE idle wait");
+                int dupResult=service.onStartCommand(new Intent(),0,2);
+                check(dupResult==android.app.Service.START_STICKY,"duplicate active start must return START_STICKY");
+                service.onTaskRemoved(new Intent());
+                check(PhoneNotifications.reconnectSchedules.get()>=1,"onTaskRemoved must schedule catch-up reconnect");
+                int stopResult=service.onStartCommand(new Intent().setAction("stop"),0,3);
+                check(stopResult==android.app.Service.START_NOT_STICKY,"stop action must return START_NOT_STICKY");
+            }finally{destroy(service);}
+            PhoneNotifications.reset();
+            PhoneNotifications.synchronization=(generation,check)->{throw new java.io.IOException("down");};
+            PhoneNotificationsService failing=new PhoneNotificationsService();failing.onCreate();
+            try{
+                failing.onStartCommand(new Intent(),0,1);
+                until(()->PhoneNotifications.reconnectSchedules.get()==1);
+                check(android.os.PowerManager.instance.active.get()==0,"failed connect must release WakeLock");
+                PhoneNotificationsService.nudgeReconnect();
+                Thread.sleep(60);
+                check(PhoneNotifications.reconnectSchedules.get()==1,"continuous I/O failures must not reset RECONNECT_JOB_ID timer");
+            }finally{destroy(failing);}
+        });
         System.out.println("PASS notification service handover: "+passed+" controlled lifecycle cases");
     }
 }

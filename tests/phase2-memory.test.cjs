@@ -73,6 +73,29 @@ test('并行的手动和自动提炼按已完成批次推进，慢结果不能�
   assert.match(f.profile(),/陶艺/);assert.doesNotMatch(f.profile(),/绘画/);
 });
 
+for(const disk of [false,true])test('整理聊天时能参考排在前 60 张以外的相关旧卡，不增加检索请求 disk='+disk,async t=>{
+  const f=fixture(t,disk);
+  for(let i=0;i<65;i++)f.save('旅行相册第'+i+'页',{importance:.8});
+  const old=f.save('周六下午三点在银杏书店门口见。',{importance:.5,createdAt:Date.parse('2026-10-01T01:00:00Z')});
+  const hidden=f.save('银杏书店已归档的地址');Store.setCardStatus(f.dir,f.s,f.a,hidden.id,{status:'archived'});
+  Store.upsertCard(f.dir,f.s,f.b,{content:'银杏书店另一位好友的卡片'});
+  const line='银杏书店那次见面，换到下午四点吧。';
+  f.user(line);
+  Object.assign(f.s.settings.ai.assign,{embedding:'unused',rerank:'unused'});
+  const calls=[];let prompt;
+  await f.extract([],[],{
+    async call(s,r){calls.push(r.usagePurpose);prompt=r.messages.at(-1).content;return {message:{content:'{"memories":[]}'}}},
+    async embed(){calls.push('embed')},async rerank(){calls.push('rerank')}
+  });
+  const [prior,recent]=prompt.split('近期对话：');
+  assert.equal((prior.match(/^- /gm)||[]).length,25);
+  assert.match(prior,/记录于 .*?\] 周六下午三点在银杏书店门口见。/);
+  assert.doesNotMatch(prompt,/已归档的地址|另一位好友的卡片/);
+  assert.ok(recent.includes(line));assert.deepEqual(calls,['memory']);
+  assert.equal(f.active().length,66);
+  assert.equal(Store.getCard(f.dir,f.s,f.a,old.id).accessCount,0);
+});
+
 test('等待嵌入或重排期间撤回消息，缓存来源不能越过异步边界',async t=>{
   for(const phase of ['embedding','rerank'])await t.test(phase,async t=>{
     const f=fixture(t),row=f.user('紫阳花'),source={role_id:f.a,kind:'text'};

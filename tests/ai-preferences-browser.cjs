@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 const {chromium,webkit}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
-const {sampleState}=require('../scripts/sample-data.cjs'),activation=require('./fixtures/waterdrop-activation.cjs');
+const {sampleState}=require('../scripts/sample-data.cjs'),activation=require('./fixtures/skin-activation.cjs');
 const state=require('../lib/state.cjs'),{createApp}=require('../server.cjs');
 const agents={
   android:'Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',
@@ -17,7 +17,7 @@ async function check(browser,kind,skin,width){
     const initial=sampleState(),role=initial.roles[0];
     initial.messages=[];initial.emojiRecents=[];
     ['周末去看花吗？','好呀，几点出发？','下午三点吧。刚看了预报，记得带把伞。','好，我再带点吃的。','那我负责带饮料。'].forEach((t,i)=>state.message(initial,role,i%2===1?'user':'assistant',t));
-    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey});
+    app=createApp({host:'127.0.0.1',port:0,dataDir:dir,initialState:()=>initial,mediaTimers:false,providerUrlAllowlist:[],waterdropPublicKey:activation.publicKey,moonPublicKey:activation.moonPublicKey});
     const {port}=await app.listen(),origin='http://127.0.0.1:'+port;
     context=await browser.newContext({userAgent:agents[kind],viewport:{width,height:width===320?640:844},deviceScaleFactor:2,
       isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -58,11 +58,31 @@ async function check(browser,kind,skin,width){
     assert.ok(await page.locator(form).evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.evaluate(id=>Pipi.showView('chat',id),role.id);
     await page.locator('#view #compose-text').waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.skin),skin);
+    const bar=page.locator('#view > .topbar'),idle=await bar.boundingBox();
     await page.evaluate(id=>PipiEngine.setChatProgress({roleId:id,canCancel:true,phase:'model',startedAt:Date.now()-9000}),role.id);
-    const stop=page.locator('#view [data-chat-cancel]');await stop.waitFor();assert.equal(await stop.innerText(),'取消');
-    const header=page.locator('#view .chat-retry-status');
-    const covers=await header.evaluate(el=>{const b=el.querySelector('button').getBoundingClientRect();return Boolean(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('[data-chat-cancel]'));});
-    assert.ok(covers);assert.deepEqual(sends,[]);assert.deepEqual(errors,[]);
+    const stop=bar.locator('[data-chat-cancel]');await stop.waitFor();
+    assert.match(await stop.innerText(),/^停止生成\s*· \d+秒$/);
+    assert.equal((await bar.boundingBox()).height,idle.height,'生成进度不应把聊天内容往下推');
+    const checks=await bar.evaluate(el=>{
+      const btn=el.querySelector('[data-chat-cancel]'),b=btn.getBoundingClientRect();
+      const title=el.querySelector('[data-chat-title]'),label=el.querySelector('[data-chat-progress-text]'),clock=btn.querySelector('[data-chat-elapsed]');
+      const center=r=>r.left+r.width/2,aligned=r=>Math.abs(center(r)-center(el.getBoundingClientRect()))<1;
+      const caption=document.createRange();caption.selectNodeContents(title);
+      const hits=[1,b.height/2,b.height-1].map(y=>document.elementFromPoint(b.x+b.width/2,b.y+y)?.closest('[data-chat-cancel]')===btn);
+      return {tap:b.width>=44&&b.height>=44&&hits.every(Boolean),
+        centered:aligned(b)&&aligned(title.getBoundingClientRect()),
+        twoLines:caption.getBoundingClientRect().bottom<=clock.getBoundingClientRect().top+1,
+        readable:btn.clientWidth>=btn.scrollWidth&&label.hidden&&!el.innerText.includes('正在生成回复')};
+    });
+    assert.deepEqual(checks,{tap:true,centered:true,twoLines:true,readable:true},JSON.stringify({kind,skin,width,checks,button:await stop.boundingBox()}));
+    await page.evaluate(id=>PipiEngine.setChatProgress({roleId:id,canCancel:false,phase:'media',operation:'image',startedAt:Date.now()-9000}),role.id);
+    assert.equal(await stop.isVisible(),false);
+    assert.match(await bar.innerText(),/正在生成图片 · \d+秒/);
+    assert.equal((await bar.boundingBox()).height,idle.height);
+    await page.evaluate(id=>PipiEngine.setChatProgress({roleId:id,phase:null}),role.id);
+    assert.equal(await stop.isVisible(),false);assert.equal((await bar.boundingBox()).height,idle.height);
+    assert.deepEqual(sends,[]);assert.deepEqual(errors,[]);
     console.log('PASS',kind,skin,width);
   }finally{
     await context?.close();await app?.close();
@@ -73,7 +93,7 @@ async function check(browser,kind,skin,width){
 (async()=>{
   for(const kind of process.argv.length>2?process.argv.slice(2):Object.keys(agents)){
     const browser=kind==='ios'?await webkit.launch():await chromium.launch({executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
-    try{for(const skin of ['classic','waterdrop'])for(const width of [320,390])await check(browser,kind,skin,width);}
+    try{for(const skin of ['classic','waterdrop','moon'])for(const width of [320,390])await check(browser,kind,skin,width);}
     finally{await browser.close();}
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});

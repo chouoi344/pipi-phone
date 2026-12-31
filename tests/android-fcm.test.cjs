@@ -65,7 +65,7 @@ test('official OAuth JWT is signed, token is cached, and committed messages prod
   assert.equal(claims.exp-claims.iat,3600);
   assert.equal(crypto.verify('RSA-SHA256',Buffer.from(head+'.'+body),keys.publicKey,Buffer.from(signature,'base64url')),true);
   const sent=JSON.parse(f.requests[1].options.body).message;
-  assert.deepEqual(sent.notification,{title:'屁屁机',body:'收到好友新消息'});
+  assert.deepEqual(sent.notification,{title:'屁屁机',body:'你收到了一条新消息'});
   assert.deepEqual(sent.data,{roleId:message.roleId,notificationOrigin:'https://isolated.example',appSessionScope:'scope-session-a'});
   assert.equal(sent.android.notification.tag,'chat:'+message.roleId);
   assert.equal(sent.android.notification.channel_id,'pipi_chat_messages_v2');

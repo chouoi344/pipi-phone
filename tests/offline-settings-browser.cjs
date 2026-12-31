@@ -3,6 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http'),{createHash}=require('node:crypto');
 const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright'),S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs'),{createApp}=require('../server.cjs'),activation=require('./fixtures/skin-activation.cjs');
 const Pipeline=require('../lib/engine/pipeline.cjs');
+const {Transform}=require('node:stream');
 const out=process.env.PIPI_OFFLINE_OUTPUT||path.resolve(__dirname,'../test-results/offline-settings'),results=[];
 const hash=()=>createHash('sha256').update(fs.readFileSync(require.resolve('../public/app.js'))).digest('hex');
 async function scenario(browser,width,skin){
@@ -20,7 +21,7 @@ async function scenario(browser,width,skin){
     roleIds=state.roles.map(role=>role.id);return state;
   }});await app.listen();
   proxy=http.createServer(async(req,res)=>{
-   const chunks=[];for await(const chunk of req)chunks.push(chunk);const bytes=Buffer.concat(chunks),chat=req.method==='POST'&&req.url==='/api/chat',mode=chat?control.mode:'normal';
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);const bytes=Buffer.concat(chunks),chat=req.method==='POST'&&req.url==='/api/chat/send',mode=chat?control.mode:'normal';
    if(chat){
     requests.push(JSON.parse(bytes));
     if(mode==='normal'&&control.gate){control.release();control.gate=null;}
@@ -36,7 +37,15 @@ async function scenario(browser,width,skin){
       else{res.writeHead(400,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'回执未送达'}));}
      });return;
     }
-    res.writeHead(response.statusCode,response.headers);response.pipe(res);res.on('close',()=>response.destroy());
+    res.writeHead(response.statusCode,response.headers);
+    // Both push and polling can confirm a send. Delay both in the lost
+    // receipt case until the user clicks retry. Do not discard live events.
+    const body=/^\/api\/(?:sse|events)(?:\?|$)/.test(req.url)
+     ?response.pipe(new Transform({transform(chunk,_encoding,done){
+       if(control.gate)control.gate.then(()=>done(null,chunk));
+       else done(null,chunk);
+      }})):response;
+    body.pipe(res);res.on('close',()=>{body.destroy();response.destroy();});
    });next.on('error',error=>{if(!res.headersSent){res.writeHead(502,{'Content-Type':'application/json'});res.end(JSON.stringify({error:error.message}));}else res.destroy();});res.on('close',()=>next.destroy());next.end(bytes);
   });await new Promise(resolve=>proxy.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+proxy.address().port;
   context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr});page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',error=>errors.push(error.message));
@@ -51,7 +60,10 @@ async function scenario(browser,width,skin){
   await check('web hides native-only settings; declared native bridge reads and writes the real preference shape',async()=>{
    await show(page,'settings');assert.equal(await page.locator('[data-action=android-keepalive]').count(),0);
    await page.evaluate(()=>{window.PipiAndroidPage=PipiPageState;window.__pipiKeepalive=true;const token=document.createElement('meta');token.name='pipi-recording';token.content='fixture-native-token';document.head.append(token);window.__nativeCalls=[];window.__nativePreview=false;window.__nativeChannelReady=false;window.__nativeChannelSupported=true;window.__nativeLegacyInfo=false;window.prompt=(message,raw)=>{if(!message.startsWith('pipi-keepalive:'))return '';const command=JSON.parse(raw);__nativeCalls.push(command);if(command.action==='preview')__nativePreview=command.enabled;if(command.action==='open')return JSON.stringify({ok:true,opened:true,route:command.step==='notification_channel'?(__nativeChannelSupported?'好友消息通知设置':'应用通知设置'):'系统设置'});return JSON.stringify({ok:true,...(!__nativeLegacyInfo?{channelReady:__nativeChannelReady,notificationChannelSupported:__nativeChannelSupported}:{}),brand:'小米 / HyperOS',manufacturer:'Xiaomi',batteryExempt:false,previewEnabled:__nativePreview,steps:['battery','autostart','background'].map((id,index)=>({id,title:(index+1)+'. '+['允许后台运行','允许自动启动','清理时保留屁屁机'][index],detail:['电池优化中允许屁屁机。','在手机管家中允许屁屁机自启动。','在最近任务中锁定屁屁机。'][index]}))});};Pipi.refresh();});
-   await page.locator('[data-action=android-keepalive]').click();await page.locator('#view .keepalive-help summary').click();await page.locator('.keepalive-step').first().waitFor();assert.equal(await page.locator('.keepalive-step').count(),3);const preview=page.locator('[data-keepalive-preview]');assert.equal(await preview.isChecked(),false);const switchRect=await preview.boundingBox();assert.ok(switchRect.width>=40&&switchRect.height>=24,'the existing switch keeps its actual control dimensions');await preview.check();assert.equal(await page.evaluate(()=>__nativePreview),true);await preview.uncheck();assert.equal(await page.evaluate(()=>__nativePreview),false);for(const step of ['battery','autostart','background'])await page.locator('[data-keepalive-step='+step+']').click();await shot('keepalive-lite');const calls=await page.evaluate(()=>__nativeCalls);assert.deepEqual(calls.filter(row=>row.action==='open').map(row=>row.step),['battery','autostart','background']);return {bridge:'simulated native, actual UI',steps:3,previewDefault:false,previewRoundtrip:true,switchSize:{width:switchRect.width,height:switchRect.height}};
+   await page.locator('[data-action=android-keepalive]').click();
+   const help=page.locator('#view .keepalive-help');
+   if(!await help.evaluate(d=>d.open))await help.locator('summary').click();
+   await page.locator('.keepalive-step').first().waitFor();assert.equal(await page.locator('.keepalive-step').count(),3);const preview=page.locator('[data-keepalive-preview]');assert.equal(await preview.isChecked(),false);const switchRect=await preview.boundingBox();assert.ok(switchRect.width>=40&&switchRect.height>=24,'the existing switch keeps its actual control dimensions');await preview.check();assert.equal(await page.evaluate(()=>__nativePreview),true);await preview.uncheck();assert.equal(await page.evaluate(()=>__nativePreview),false);for(const step of ['battery','autostart','background'])await page.locator('[data-keepalive-step='+step+']').click();await shot('keepalive-lite');const calls=await page.evaluate(()=>__nativeCalls);assert.deepEqual(calls.filter(row=>row.action==='open').map(row=>row.step),['battery','autostart','background']);return {bridge:'simulated native, actual UI',steps:3,previewDefault:false,previewRoundtrip:true,switchSize:{width:switchRect.width,height:switchRect.height}};
   });
   await check('independent channel guide keeps the original three steps, opens channel settings and supports older native payloads',async()=>{
    const channel=page.locator('[data-keepalive-channel]'),button=page.locator('[data-keepalive-step=notification_channel]');
@@ -130,27 +142,34 @@ async function scenario(browser,width,skin){
   });
   if(process.env.PIPI_OFFLINE_SETTINGS_SHOTS_ONLY==='1'){assert.deepEqual(errors,[]);assert.equal(hash(),sourceSha);results.push({skin,width,height,dpr,glass:'lite',sourceSha,shotsOnly:true,checks,requests,errors});return;}
   await show(page,'chat',roleIds[0]);await page.evaluate(async()=>{await PipiStateSync.client.persist();await PipiPageState.flush();});await context.setOffline(true);await page.locator('.offline-banner').waitFor();
-  await check('offline phone keeps each draft and sends only when the user clicks after reconnecting',async()=>{
+  await check('after an offline reload only the submitted message resumes, the other chat keeps its draft',async()=>{
    const editor=page.locator('#view #compose-text');
    await editor.fill('甲离线保存');
-   await page.locator('#view #compose-form [type=submit]').evaluate(button=>button.click());
-   await page.locator('#view [data-failed-send]').waitFor();
+   await page.locator('#view #compose-form [type=submit]').click();
+   const queued=page.locator('#view [data-pending-id]').filter({hasText:'甲离线保存'});
+   await queued.waitFor();
+   const id=await queued.getAttribute('data-pending-id');
+   assert.ok(id);
    assert.equal(await editor.innerText(),'');assert.equal(requests.length,0);
    await show(page,'chat',roleIds[1]);await editor.fill('乙离线保存');
    await page.evaluate(()=>PipiPageState.flush());
    await page.reload({waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>window.Pipi?.getState()?.roles.length===2&&Pipi.isReadOnly());
    await show(page,'chat',roleIds[0]);assert.equal(await editor.innerText(),'');
-   await page.locator('#view [data-failed-send]').waitFor();
-   assert.match(await page.locator('#view .delivery-error').innerText(),/甲离线保存/);
+   await queued.waitFor();
+   assert.equal(await queued.getAttribute('data-pending-id'),id);
    await show(page,'chat',roleIds[1]);assert.equal(await editor.innerText(),'乙离线保存');
    await shot('offline-reloaded');await context.setOffline(false);
-   await page.evaluate(()=>Pipi.reconnect());await page.waitForFunction(()=>!Pipi.isReadOnly());
-   assert.equal(await editor.innerText(),'乙离线保存');assert.equal(requests.length,0);
+   if(width===390)await page.evaluate(()=>Pipi.reconnect());
+   await page.waitForFunction(()=>!Pipi.isReadOnly());
+   await page.waitForFunction(id=>Pipi.getState().messages.some(m=>m.clientRequestId===id),id);
+   assert.equal(await editor.innerText(),'乙离线保存');
+   assert.equal(requests.length,1);assert.equal(requests[0].requestId,id);
+   assert.equal(requests[0].roleId,roleIds[0]);assert.equal(requests[0].text,'甲离线保存');
    await page.locator('#view #compose-form [type=submit]').evaluate(button=>{button.click();button.click();});
    await page.waitForFunction(()=>Pipi.getState().messages.some(m=>m.sender==='user'&&m.content==='乙离线保存'));
-   assert.equal(requests.length,1);assert.equal(requests[0].text,'乙离线保存');
-   return {retainedFriends:2,automaticPosts:0,manualPosts:1};
+   assert.equal(requests.length,2);assert.equal(requests[1].text,'乙离线保存');assert.equal(requests[1].roleId,roleIds[1]);
+   return {retainedFriends:2,automaticPosts:1,manualPosts:1};
   });
   const countStored=text=>app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user' AND json_extract(json,'$.content')=?").get(text).n;
   for(const mode of ['reject','missing'])await check(mode==='reject'?'unsent message remains editable alongside a new draft':'retry reconciles the original ID after server commit without another post',async()=>{
@@ -165,7 +184,7 @@ async function scenario(browser,width,skin){
    assert.equal(requests.length,start+1);const original=requests.at(-1).requestId;
    assert.equal(await failed.getAttribute('data-failed-send'),original);
    assert.equal(countStored(text),mode==='missing'?1:0);
-   if(mode==='missing')assert.equal(control.droppedStatus,200);
+   if(mode==='missing')assert.equal(control.droppedStatus,202);
    control.mode='normal';await editor.fill(next);
    await failed.click();
    if(mode==='reject'){
@@ -187,7 +206,7 @@ async function scenario(browser,width,skin){
    await editor.fill(next);
    await page.waitForFunction(()=>!document.querySelector('#view [data-pending-id]')&&!!document.querySelector('#view [data-failed-send],#view [data-message].mine'));
    await page.waitForFunction(text=>Pipi.getState().messages.some(m=>m.content===text)||!!document.querySelector('#view [data-failed-send]'),text);
-   assert.equal(control.droppedStatus,200);control.mode='normal';
+   assert.equal(control.droppedStatus,202);control.mode='normal';
    await page.evaluate(()=>Pipi.reconnect());await page.waitForFunction(()=>!Pipi.isReadOnly());
    const ids=new Set(requests.filter(item=>item.text===text).map(item=>item.requestId));
    assert.equal(ids.size,1);

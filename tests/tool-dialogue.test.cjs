@@ -9,8 +9,8 @@ const {sampleState}=require('../scripts/sample-data.cjs');
 const id='a4c97c51-6109-4d94-9235-d290f1751d17';
 test('完整保留泄漏行前后的正常对白，每个实际工具的文字调用都被识别',()=>{
   const legacy=R.modules.flatMap(m=>m.tools.flatMap(g=>g.definitions?g.definitions(null,null,null,true):[g])).map(d=>d.function.name);
-  const refs=new Set([...R.toolOrder,...legacy,'life_action','wallet_action','memory_action','send_sticker','generate_image','send_selfie','send_image','search_stickers']);
-  assert.equal(R.toolOrder.length,18);assert.ok(refs.size>22);
+  const refs=new Set([...R.toolOrder,...legacy,'life_action','wallet_action','memory_action','generate_image','send_selfie','send_image']);
+  assert.equal(R.toolOrder.length,21);assert.ok(refs.size>22);
   const lines=['你发出转账：1.00元；说明：最后的全部家当了；当前状态：已领取；款项编号：'+id,
     '[系统事实] 已收款','[系统记录] 已发出','[工具执行记录]','（注：该条仅以普通文字发出，未发送语音）','[合并转发]','（图片）','（表情包）','（语音）',
     '用户拍了拍你','用户拍了拍自己的头','你拍了拍用户','内容情绪：快乐','声音情绪：平静',
@@ -89,7 +89,9 @@ test('旧工具历史、重试和本轮回执使用相同事实，原始交易�
   assert.deepEqual(JSON.parse(H.messages(s,target)[1].content),receipt);
   assert.match(E.recoveryNote(s,'run'),/已发出红包/);assert.doesNotMatch(E.recoveryNote(s,'run'),/send_redpacket|pending|requestId|\{/);
   assert.deepEqual(row.result,raw);
-  row.status='unknown';assert.match(E.recoveryNote(s,'run'),/不要声称成功/);
+  row.status='unknown';
+  assert.match(E.recoveryNote(s,'run'),/动作结果尚未确认/);
+  assert.doesNotMatch(E.recoveryNote(s,'run'),/不要声称成功|不要重复/);
   const msg=S.message(s,r,'assistant','红包','redpacket',{meta:{amountCents:100,note:'夜宵',transactionId:id,status:'pending'}});
   s.wallet.transactions.push({id,roleId:r.id,status:'refunded',note:'夜宵'});
   const rendered=P.render(s,msg,false);assert.notEqual(rendered.role,'assistant');
@@ -114,4 +116,56 @@ test('确认记忆写入不回显内容，未保存和归档结果也不误报�
   assert.equal(skipped.message,'已归档');assert.equal(skipped.saved,false);assert.equal(skipped.archived,true);
   assert.equal(toolResultForModel('memorize_memory',{saved:false}).message,undefined);
   assert.equal(toolResultForModel('memorize_memory',{error:'未保存'}).ok,false);
+});
+
+test('第 4 站：结果通知、工具说明、总规范与到点约定只报事实与能力，不夹带教好友怎么说话的禁令',async()=>{
+  const s=sampleState(),r=s.roles[0];R.ensure(s);r.voiceMode='on';
+  const MediaFeedback=require('../lib/engine/media-feedback.cjs');
+  const PhotoActions=require('../lib/engine/photo-actions.cjs');
+  const Actions=require('../lib/engine/actions.cjs');
+  const ToolInput=require('../lib/engine/tool-input.cjs');
+  const SchedulerMod=require('../lib/engine/modules/scheduler.cjs');
+  const Outreach=R.get('outreach');
+  const ban=/用自然的话|不提技术原因|不要声称|请勿声称|不能说全部发了|不要重复原话|不要重复说|请勿重复|不要重复拍摄|请勿重试|请勿再次尝试|不要再次操作|结合新消息用你的口吻|不要把结果当成|正文只写无关的话|无需预告|正文不复述|工具可用不代表|未完成时不说已发出|未成功时不声称|不得谎称|不重演或拼接|不发泛泛问候|不要假装已经完成|不要改发纯文字|无需重复查找/;
+  let conflictMsg='',uncertainMsg='',noPhotoMsg='',schedInstruction='';
+  const run=E.start(s,{id:'r4',roleId:r.id});
+  E.data(s).actions.push({id:'pay1',name:'send_transfer',runId:run.id,roleId:r.id,callId:'c1',status:'completed',at:Date.now(),result:{amountYuan:5,note:'午饭'}});
+  try{await E.execute('send_transfer',{amountYuan:10,note:'晚饭'},{getState:()=>s,mutate:fn=>({value:fn(s)}),roleId:r.id,executionId:run.id,callId:'c1'},async()=>({}));}catch(e){conflictMsg=e.message;}
+  E.data(s).actions.push({id:'post1',name:'post_moment',runId:run.id,roleId:r.id,callId:'p1',status:'unknown',at:Date.now()});
+  try{await E.execute('post_moment',{text:'same'},{getState:()=>s,mutate:fn=>({value:fn(s)}),roleId:r.id,executionId:run.id,callId:'p2',opSeq:{post_moment:1}},async(_n,_a,ctx)=>ctx.mutate(()=>({momentId:'m2'})));}catch(e){uncertainMsg=e.message;}
+  try{ToolInput.validate('post_moment',{text:'hi',photo:'selfie'},{properties:{text:{type:'string'}}},s);}catch(e){noPhotoMsg=e.message;}
+  r.outreachEnabled=true;
+  R.apply(s,'outreach',{enabled:true,quietHoursEnabled:false});
+  const dueAt=Date.UTC(2026,10,20,12,0);
+  R.get('schedule').addPromise(s,r.id,{type:'tell',content:'记得吃药',dueAt},dueAt);
+  SchedulerMod.jobs[0].run({getState:()=>s,mutate:fn=>({value:fn(s)}),isBusy:()=>false,now:dueAt,initiate:(_id,entry)=>{schedInstruction=entry.instruction;return true;}});
+  const target=S.message(s,r,'user','拍照');
+  const pCall={id:'ph1',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'scene',description:'天'})}};
+  const blk=H.begin(s,r.id,target.id,run.id,{content:null,tool_calls:[pCall]});
+  H.result(s,target.id,blk,{role:'tool',tool_call_id:'ph1',content:JSON.stringify({pending:true,photoJobId:'pj1'})});
+  E.data(s).actions.push({id:'ph-act',name:'send_photo',runId:run.id,roleId:r.id,callId:'ph1',status:'failed',at:Date.now(),result:{photoJobId:'pj1',photoCount:1}});
+  const historyPartial=H.messages(s,target)[1].content;
+  const receipts=[
+    toolResultForModel('send_transfer',{ok:false,error:'余额不足'}).result,
+    toolResultForModel('send_voice',{delivered:'text'}).result,
+    toolResultForModel('send_photo',{pending:true}).result,
+    toolResultForModel('send_photo',{deliveryStatus:'queued'}).result,
+    toolResultForModel('send_photo',{deliveryStatus:'rejected'}).error,
+    toolResultForModel('reply_quote',{ok:true}).result,
+    toolResultForModel('post_moment',{pending:true,photo:'selfie'}).result,
+    toolResultForModel('post_moment',{duplicate:true,momentId:'m1'}).result,
+    MediaFeedback.failureNote(['post_moment','send_transfer']),
+    MediaFeedback.receipt({photoJobs:[{id:'j',reserved:2,status:'failed'}],deliveryItems:[{photoJobId:'j',deliveryStatus:'delivered',suppressed:false}]},true).facts,
+    conflictMsg,uncertainMsg,noPhotoMsg,schedInstruction,historyPartial,
+    PhotoActions.definition.function.description,
+    ...Actions.definitions(s,r,true).map(t=>t.function.description),
+    P.system(s,r).content,
+    Outreach.instruction(s,r,{injectIntoChat:false},{kind:'promise',reason:'约定提醒'},{mode:'schedule',photoEnabled:false})
+  ];
+  assert.ok(conflictMsg&&uncertainMsg&&noPhotoMsg&&schedInstruction&&historyPartial);
+  for(const text of receipts)assert.doesNotMatch(String(text||''),ban,String(text));
+  const reminderFail=toolResultForModel('future_task',{ok:false,saved:false,error:'已达上限'});
+  assert.match(reminderFail.result,/到时不会唤醒你/);
+  assert.match(P.system(s,r).content,/只输出角色对话/);
+  assert.match(P.system(s,r).content,/不要手写伪媒体标记/);
 });

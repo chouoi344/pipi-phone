@@ -30,48 +30,49 @@ function fixture(t,respond){
   return {s,id:role.id,ctx,generate,user,execute,write,adjust,requests,run};
 }
 const medication={note:'准时吃药',userRequested:true,schedule:{type:'daily',time:'12:30'}};
-test('查看提醒后即使模型拿到任务编号，也不能代替用户要求删除，续答收到失败原因',async t=>{
+test('第 9 站：私聊里按自然说法直接删除选定提醒，后台任务不能删除用户指定提醒且续答收到失败原因',async t=>{
   const f=fixture(t,(body,n)=>{
     if(n===1)return {message:{tool_calls:[call('list','future_task',{action:'list'})]}};
     if(n===2){
       const id=JSON.parse(body.messages.findLast(m=>m.role==='tool').content).tasks[0].id;
-      return {message:{tool_calls:[call('delete','future_task',{action:'delete',id,userRequested:true})]}};
+      return {message:{tool_calls:[call('delete','future_task',{action:'delete',id})]}};
     }
     return {message:{content:'看到了。'}};
   });
   const job=J.add(f.s,f.id,medication);
-  f.user('只想看看我有哪些提醒，不要删除。');
+  f.user('删掉吃药提醒',{forwardedFromRole:'other'});
   await f.run({...f.ctx,tools:R.tools(f.s,f.s.roles[0]),executeTool:R.executeTool});
   assert.deepEqual(J.list(f.s,f.id),[job]);
   const receipt=JSON.parse(f.requests.at(-1).messages.findLast(m=>m.role==='tool').content);
-  assert.equal(receipt.ok,false);assert.match(receipt.error,/明确|确认/);
-  f.user('把吃药那个提醒删了');
+  assert.equal(receipt.ok,false);assert.match(receipt.error,/确认/);
+  f.user('刚吃过药了，那个不用提醒了');
   assert.deepEqual(await f.execute('future_task',{action:'delete',id:job.id}),{deleted:true});
   assert.equal(J.list(f.s,f.id).length,0);
 });
-test('删除意愿只看本轮原话，拒绝转述、反悔、错选和同名歧义',async t=>{
+test('第 9 站：删除用户提醒按消息来源护栏拦截（转发/撤回/后台/跨好友），私聊自然说法与同名按 ID 均可用',async t=>{
   const f=fixture(t),job=J.add(f.s,f.id,medication);
-  const remove=()=>f.execute('future_task',{action:'delete',id:job.id,note:'喝水'});
-  f.user('删除吃药提醒');
-  for(const text of ['看看提醒','她说“删除吃药提醒”','如果删除吃药提醒会怎样？','不要删除吃药提醒','删除吃药提醒，算了','把喝水那个提醒删了','怎么删除吃药提醒？']){
-    f.user(text);await assert.rejects(remove(),/明确|确认/,text);
-  }
-  const earlier=f.user('删除吃药提醒');
-  f.user('别删了');f.ctx.liveRequestIds.add(earlier.id);
-  await assert.rejects(remove(),/明确|确认/);
+  const second=J.add(f.s,f.id,{...medication,schedule:{type:'daily',time:'21:00'}});
+  const remove=(id=job.id,extra)=>f.execute('future_task',{action:'delete',id},extra);
   f.user('把吃药那个提醒删了',{forwardedFromRole:'other'});
-  await assert.rejects(remove(),/明确|确认/);
-  J.add(f.s,f.id,{...medication,schedule:{type:'daily',time:'21:00'}});
-  f.user('删除吃药提醒');await assert.rejects(remove(),/明确|确认/);
-  assert.equal(J.list(f.s,f.id).length,2);
+  await assert.rejects(remove(),/确认/);
+  f.user('把吃药那个提醒删了',{kind:'recalled'});
+  await assert.rejects(remove(),/确认/);
+  await assert.rejects(remove(job.id,{kind:'reminder',targetId:undefined,liveRequestIds:new Set()}),/确认/);
+  S.apply(f.s,'role.save',{name:'其他好友'});
+  const foreign=J.add(f.s,f.s.roles[1].id,medication);
+  f.user('把晚上九点那个吃药提醒删掉，谢谢！');
+  await assert.rejects(remove(foreign.id),/不存在/);
+  await remove(second.id);
+  assert.deepEqual(J.list(f.s,f.id).map(j=>j.id),[job.id]);
 });
-test('按本轮点名删除，不能删除模型另选的任务',async t=>{
+test('第 9 站：删除只作用于指定 ID，角色自建提醒可在非用户轮次自行删除',async t=>{
   const f=fixture(t),job=J.add(f.s,f.id,medication);
-  const other=J.add(f.s,f.id,{...medication,note:'喝水',userRequested:false});
-  f.user('请帮我删除吃药提醒。');
-  await assert.rejects(f.execute('future_task',{action:'delete',id:other.id}),/明确|确认/);
+  const selfTask=J.add(f.s,f.id,{...medication,note:'喝水',userRequested:false});
+  await f.execute('future_task',{action:'delete',id:selfTask.id},{kind:'reminder',targetId:undefined,liveRequestIds:new Set()});
+  assert.deepEqual(J.list(f.s,f.id),[job]);
+  f.user('删掉第一个吧');
   await f.execute('future_task',{action:'delete',id:job.id});
-  assert.deepEqual(J.list(f.s,f.id),[other]);
+  assert.deepEqual(J.list(f.s,f.id),[]);
 });
 for(const first of ['提醒','约定'])test('先建'+first+'再合并，角色取消约定后用户仍准时收到一次原话',async t=>{
   const f=fixture(t);
@@ -98,20 +99,23 @@ test('解除一个约定不改变同一提醒上的其他约定，重启后仍�
   assert.deepEqual(f.s.messages.map(m=>m.content),['喝水']);
   assert.equal(a.status,'missed');assert.equal(b.status,'done');
 });
-test('未明确同意合影时在排队前拦截，明确请求才把用户图交给生成器',async t=>{
+test('第 9 站：合影按有效用户图与来源护栏在排队前拦截，自然说法均可把用户图交给生成器',async t=>{
   const f=fixture(t),args={mode:'selfie',description:'请用我的照片一起拍合影',withUserImage:true};
   const startPhoto=t.mock.fn(()=>({pending:true}));
-  const send=(userText,extra)=>{
-    const m=f.user(userText,{image});
-    return f.execute('send_photo',args,{imageRequest:{userText,userImage:image,sourceMessageId:m.id},...extra});
+  const send=(userText,meta,reqExtra,extra)=>{
+    const m=f.user(userText,meta);
+    return f.execute('send_photo',args,{imageRequest:{userText,userImage:image,sourceMessageId:m.id,...reqExtra},...extra});
   };
-  for(const text of ['这是我上传的图，只看一眼，不要合影','看看这张图','她说“和我一起拍合照”','如果我们一起拍合照会怎样？','这张合影好看吗？','一起拍合照。算了，别拍了','照片类型，合影']){
-    await assert.rejects(send(text,{startPhoto}),/合影|合照/,text);
-  }
+  await assert.rejects(send('一起拍合照',undefined,{userImage:'',sourceMessageId:''},{startPhoto}),/图片/);
+  await assert.rejects(send('一起拍合照',{expired:{kind:'image'}},{userImage:'',imageExpired:true},{startPhoto}),{code:'MEDIA_EXPIRED'});
+  await assert.rejects(send('一起拍合照',{image,forwardedFromRole:'other'},{forwarded:true},{startPhoto}),/转发|表情包/);
+  await assert.rejects(send('一起拍合照',{image,stickerId:'stk-1'},{sticker:true},{startPhoto}),/转发|表情包/);
+  await assert.rejects(send('一起拍合照',{kind:'recalled'},undefined,{startPhoto}),/撤回|过期/);
+  await assert.rejects(send('一起拍合照',{image},undefined,{startPhoto,outreach:{id:'o1'}}),/主动/);
   assert.equal(startPhoto.mock.callCount(),0);assert.equal(f.generate.mock.callCount(),0);
-  const requests=['用我这张图一起拍合照','我想和你拍张合影','我们一起拍张照吧','帮我生成一张我们的合照','给我们拍张合照吧','我想要一张我和你的合影'];
+  const requests=['用我这张图一起拍合照','能不能用这张和我拍张合影呀？','好久没合照了，用这张拍一张呗','用我这张照片拍张我们在海边看日落的合影吧','这张不错，拿来跟你在咖啡馆合个影','好呀！'];
   for(const text of requests){
-    await send(text);
+    await send(text,{image});
     assert.ok(f.generate.mock.calls.at(-1).arguments[2].references.includes(image));
   }
   assert.equal(f.generate.mock.callCount(),requests.length);
@@ -175,15 +179,18 @@ test('跨步重复照片按实际参数去重，原编号和重放编号均可�
   await f.write(photo({description:'山顶的云'},'replay'));
   assert.equal(f.generate.mock.callCount(),3);
 });
-test('同一时间喝水只建一项，先后顺序和来源标记不影响用户的明确要求',async t=>{
+test('相同时间和内容只建一项，首次按工具来源保存，重复请求不降级用户提醒',async t=>{
   const f=fixture(t);
-  for(const [i,request] of ['随便聊聊','提醒我喝水','提醒我喝水'].entries()){
+  const cases=[['随便聊聊',true,false],['提醒我喝水',false,true],['提醒我喝水',true,true],['提醒我喝水',false,false]];
+  for(const [i,[request,first,second]] of cases.entries()){
     f.user(request);
     const args={action:'create',note:'喝水',schedule:{type:'once',at:at+i*60000}};
     const create=(flag,id)=>f.write(call(id,'future_task',{...args,userRequested:flag}));
-    const a=await create(i!==1,'a'+i),b=await create(i===1,'b'+i);
+    const a=await create(first,'a'+i);
+    assert.equal(f.s.engine.jobs[i].userRequested,first);
+    const b=await create(second,'b'+i);
     assert.equal(a.id,b.id);assert.equal(J.list(f.s,f.id).length,i+1);
-    assert.equal(f.s.engine.jobs[i].userRequested,i!==0);
+    assert.equal(f.s.engine.jobs[i].userRequested,first||second);
   }
 });
 test('重复提醒比较完整规则，星期顺序无关，间隔起点不同则保留',t=>{

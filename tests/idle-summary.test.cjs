@@ -116,6 +116,8 @@ for(const tight of [false,true])test((tight?'小窗口':'轮数积压')+'优先�
   const f=fixture(t,tight?{count:39,cap:4096,length:410}:{count:105}),card=memoryCompetition(f);
   await f.send(question);
   const body=f.chat();
+  assert.match(body,/过往记忆：/);
+  assert.doesNotMatch(body,/以对方最新明确说法为准/);
   assert.equal((body.match(/北门/g)||[]).length,1);
   assert.match(body,/月笺/);assert.doesNotMatch(body,/合影/);
   assert.match(body,new RegExp('第'+(tight?39:105)+'次'));
@@ -134,8 +136,8 @@ test('已有长摘要只缩短本轮副本，末尾的相关约定和最新原�
   assert.ok(require('../lib/engine/pipeline.cjs').estimate(JSON.parse(f.chat()))<=2450);
   assert.deepEqual(f.summary(),saved);assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
 });
-test('最近已改地点，或当前有更新的约定卡，不额外补入旧地点',async t=>{
-  for(const source of ['recent','pending','card']){
+test('待整理原话仍只选一条，已选中约定卡时不额外补入旧地点',async t=>{
+  for(const source of ['pending','card']){
     const f=fixture(t,{count:105});
     f.s.messages[0].content=agreement;
     const replacement='白塔公园改在东门见。';
@@ -143,10 +145,21 @@ test('最近已改地点，或当前有更新的约定卡，不额外补入旧�
       R.apply(f.s,'memory',{enabled:true,autoExtract:false});
       require('../lib/engine/memory-store.cjs').upsertCard(null,f.s,f.roleId,
         {id:'new-place',content:replacement,memoryType:'PLAN',importance:.9});
-    }else f.s.messages[source==='recent'?208:4].content=replacement;
+    }else f.s.messages[4].content=replacement;
     await f.send(question);
     assert.match(f.chat(),/东门/);
     assert.doesNotMatch(f.chat(),/北门/);
+  }
+});
+test('待整理原话和最近改地点的消息一起交给好友，原话已在近期聊天时不重复',async t=>{
+  for(const recent of ['白塔公园改在东门见。',agreement]){
+    const f=fixture(t,{count:105});
+    f.s.messages[0].content=agreement;
+    f.s.messages[208].content=recent;
+    await f.send(question);
+    assert.equal(f.chat().split(agreement).length-1,1);
+    assert.ok(f.chat().includes(recent));
+    assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
   }
 });
 test('只允许一张卡时保留命中的约定，关闭长期记忆不取卡',async t=>{
@@ -188,6 +201,107 @@ test('按批追赶积压，旧经历只按需取回，整理下一段不反复�
   assert.doesNotMatch(JSON.stringify(f.summary()),/琥珀/);
   await f.send('再聊聊琥珀');assert.doesNotMatch(f.chat(),/春天曾在湖边/);
   H.invalidateOnRecall(f.s,f.s.messages[30]);assert.equal(f.summary(),undefined);
+});
+test('问起具体旧约定时，“还记得”“我们”不能占满两条名额，最近一条相关记录仍在',async t=>{
+  const f=fixture(t,{count:70});
+  const notes=['银杏书店见面时间原定周五晚上。','银杏书店见面时间先改为周六。','银杏书店改到周日下午三点。',
+    '我们上次说好去逛市集。','我们还记得去年看的烟花。','还记得你想养一只猫。','最近在海边看了灯塔。'];
+  for(const [i,text] of notes.entries()){
+    const row=f.s.messages[2*i+1];
+    f.s.engine.summaries[f.roleId]=H.appendBatch(f.summary(),{text,coveredMessageId:row.id,coveredUntil:row.createdAt,updatedAt:row.createdAt});
+  }
+  const saved=structuredClone(f.summary());
+  await f.send('你还记得我们在银杏书店几点见吗？');
+  assert.match(f.chat(),/银杏书店改到周日下午三点/);
+  assert.doesNotMatch(f.chat(),/养一只猫|看的烟花|逛市集|周五晚上/);
+  assert.equal(f.requests.length,1);
+  await f.send('银杏书店见面时间是哪天？');
+  const relevant=JSON.parse(f.chat())[0].content.split('较早的相关经历').at(-1);
+  assert.match(relevant,/银杏书店改到周日下午三点/);
+  assert.ok(!relevant.includes('周六')||relevant.indexOf('周日')<relevant.indexOf('周六'));
+  assert.doesNotMatch(relevant,/周五晚上/);
+  assert.equal(f.requests.length,2);
+  assert.deepEqual(f.summary(),saved);
+});
+test('待整理的两家书店中，另一家的“改到”不能让查找提前结束',async t=>{
+  const old='我们约好周六上午十点在银杏书店见面。';
+  for(const other of ['东湖书店的签售会改到周五。','东湖书店的签售会在周五。']){
+    const f=fixture(t,{count:105});
+    f.s.messages[0].content=old;
+    f.s.messages[2].content=other;
+    await f.send('你还记得我们在银杏书店几点见吗？');
+    assert.ok(f.chat().includes(old),other);
+    assert.doesNotMatch(f.chat(),/东湖书店/);
+    assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+  }
+});
+test('待整理记录中最靠近的相关原话已遗忘时，仍能取到另一条可用原话',()=>{
+  const visible='我们约好周六上午十点在银杏书店见面。',hidden='银杏书店有一本我写的回忆录。';
+  const turns=[visible,hidden].map(content=>[{content,sender:'user',type:'text',roleId:'r',status:'sent'}]);
+  const lookup=redact=>H.pendingExcerpt(turns,0,2,'r','银杏书店的事还记得吗？',redact,[]);
+  assert.equal(lookup(x=>x),hidden);
+  assert.equal(lookup(H.factRedactor([{content:hidden}])),visible);
+});
+test('同一地点先后有签售会、展览和见面，“改到”不能挤掉更相关的见面记录',()=>{
+  const plan='我们约好周六上午十点在银杏书店见面',event='银杏书店的签售会改到周日',show='银杏书店的展览改到周一';
+  const query='我们在银杏书店见面是几点？';
+  for(const chapters of [[event,show,plan],[plan,event,show],[[event,show,plan].join('。')]]){
+    const summary={chapters:chapters.map(text=>({text}))};
+    const result=H.relevantChapters(summary,query,x=>x);
+    assert.ok(result.includes(plan),result);
+    assert.equal(result.split('。').length,2);
+    if(chapters.length>1)assert.ok(result.includes(chapters.at(-1)),result);
+  }
+  const candidates=H.summaryMatches([event,show,plan].join('。'),query,new Set());
+  assert.equal(candidates.length,2);
+  assert.ok(candidates.includes(plan));
+});
+test('在更早章节和同段摘要内优先匹配具体地点，不能只因都叫书店就串进其他地点',()=>{
+  const wanted='银杏书店改到周日下午见',query='你还记得我们在银杏书店几点见吗？';
+  const unrelated=['我们还记得去年的烟花','还记得你想养猫','芙蓉书店喝茶','东湖书店散步'];
+  for(const chapters of [[wanted,...unrelated],[[...unrelated,wanted].join('。')]]){
+    const summary={chapters:chapters.map(text=>({text}))};
+    const result=H.relevantChapters(summary,query,x=>x);
+    assert.ok(result.includes(wanted));
+    assert.doesNotMatch(result,/芙蓉|东湖/);
+    assert.doesNotMatch(H.relevantChapters(summary,query,H.factRedactor([{content:wanted}])),/银杏书店/);
+    assert.equal(H.relevantChapters(summary,'我们还记得吗？',x=>x),'');
+  }
+  const matches=H.summaryMatches([...unrelated,wanted].join('。'),query,new Set());
+  assert.deepEqual(matches,[wanted]);
+  assert.deepEqual(H.summaryMatches(wanted+'。琥珀是朋友送的','银杏书店和琥珀',new Set()),[wanted,'琥珀是朋友送的']);
+});
+for(const archived of [true,false])test((archived?'旧摘要':'待整理聊天')+'里的约定与最近原话一起送达，由好友判断改的是哪件事',async t=>{
+  const old='我们约好周六上午十点在银杏书店见面。',query='你还记得我们在银杏书店几点见吗？';
+  for(const [recent,ask=query,voice=false] of [
+    ['银杏书店的签售会改到周日下午三点。'],
+    ['银杏书店改到周日下午三点。'],
+    ['银杏书店改到周日下午三点。',query,true],
+    ['银杏书店改到周日下午三点。','银杏书店原本约的哪天？'],
+    ['银杏书店改到周日吗？'],['如果银杏书店改到周日就好了。'],['东湖书店改到周日下午。']
+  ]){
+    const f=fixture(t,{count:archived?70:105});
+    f.s.messages[0].content=old;
+    if(archived){
+      for(const [i,text] of [old,'最近在海边看了灯塔。'].entries()){
+        const row=f.s.messages[2*i+1];
+        f.s.engine.summaries[f.roleId]=H.appendBatch(f.summary(),{text,coveredMessageId:row.id,coveredUntil:row.createdAt,updatedAt:row.createdAt});
+      }
+    }
+    const last=f.s.messages.at(-3);
+    if(voice)Object.assign(last,{type:'voice',content:'[语音]',meta:{transcript:recent}});
+    else last.content=recent;
+    const saved=structuredClone(f.summary());
+    await f.send(ask);
+    const body=f.chat(),users=JSON.parse(body).filter(m=>m.role==='user');
+    assert.equal(body.split('周六上午十点').length-1,1,recent);
+    assert.ok(users.some(m=>m.content.includes(recent)),recent);
+    assert.ok(users.at(-1).content.includes(ask));
+    assert.doesNotMatch(body,/以最近的更正为准|以后来的更正为准|另一个朋友的私事/);
+    assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
+    assert.deepEqual(f.summary(),saved);
+    assert.equal(f.s.messages[0].content,old);
+  }
 });
 test('整理过程中撤回，迟到的摘要不会复活旧内容，也不会被当作网络故障',async t=>{
   const f=fixture(t);

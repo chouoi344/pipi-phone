@@ -88,12 +88,12 @@ test('failed desktop construction releases its receipt so another tab can delive
   b.deliver('retryable');await tick();assert.equal(b.desktop.length,1);assert.equal(storage.get(lastKey),'retryable');
 });
 test('a preview preference changed in another tab is re-read immediately before delayed worker delivery',async()=>{
-  let ready;const shown=[],db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:true})]]),a=fixture({storage,indexedDB:db.indexedDB,serviceWorker:{controller:{},ready:new Promise(resolve=>{ready=resolve;})}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('private',{message:{content:'正文不能在关闭预览后泄漏'}});await tick();b.api.setWebPreview(false);ready({showNotification:async(title,options)=>shown.push({title,options})});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'收到新消息');assert.doesNotMatch(JSON.stringify(shown),/正文不能/);
+  let ready;const shown=[],db=atomicDatabase(),storage=new Map([[preferenceKey,JSON.stringify({enabled:true,preview:true})]]),a=fixture({storage,indexedDB:db.indexedDB,serviceWorker:{controller:{},ready:new Promise(resolve=>{ready=resolve;})}}),b=fixture({storage,indexedDB:db.indexedDB});a.deliver('private',{message:{content:'正文不能在关闭预览后泄漏'}});await tick();b.api.setWebPreview(false);ready({showNotification:async(title,options)=>shown.push({title,options})});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'你收到了一条新消息');assert.doesNotMatch(JSON.stringify(shown),/正文不能/);
 });
 
 test('web notifications prefer a controlled service worker with stable role routing and respect preview privacy',async()=>{
   const shown=[],serviceWorker={controller:{},ready:Promise.resolve({showNotification:async(title,options)=>shown.push({title,options})})},f=fixture({serviceWorker});await f.api.setWebEnabled(true);f.api.setWebPreview(true);f.deliver('with-preview',{message:{content:'实际正文'}});await tick();assert.equal(shown.length,1);assert.equal(shown[0].options.body,'实际正文');assert.equal(shown[0].options.icon,'/icons/pipi-192.png');assert.equal(shown[0].options.badge,'/icons/pipi-192.png');assert.equal(shown[0].options.data.roleId,'one');assert.equal(f.desktop.length,0);
-  f.api.setWebPreview(false);f.deliver('without-preview',{message:{type:'voice',content:'内部音频地址'}});await tick();assert.equal(shown[1].options.body,'收到新消息');
+  f.api.setWebPreview(false);f.deliver('without-preview',{message:{type:'voice',content:'内部音频地址'}});await tick();assert.equal(shown[1].options.body,'你收到了一条新消息');
 });
 
 test('web notifications fall back to the constructor without a controller and expose failed worker delivery',async()=>{
@@ -128,7 +128,7 @@ test('desktop notification title and body require independent choices',async()=>
     await f.api.setWebPrivacy('showName',showName);await f.api.setWebPrivacy('preview',preview);
     f.deliver();await tick();
     assert.equal(f.desktop[0].title,showName?'备注一':'屁屁机');
-    assert.equal(f.desktop[0].options.body,preview?'消息正文':'收到新消息');
+    assert.equal(f.desktop[0].options.body,preview?'消息正文':'你收到了一条新消息');
   }
 });
 
@@ -146,7 +146,7 @@ test('preview truncation keeps the last emoji intact and blank messages have a f
   f.deliver('long',{message:{content:'啊'.repeat(99)+'🌸'.repeat(100)}});await tick();
   assert.equal(f.desktop[0].options.body,'啊'.repeat(99)+'🌸…');
   f.deliver('empty',{message:{content:'   \n   '}});await tick();
-  assert.equal(f.desktop[1].options.body,'收到新消息');
+  assert.equal(f.desktop[1].options.body,'你收到了一条新消息');
 });
 test('desktop fallback closes a visible private preview on hiding previews or reading that chat',async()=>{
   const f=fixture();await f.api.setWebEnabled(true);await f.api.setWebPrivacy('preview',true);
@@ -183,6 +183,23 @@ test('desktop avatars are limited to same-origin media with details enabled',asy
     assert.equal(f.desktop[0].options.icon,avatar===media?media:'/icons/pipi-192.png');
     await f.api.setWebPrivacy('details',false);f.deliver('next',{roles});await tick();
     assert.equal(f.desktop[1].options.icon,'/icons/pipi-192.png');
-    assert.equal(f.desktop[1].options.body,'收到新消息');assert.equal(f.desktop[1].title,'屁屁机');
+    assert.equal(f.desktop[1].options.body,'你收到了一条新消息');assert.equal(f.desktop[1].title,'屁屁机');
   }
+});
+
+test('hidden tab closes stale desktop card when read on another device, and voice never leaks transcript',async()=>{
+  const f=fixture();await f.api.setWebEnabled(true);await f.api.setWebPrivacy('details',true);
+  f.deliver('v-msg',{message:{type:'voice',content:'私密语音内容',meta:{transcript:'私密语音转文字'}}});await tick();
+  assert.equal(f.desktop.length,1);
+  assert.equal(f.desktop[0].options.body,'[语音]');
+  assert.doesNotMatch(JSON.stringify(f.desktop[0].options),/私密语音/);
+  f.api.observeState(f.state(1),f.state(0));
+  assert.equal(f.desktop[0].closed,true);
+});
+
+test('native Android reports visibility once session is writable without touching localStorage',async()=>{
+  const f=fixture({native:true});
+  f.api.connect({isSessionWritable:()=>true,isLocalMode:()=>false});
+  f.api.reportVisibility(true);
+  assert.equal(f.writes.length,0);
 });

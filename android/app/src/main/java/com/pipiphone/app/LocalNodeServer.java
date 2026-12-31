@@ -56,6 +56,8 @@ final class LocalNodeServer {
         volatile NodeRuntime runtime;
         volatile long stoppingSince;
         final AtomicBoolean checkpointPending=new AtomicBoolean();
+        final AtomicBoolean wakePending=new AtomicBoolean();
+        final AtomicBoolean trimPending=new AtomicBoolean();
         Instance(Context context){
             this.context=context.getApplicationContext();
             byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);
@@ -202,20 +204,49 @@ final class LocalNodeServer {
         control.execute(()->{
             instance.checkpointPending.set(false);
             if(instance.stopping)return;
-            try{request(instance,"/__local/checkpoint","POST");}catch(IOException error){Log.w(TAG,"Checkpoint failed",error);}
+            try{
+                String body=request(instance,"/__local/checkpoint","POST");
+                LocalWakeAlarm.applyFromJson(instance.context,body);
+            }catch(IOException error){Log.w(TAG,"Checkpoint failed",error);}
         });
     }
     static synchronized void wake(Context context){
         Instance instance=current;
         if(instance==null||instance.origin==null||instance.stopping)return;
-        control.execute(()->{try{request(instance,"/__local/wake","POST");}catch(IOException error){Log.w(TAG,"Wake failed",error);}});
+        if(!instance.wakePending.compareAndSet(false,true))return;
+        control.execute(()->{
+            instance.wakePending.set(false);
+            if(instance.stopping)return;
+            try{
+                String body=request(instance,"/__local/wake","POST");
+                LocalWakeAlarm.applyFromJson(instance.context,body);
+            }catch(IOException error){Log.w(TAG,"Wake failed",error);}
+        });
     }
     static boolean wakeBlocking(Context context){
+        return wakeBlocking(context,25_000);
+    }
+    static boolean wakeBlocking(Context context,int waitMs){
         Instance instance;
         synchronized(LocalNodeServer.class){instance=current;}
         if(instance==null||instance.origin==null||instance.stopping)return false;
-        try{request(instance,"/__local/wake?force=1","POST");return true;}
-        catch(IOException error){Log.w(TAG,"Blocking wake failed",error);return false;}
+        int clamped=Math.max(0,Math.min(45_000,waitMs));
+        try{
+            String body=request(instance,"/__local/wake?force=1&waitMs="+clamped,"POST",Math.max(5_000,clamped+5_000));
+            LocalWakeAlarm.applyFromJson(instance.context,body);
+            return true;
+        }catch(IOException error){Log.w(TAG,"Blocking wake failed",error);return false;}
+    }
+    static synchronized void trimMemory(Context context){
+        Instance instance=current;
+        if(instance==null||instance.origin==null||instance.stopping)return;
+        if(!instance.trimPending.compareAndSet(false,true))return;
+        control.execute(()->{
+            instance.trimPending.set(false);
+            if(instance.stopping)return;
+            try{request(instance,"/__local/trim","POST");}
+            catch(IOException error){Log.w(TAG,"Local memory trim failed",error);}
+        });
     }
     static synchronized void ensureHealthy(Context context,Callback callback){
         Instance instance=current;
@@ -242,14 +273,23 @@ final class LocalNodeServer {
             catch(IOException error){reconnect.run();}
         });
     }
-    private static void request(Instance instance,String path,String method)throws IOException{
+    private static String request(Instance instance,String path,String method)throws IOException{
+        return request(instance,path,method,5000);
+    }
+    private static String request(Instance instance,String path,String method,int readTimeoutMs)throws IOException{
         HttpURLConnection connection=(HttpURLConnection)new URL(instance.origin.value+path).openConnection(Proxy.NO_PROXY);
         try{
-            connection.setConnectTimeout(3000);connection.setReadTimeout(5000);connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(3000);connection.setReadTimeout(readTimeoutMs);connection.setInstanceFollowRedirects(false);
             connection.setRequestProperty("X-Pipi-Local-Gate",instance.secret);connection.setRequestMethod(method);
             if("POST".equals(method)){connection.setDoOutput(true);connection.setFixedLengthStreamingMode(0);connection.getOutputStream().close();}
             if(connection.getResponseCode()!=200)throw new IOException("HTTP "+connection.getResponseCode());
-            try(InputStream input=connection.getInputStream()){byte[] buf=new byte[1024];while(input.read(buf)!=-1){} }
+            try(InputStream input=connection.getInputStream();ByteArrayOutputStream output=new ByteArrayOutputStream()){
+                byte[] buf=new byte[1024];int n;
+                while((n=input.read(buf))!=-1){
+                    if(output.size()<65536)output.write(buf,0,Math.min(n,65536-output.size()));
+                }
+                return output.toString(StandardCharsets.UTF_8.name());
+            }
         }finally{connection.disconnect();}
     }
     private static File extract(Context context)throws Exception{

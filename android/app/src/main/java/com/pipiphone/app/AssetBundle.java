@@ -49,6 +49,9 @@ final class AssetBundle {
     private volatile String microphoneToken;
     private volatile String compatibilityState = "checking";
     private volatile boolean localMode;
+    private String bubbleRole;
+
+    void forBubble(String roleId) { bubbleRole = roleId; }
 
     static void prewarm(AssetManager assets) {
         if (assets == null || !PREWARM_STARTED.compareAndSet(false, true)) return;
@@ -255,6 +258,10 @@ final class AssetBundle {
                 String scope=scopeForReading.current();
                 String optionalCapabilities = BuildConfig.CUSTOM_PUSH_BUILD ? "window.__pipiFcmNotices=true;" : "";
                 optionalCapabilities += "window.__pipiDeviceId='" + PhoneNotifications.deviceId(context) + "';";
+                if (bubbleRole != null) {
+                    // Only a verified bubble host supplies this ID. Keep user data out of HTML syntax.
+                    optionalCapabilities += "window.__pipiBubbleRole=decodeURIComponent(" + JSONObject.quote(Uri.encode(bubbleRole)) + ");";
+                }
                 html = html.replace("<script ", "<script nonce=\"" + token + "\" ").replace("<head>", "<head><script nonce=\"" + token + "\">" + optionalCapabilities + "window.__pipiLocalMode=" + localMode + ";window.__pipiKeepalive=true;window.__pipiSessionResume=true;window.__pipiSessionEvents=true;</script><meta name=\"pipi-offline-scope\" content=\"" + scope + "\"><meta name=\"pipi-client-compat\" content=\"1\"><meta name=\"pipi-recording\" content=\"" + token + "\">");
                 stream = new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8));
                 microphoneToken = token;
@@ -269,7 +276,7 @@ final class AssetBundle {
             String queryVersion = uri.getQueryParameter("v");
             boolean immutable = !path.endsWith(".html") && !version.isEmpty()
                     && version.equals(queryVersion);
-            boolean versionedIcon = !immutable && "0.16.5".equals(queryVersion)
+            boolean versionedIcon = !immutable && "0.16.6".equals(queryVersion)
                     && (path.startsWith("/icons/ui/") || path.startsWith("/vendor/native-icons/"))
                     && path.endsWith(".svg");
             String cacheControl = localDocument ? "no-store"

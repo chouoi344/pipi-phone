@@ -21,6 +21,7 @@ final class ModeSessionCookies {
         return session != null && session.matches("pipi_session=[a-f0-9]{64}") ? session : null;
     }
     static void clearLocalSession(Context context) {
+        LocalWakeAlarm.cancel(context);
         if (CompanionProfile.enabled(context)) { CompanionProfile.lock(context); return; }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(LOCAL_SESSION).apply();
     }

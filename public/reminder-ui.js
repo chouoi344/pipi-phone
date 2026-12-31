@@ -11,7 +11,6 @@
   const scheduleTypes={once:'仅一次',daily:'每天',weekly:'每周',interval:'固定间隔'};
   const statuses={pending:'待发送',running:'发送中',completed:'已发送',failed:'发送失败',expired:'已过期',cancelled:'已取消'};
   const isUpcoming=job=>job.status==='pending'||job.status==='running';
-  const dueTime=job=>job.deferredUntil||job.nextAt;
   const finishedTime=job=>job.lastFinishedAt||job.completedAt||job.lastRunAt;
   const timezone=()=>P().getState().settings.timezone||'UTC';
 
@@ -125,10 +124,9 @@
   }
 
   function renderJob(job){
-    const postponed=job.status==='pending'&&job.deferredUntil;
     let timing=finishedTime(job);
     let timeLabel='';
-    if(job.status==='pending'){timing=dueTime(job);timeLabel=postponed?'延至':'下次';}
+    if(job.status==='pending'){timing=job.nextAt;timeLabel='下次';}
     if(job.status==='running'){timing=job.lastRunAt||job.nextAt;timeLabel='开始于';}
     if(job.status==='completed')timeLabel='发送于';
     if(job.status==='failed')timeLabel='失败于';
@@ -136,7 +134,7 @@
     const previous=isUpcoming(job)&&job.schedule.type!=='once'&&job.lastStatus
       ?`<p class="reminder-meta">上次${esc(statuses[job.lastStatus])}${finishedTime(job)?` · ${esc(displayTime(finishedTime(job)))}`:''}</p>`:'';
     return `<article class="reminder-item" data-reminder-id="${esc(job.id)}" data-reminder-status="${esc(job.status)}">
-      <div class="reminder-item-heading"><h3>${esc(job.note)}</h3><span class="reminder-status">${postponed?'免打扰延后':statuses[job.status]}</span></div>
+      <div class="reminder-item-heading"><h3>${esc(job.note)}</h3><span class="reminder-status">${statuses[job.status]}</span></div>
       <p class="reminder-meta">${job.userRequested?'你设置的':job.promiseGenerated?'来自约定':'AI 安排'} · ${esc(scheduleLabel(job.schedule))}${timing&&timeLabel?` · ${timeLabel} ${esc(displayTime(timing))}`:''}</p>
       ${previous}${job.lastError?`<p class="reminder-meta reminder-error">${esc(job.lastError)}</p>`:''}
       <div class="reminder-actions">${job.status==='pending'?`<button type="button" data-reminder-action="edit" aria-label="编辑提醒：${esc(job.note)}">编辑</button>`:''}<button type="button" class="danger" data-reminder-action="delete" aria-label="删除提醒：${esc(job.note)}">删除</button></div>
@@ -157,7 +155,7 @@
     let body='';
     if(view.error)body=`<div class="reminder-load-error" role="alert"><p>${esc(view.error)}</p><button type="button" data-reminder-action="retry">重新读取</button></div>`;
     if(view.jobs){
-      const upcoming=view.jobs.filter(isUpcoming).sort((a,b)=>dueTime(a)-dueTime(b));
+      const upcoming=view.jobs.filter(isUpcoming).sort((a,b)=>a.nextAt-b.nextAt);
       const history=view.jobs.filter(job=>!isUpcoming(job)).sort((a,b)=>(finishedTime(b)||b.nextAt)-(finishedTime(a)||a.nextAt));
       body+=renderGroup('upcoming','待发送',upcoming,'暂时没有待发送的提醒',view)+renderGroup('history','发送记录',history,'暂无发送记录',view);
     }else if(!view.error)body='<p class="page-note">正在读取提醒…</p>';
@@ -191,7 +189,7 @@
       <div data-repeat-field="once daily weekly">${window.PipiPicker.date('time',time,{name:'time',label:'时间',required:true})}</div>
       <fieldset class="reminder-repeat" data-repeat-field="weekly"><legend>星期</legend><div class="reminder-repeat-options reminder-weekdays">${weekdays.map((label,day)=>`<label><input type="checkbox" name="weekday" value="${day}" ${selectedDays.includes(day)?'checked':''}><span>${label}</span></label>`).join('')}</div></fieldset>
       <label class="form-field" data-repeat-field="interval"><span class="field-label">每隔多少小时</span><input name="hours" type="number" value="${esc(hours)}" min="${esc(minHours)}" max="8784" step="any" required inputmode="decimal"></label>
-      <p class="small-note">按屁屁机时区 ${esc(zoneLabel)} 执行。<span>${job?.promiseGenerated?'好友安排的约定遵守全局免打扰，需开启主动联系并等好友醒来。只改内容会转为普通 AI 提醒，改了时间就按指定时间发送。':job&&!job.userRequested?'AI 安排的提醒遵守全局免打扰。你改了时间，就会按指定时间发送。':'到点直接在这位好友的聊天里发送。'}</span></p>
+      <p class="small-note">按屁屁机时区 ${esc(zoneLabel)} 执行，不受免打扰影响。<span>${job?.promiseGenerated?'约定仍需开启主动联系，并等好友醒来。只改内容会转为普通 AI 提醒，改了时间就按指定时间发送。':job&&!job.userRequested?'到点由好友处理。你改了时间，就按新时间直接发送。':'到点直接在这位好友的聊天里发送。'}</span></p>
     </div>`;
     P().openModal(title,fields,async form=>{
       const note=form.elements.note.value.trim();

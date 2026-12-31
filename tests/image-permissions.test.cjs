@@ -20,7 +20,7 @@ function fixture(){
 }
 function momentContext(ctx,extra={}){
  return {...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'stable',phone:'free',outfit:'蓝色衬衫',currentSlot:{startAt:at-60000,endAt:at+3600000,activity:'公园散步',restType:'none'}}),
-  modelApi:{call:async(_s,q)=>({message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'照片里的日常'}:{skip:false,text:'今天的日常',imagePrompt:'人物站在公园'})}})},...extra};
+  modelApi:{call:async(_s,q)=>({message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'照片里的日常'}:{skip:false,text:'今天的日常',imagePrompt:'人物站在公园',kind:'selfie'})}})},...extra};
 }
 
 test('全局图片、自拍、配图、模型和联系人三态组合的144种权限保持一致',()=>{
@@ -46,46 +46,49 @@ test('全局图片、自拍、配图、模型和联系人三态组合的144种�
  assert.equal(combinations,144);
 });
 
-test('朋友圈漏填或误填图片类型仍锁脸，静物、食物和明确无人图保持原类型',()=>{
+test('朋友圈完全按模型选定的图片类型执行，不再按描述文字强行改判',()=>{
  const r={name:'桃狸',remark:'小桃',faceReferences:faces,appearancePrompt:'黑短发'};
  const rows=[
-  [{imagePrompt:'我在窗边自拍'},'selfie'],[{kind:'scene',imagePrompt:'人物站在窗边'},'selfie'],
-  [{kind:'scene',imagePrompt:'角色坐在公园长椅'},'selfie'],[{kind:'scene',imagePrompt:'桃狸在窗边看书'},'selfie'],
-  [{kind:'food',imagePrompt:'小桃捧着一碗牛肉面微笑'},'selfie'],[{kind:'scene',imagePrompt:'今日全身穿搭'},'outfit'],
-  [{imagePrompt:'对镜拍今天的穿搭'},'outfit'],[{kind:'selfie',imagePrompt:'近景自拍'},'selfie'],
-  [{kind:'outfit',imagePrompt:'全身穿搭'},'outfit'],[{kind:'selfie',imagePrompt:'不要人物，只拍窗外'},'scene'],[{imagePrompt:'拍一朵花'},'scene'],
-  [{kind:'food',imagePrompt:'一碗牛肉面'},'food'],[{kind:'scene',imagePrompt:'不要人物，只拍窗外'},'scene'],
-  [{kind:'food',imagePrompt:'不要人物，一碗牛肉面'},'food'],[{kind:'scene',imagePrompt:'无人场景，镜子里的花瓶'},'scene']
+  [{kind:'selfie',imagePrompt:'近景自拍'},'selfie'],[{kind:'outfit',imagePrompt:'全身穿搭'},'outfit'],
+  [{kind:'scene',imagePrompt:'人物站在窗边'},'scene'],[{kind:'food',imagePrompt:'小桃捧着一碗牛肉面微笑'},'food'],
+  [{kind:'selfie',imagePrompt:'不要人物，只拍窗外'},'selfie'],[{imagePrompt:'拍一朵花'},'scene'],
+  [{kind:'food',imagePrompt:'一碗牛肉面'},'food'],[{kind:'invalid',imagePrompt:'未知类型'},'scene']
  ];
  for(const [decision,kind]of rows)assert.equal(Moments.resolveMomentPhotoKind(decision,r),kind,JSON.stringify(decision));
- assert.equal(Moments.resolveMomentPhotoKind({kind:'scene',imagePrompt:'人物坐在窗边'},{appearancePrompt:'黑短发'}),'selfie');
 });
 
-test('普通生图误选自拍时附加脸部参考图和锁脸指令，画猫或明确无人时不带人物图',async t=>{
+test('普通生图始终走纯文生图不附私人参考，自拍模式按角色附带脸部参考图和锁脸指令',async t=>{
  const seen=[];t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{seen.push({prompt,...opts});return image;});
- for(const prompt of ['我在窗边自拍','画一只猫','不要人物，拍窗边的花']){
+ for(const [mode,prompt] of [['selfie','我在窗边自拍'],['scene','我在窗边自拍'],['scene','画一只猫'],['scene','不要人物，拍窗边的花']]){
   const ctx=fixture();Object.assign(ctx.getState().roles[0],{faceReferences:faces,appearancePrompt:'黑短发微卷'});
-  await R.executeTool('send_photo',{mode:'scene',description:prompt},ctx);
+  await R.executeTool('send_photo',{mode,description:prompt},ctx);
  }
  assert.deepEqual(seen[0].references,faces);assert.match(seen[0].prompt,/以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色/);assert.match(seen[0].prompt,/黑短发微卷/);
- assert.deepEqual(seen[1].references,[]);assert.deepEqual(seen[2].references,[]);
+ assert.deepEqual(seen[1].references,[]);assert.deepEqual(seen[2].references,[]);assert.deepEqual(seen[3].references,[]);
 });
 
-test('关闭日常自拍模块后禁止本人照片，称呼好友画静物始终不附私人参考',async t=>{
+test('关闭日常自拍模块后拒绝本人自拍和穿搭，纯文生图不受闲聊自拍词误拦截且不附私人参考',async t=>{
  const seen=[];t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{opts.beforeRequest?.();seen.push({prompt,references:opts.references});return image;});
- for(const enabled of [false,true])for(const kind of ['self','cat','food','no-person','favorite-cat','stranger']){
+ for(const enabled of [false,true]){
   const ctx=fixture(),s=ctx.getState(),r=s.roles[0];r.faceReferences=faces;
   s.roles[1].faceReferences=[image];s.settings.modules.selfie={enabled};
-  const prompt=kind==='self'?`${r.name}坐在窗边的本人照片`:kind==='cat'?`${r.name}，画一只猫`:kind==='food'?'一碗牛肉面':kind==='no-person'?'不要人物，画窗边的花':kind==='favorite-cat'?'画你喜欢的一只猫':'画一位陌生人的肖像';
-  const count=seen.length;
-  const request=R.executeTool('send_photo',{mode:'scene',description:prompt},{...ctx,imageRequest:{userText:prompt}});
-  if(!enabled&&kind==='self'){
-    await assert.rejects(request,/自拍已关闭/);assert.equal(seen.length,count);continue;
+  for(const mode of ['selfie','outfit']){
+   const count=seen.length;
+   const req=R.executeTool('send_photo',{mode,description:`${r.name}坐在窗边`},{...ctx,imageRequest:{userText:'拍张自拍'}});
+   if(!enabled){await assert.rejects(req,/自拍已关闭|mode 选项无效/);assert.equal(seen.length,count);}
+   else{await req;assert.deepEqual(seen.at(-1).references,faces);}
   }
-  await request;
-  const actual=seen.at(-1);
-  assert.deepEqual(actual.references,kind==='self'?faces:[],`${enabled}/${kind}`);
-  assert.equal(actual.references.includes(image),false,'不能混用另一位联系人的参考图');
+  for(const [prompt,userText] of [
+   ['河畔垂柳，水边有石头','我自拍总拍糊。给我看看河边的树吧。'],
+   [`${r.name}，画一只猫`,`${r.name}，画一只猫`],
+   ['一碗牛肉面','一碗牛肉面'],
+   ['画一位陌生人的肖像','画一位陌生人的肖像']
+  ]){
+   await R.executeTool('send_photo',{mode:'scene',description:prompt},{...ctx,imageRequest:{userText}});
+   const actual=seen.at(-1);
+   assert.deepEqual(actual.references,[],`${enabled}/${prompt}`);
+   assert.equal(actual.references.includes(image),false,'不能混用另一位联系人的参考图');
+  }
  }
 });
 
@@ -120,7 +123,7 @@ test('发圈自动配图按全局和联系人开关执行，关闭时自动发�
   const allowed=allowImages&&enabled&&autoMomentsPhoto&&imageMode!=='off'&&momentsPhotoMode!=='off',before=requests;
   const result=await Moments.runNow(momentContext(ctx));assert.equal(result.status,'published');
   assert.equal(requests-before,allowed?1:0);assert.deepEqual(ctx.getState().moments[0].images,allowed?[image]:[]);
-  assert.equal(ctx.getState().moments[0].content,allowed?'照片里的日常':'今天的日常');
+  assert.equal(ctx.getState().moments[0].content,'今天的日常');
   assert.equal(Panel.album(ctx.getState(),ctx.roleId).total,allowed?1:0);
  }
 });
@@ -162,21 +165,21 @@ test('主动联系实际运行时隐藏图片工具，模型强行调用也不�
  assert.equal(imageRequests,0);
 });
 
-test('发圈起草、请求、生图、配文或发布中途关闭联系人图片权限，均回退纯文字',async t=>{
- for(const field of ['imageMode','momentsPhotoMode'])for(const stage of ['decision','request','image','caption','publish']){
+test('发圈起草、请求、生图或发布中途关闭联系人图片权限，均回退纯文字且不调配文模型',async t=>{
+ for(const field of ['imageMode','momentsPhotoMode'])for(const stage of ['decision','request','image','publish']){
   const ctx=fixture();Object.assign(ctx.getState().roles[0],{imageMode:'on',momentsPhotoMode:'on',faceReferences:faces});
   ctx.getState().settings.ai.assign.caption='synthetic-caption';
   const disable=()=>ctx.mutate(s=>{s.roles[0][field]='off';});let requests=0,captions=0;
   const mock=t.mock.method(Providers,'generateImage',async(_s,_p,opts)=>{if(stage==='request')disable();opts.beforeRequest?.();requests++;if(stage==='image')disable();return image;});
   try{
    await Moments.runNow(momentContext(ctx,{
-    modelApi:{call:async(_s,q)=>{if(q.purpose==='caption'){captions++;if(stage==='caption')disable();}else if(stage==='decision')disable();return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字日常',imagePrompt:'窗边自拍'})}};}},
+    modelApi:{call:async(_s,q)=>{if(q.purpose==='caption')captions++;else if(stage==='decision')disable();return {message:{content:JSON.stringify({skip:false,text:'文字日常',imagePrompt:'窗边自拍',kind:'selfie'})}};}},
     executeAction:(name,args,c)=>{if(stage==='publish'&&args.images.length)disable();return A.execute(name,args,c);}
    }));
    const s=ctx.getState(),label=`${field}/${stage}`;
    assert.equal(s.moments.length,1,label);assert.equal(s.moments[0].content,'文字日常',label);assert.deepEqual(s.moments[0].images,[],label);
    assert.equal(Panel.album(s,ctx.roleId).total,0,label);assert.equal(s.engine.data.actions.roleMedia?.length||0,0,label);
-   assert.equal(requests,['decision','request'].includes(stage)?0:1,label);assert.equal(captions,['caption','publish'].includes(stage)?1:0,label);
+   assert.equal(requests,['decision','request'].includes(stage)?0:1,label);assert.equal(captions,0,label);
   }finally{mock.mock.restore();}
  }
 });
@@ -246,7 +249,7 @@ test('只有身材图的普通画图、自拍和朋友圈保留体态且不锁�
  t.mock.method(Providers,'generateImage',async(_s,prompt,opts)=>{calls.push({prompt,refs:opts.references});return image;});
  const ctx=fixture(),r=ctx.getState().roles[0];
  Object.assign(r,{faceReferences:[],bodyReferences:['',...faces]});
- assert.equal(Moments.resolveMomentPhotoKind({kind:'scene',imagePrompt:'全身穿搭'},r),'outfit');
+ assert.equal(Moments.resolveMomentPhotoKind({kind:'outfit',imagePrompt:'全身穿搭'},r),'outfit');
  await A.execute('generate_image',{prompt:'拍你的全身照'},ctx);
  await R.executeTool('send_photo',{mode:'selfie',description:'对镜自拍'},ctx);
  assert.equal(calls.length,2);

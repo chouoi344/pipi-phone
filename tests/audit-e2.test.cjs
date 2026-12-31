@@ -16,22 +16,42 @@ function fixture(){
   return {state,role:state.roles[0]};
 }
 
-test('F-70 缺等待词、空标签和提前宣称成功时不补台词，保留实际过渡语',()=>{
-  for(const text of [undefined,'','   ','（图片）','【照片】','我拍完了。','照片发给你了！','图片已经传过去啦','照片已发。','图来了','这一张拍好了。（图片）发过去啦！']){
+test('第 3 站：等待词与正文仅清占位标签，不再拦截AI关于拍照或发送的说法',()=>{
+  for(const text of [undefined,'','   ','（图片）','【照片】']){
     assert.equal(D.photoWaitingText(text),'',text);
   }
-  for(const text of ['臣少候。','[轻笑]稍等。','等我拍好了再给你。','我还没拍好呢。','你拍好了吗？','“照片发给你了”是你的原话。','红包已经发给你了。']){
+  for(const text of ['臣少候。','[轻笑]稍等。','等我拍好了再给你。','我还没拍好呢。','你拍好了吗？','“照片发给你了”是你的原话。','红包已经发给你了。','我拍完了。','照片发给你了！','图片已经传过去啦','照片已发。','图来了']){
     assert.equal(D.photoWaitingText(text),text.replace('[轻笑]',''));
   }
-  assert.equal(D.photoReplyText('先说另一件事。这一张拍好了。（图片）发过去啦！',{photoDelivered:true,photoPending:true}),'先说另一件事。');
+  assert.equal(D.photoWaitingText('这一张拍好了。（图片）发过去啦！'),'这一张拍好了。发过去啦！');
+  assert.equal(D.photoReplyText('先说另一件事。这一张拍好了。（图片）发过去啦！',{photoDelivered:true,photoPending:true}),'先说另一件事。这一张拍好了。发过去啦！');
   assert.equal(D.photoReplyText('照片发给你了。',{photoDelivered:true}),'照片发给你了。');
 });
-test('E3 普通文字分段、去重和等待词都清理语音标签，保留普通动作',()=>{
+test('第 3 站：私聊不再事后删改AI关于照片、语音或修好的说法',()=>{
+  for(const text of [
+    '照片发过去了，收到没？','照片发了，你那边有收到吗？','我刚发了张照片，你看见了吗？','我发了一张自拍，喜欢吗？',
+    '发了。你收到了吗？','语音已经发给你了，听到了吗？','语音发过去了。你听到了吗？晚点聊。',
+    '修好了呀，拧紧螺丝其实挺稳的。','照片已经拍好啦！先猜猜我在哪～'
+  ]){
+    assert.equal(D.verifiedMediaText(text,{photoRequest:true,voiceRequest:true,editing:true}),text,text);
+  }
+  assert.equal(D.photoWaitingText('我去窗边。照片发过去了，看到没？'),'我去窗边。照片发过去了，看到没？');
+});
+test('A1 否定、反问、条件、旧事、转述及其他人的发送原样保留',()=>{
+  for(const text of [
+    '我没发照片。','你是说已经发了？','我给你发照片了吗？','照片发出去了吗，你那边收到了吗？','我发的照片，你收到了吗？',
+    '如果照片发过去了，你能看到吗？','等语音发过去了，你听听。','上次照片发过去了，你看到了吗？','我之前把照片发给你了，你收到了吗？',
+    '你发的照片我看到了。','他把照片发过去了，你收到了吗？','我把照片发给了同事。','“我说。照片发过去了，收到没？”是你的原话。',
+    '我发了张照片到朋友圈，你看到了吗？','我发了张照片给家人。','我发了个语音给朋友。','我上周发了张照片，你收到了没？',
+    '举例说，照片发过去了，收到没？','文件发过去了，你看到了吗？','报告改完了，收到了吗？','语音我还没录好，你喜欢吗？'
+  ])assert.equal(D.verifiedMediaText(text,{photoRequest:true,voiceRequest:true}),text,text);
+});
+test('第 3 站：普通文字分段、等待词与语音文字入口清理语音标签，不再剪掉重叠句子',()=>{
   const text='[冷笑]还早呢。[轻笑]慢些。';
   assert.deepEqual(D.split(text,{enabled:false}),['还早呢。慢些。']);
   assert.deepEqual(D.split(text,{enabled:true,splitMode:'sentence'}),['还早呢。','慢些。']);
   assert.deepEqual(D.split('[冷笑]（轻笑）还早呢。*笑了一声*慢些。'),['（轻笑）还早呢。','*笑了一声*慢些。']);
-  assert.equal(DeliveryText.uniqueText(text,['还早呢。']),'慢些。');
+  assert.equal(DeliveryText.uniqueText(text,['还早呢。']),'还早呢。慢些。');
   assert.equal(D.photoWaitingText('[轻笑]【语音】慢些。[耳语]'),'慢些。');
 });
 
@@ -133,52 +153,44 @@ test('F-70 降级备份和新版恢复保留灰色提示和已有内容，拒收
   assert.throws(()=>restore(corrupt),/有序交付/);
 });
 
-test('F-71 配置棚拍和电影感时不反向指示，清空和历史默认均只补一次自拍风格',()=>{
+test('第 1 站：自定义画风与默认自拍风格均作为低优先预设补充，绝不删减AI画面词',()=>{
   const {state,role}=fixture(),custom='偏好棚拍打光、电影感调色';
-  const plan=()=>Photo.buildPhotoPlan(state,role,{userText:'给我看你今天的样子',prompt:'坐在窗边，棚拍柔光，电影感光效'});
-  // The image model never sees the persona, so the default may only point at what the shot itself describes.
+  const plan=()=>Photo.buildPhotoPlan(state,role,{prompt:'坐在窗边，棚拍柔光，电影感光效'});
   assert.match(Core.SELFIE_STYLE,/^像聊天时临时拿起手机随手拍一张/);
   assert.doesNotMatch(Core.SELFIE_STYLE,/人设/);
   R.apply(state,'selfie',{stylePrompt:custom});
   assert.ok(plan().prompt.includes(custom));
+  assert.ok(plan().prompt.includes('坐在窗边，棚拍柔光，电影感光效'));
   assert.doesNotMatch(plan().prompt,/随手拍|用现场已有的光线|避免棚拍/);
   for(const value of ['',Core.LEGACY_SELFIE_STYLE,Core.SELFIE_STYLE]){
     R.apply(state,'selfie',{stylePrompt:value});
     assert.equal(plan().prompt.split(Core.SELFIE_STYLE).length,2);
-    assert.doesNotMatch(plan().prompt,/棚拍柔光|电影感光效/);
+    assert.ok(plan().prompt.includes('坐在窗边，棚拍柔光，电影感光效'));
   }
 });
-test('F-71 用户逐张指定画风时只覆盖冲突维度，照片仍绑定角色、合影对象和衣服',()=>{
+test('第 1 站：合影多张绑定角色、合影对象和穿搭参考图，预设画风与AI描述原样保留',()=>{
   const role={faceReferences:['face','side'],bodyReferences:['body'],appearancePrompt:'左眉有痣'};
   const [first,second]=Core.buildShotPrompts({role,userImage:'guest',outfitImage:'coat',count:2,
-    userText:'我们合影。第一张不要棚拍，用自然光。第二张黑白。',stylePrompt:'棚拍打光、电影感调色、美颜磨皮',rawPrompt:'棚拍柔光，电影级调色'});
-  assert.match(first.prompt,/拍摄质感与画风：电影感调色、美颜磨皮/);
-  assert.doesNotMatch(first.prompt,/棚拍柔光|棚拍打光/);
-  assert.match(second.prompt,/拍摄质感与画风：棚拍打光、美颜磨皮/);
-  assert.doesNotMatch(second.prompt,/电影感调色|电影级调色/);
+    stylePrompt:'棚拍打光、电影感调色、美颜磨皮',rawPrompt:'棚拍柔光，电影级调色'});
   for(const shot of [first,second]){
     assert.equal(shot.prompt.includes(Core.SELFIE_STYLE),false);
+    assert.ok(shot.prompt.includes('本次画面要求：棚拍柔光，电影级调色'));
+    assert.ok(shot.prompt.includes('默认画风与拍照质感：棚拍打光、电影感调色、美颜磨皮'));
     assert.deepEqual(shot.references,['face','side','body','coat','guest']);
     assert.match(shot.prompt,/同框的另一人按参考图5识别/);
     assert.match(shot.prompt,/左眉有痣/);
   }
 });
-test('F-71 显式画风、角色画风和风景不强加自拍质感，改图只改指定部分',()=>{
-  const role={faceReferences:['identity']};
-  for(const userText of ['要棚拍打光和电影感调色','来一张水墨风格自拍','不要手机随手拍','Studio lighting, cinematic color']){
-    const [shot]=Core.buildShotPrompts({role,userText,stylePrompt:Core.SELFIE_STYLE});
-    assert.ok(shot.prompt.includes(userText));assert.ok(!shot.prompt.includes(Core.SELFIE_STYLE));
-    assert.deepEqual(shot.references,['identity']);
-  }
-  const [art]=Core.buildShotPrompts({role:{...role,appearancePrompt:'银发，水彩插画'},userText:'拍张照'});
-  assert.match(art.prompt,/水彩插画/);assert.doesNotMatch(art.prompt,/随手拍/);
+test('第 1 站：风景与美食不带自拍质感和角色参考，自定义画风可作补充，改图只改原图',()=>{
+  const role={faceReferences:['identity'],appearancePrompt:'银发，水彩插画'};
   for(const kind of ['scene','food']){
-    const [landscape]=Core.buildShotPrompts({role,kind,stylePrompt:Core.SELFIE_STYLE,userText:'拍一下窗外'});
-    assert.deepEqual(landscape.references,[]);assert.doesNotMatch(landscape.prompt,/手机前置|随手拍|皮肤纹理/);
-    const [custom]=Core.buildShotPrompts({role,kind,stylePrompt:'版画',userText:'拍一下窗外'});
-    assert.match(custom.prompt,/拍摄质感与画风：版画/);
+    const [landscape]=Core.buildShotPrompts({role,kind,stylePrompt:Core.SELFIE_STYLE,rawPrompt:'拍一下窗外'});
+    assert.deepEqual(landscape.references,[]);assert.doesNotMatch(landscape.prompt,/手机前置|随手拍|皮肤纹理|水彩插画/);
+    const [custom]=Core.buildShotPrompts({role,kind,stylePrompt:'版画',rawPrompt:'拍一下窗外'});
+    assert.match(custom.prompt,/默认画风与拍照质感：版画/);
+    assert.match(custom.prompt,/本次画面要求：拍一下窗外/);
   }
-  const [edit]=Core.buildShotPrompts({role,kind:'edit',mode:'edit',sourceImage:'source',stylePrompt:'棚拍打光',userText:'只改背景'});
+  const [edit]=Core.buildShotPrompts({role,kind:'edit',mode:'edit',sourceImage:'source',stylePrompt:'棚拍打光',rawPrompt:'只改背景'});
   assert.deepEqual(edit.references,['source']);assert.doesNotMatch(edit.prompt,/随手拍|棚拍打光/);
   assert.match(edit.prompt,/仅按本次要求调整/);
 });
@@ -278,7 +290,7 @@ test('F-70/F-71 浏览器实发，部分成功由角色回应，重启后重试�
     const shown=list=>list.filter(m=>m.sender!=='user').map(m=>m.type==='image'?'image':m.sender==='system'?'灰字：'+m.content:m.content);
     await page.locator('#view [data-bubble]').filter({hasText:reply}).waitFor();
     const messages=readState(app.db).messages;
-    assert.deepEqual(shown(messages),['在窗边。','image',reply]);
+    assert.deepEqual(shown(messages),['在窗边。照片已经发给你了。','我拍完了。','image',reply]);
     assert.equal(chatCalls,1);assert.equal(feedback.length,1);assert.ok(!feedback[0].tools);
     assert.match(feedback[0].messages.at(-1).content,/计划2张，实际发出1张/);
     if(process.env.PIPI_E2_SHOTS)await page.screenshot({path:path.join(process.env.PIPI_E2_SHOTS,'photo-feedback.png'),animations:'disabled'});
@@ -295,7 +307,7 @@ test('F-70/F-71 浏览器实发，部分成功由角色回应，重启后重试�
     await notice(failed).waitFor();
     const db=readState(app.db);
     assert.deepEqual(statuses(db),[failed]);
-    assert.deepEqual(shown(db.messages),['在窗边。','image',reply,'灰字：'+failed]);
+    assert.deepEqual(shown(db.messages),['在窗边。照片已经发给你了。','我拍完了。','image',reply,'灰字：'+failed]);
     assert.equal(feedback.length,1);
     assert.deepEqual(db.messages.filter(m=>m.sender==='user').map(m=>m.status),['sent','sent']);
     await page.locator('#view img.message-image').waitFor();

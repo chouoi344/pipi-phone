@@ -344,7 +344,7 @@ test('D1 · 仅净化模型撰写的工具字段，保留金额、目标、检�
     assert.deepEqual(JSON.parse(Tools.cleanArguments(name,JSON.stringify(bounded))),{...original,[key]:'今晚见。'});
   }
 });
-test('D1 · 手动配图圈润色被截断时不回退发布，空正文也不切备',async t=>{
+test('D1 · 手动配图圈直接发布原正文不暗中润色，起草截断或空正文也不切备',async t=>{
   let n=0;
   const f=backup(chat(t,()=>{
     if(++n===1)return choice('{"skip":false,"text":"准备出门。","kind":"scene","imagePrompt":"<think>草稿</think>街边"}');
@@ -352,17 +352,23 @@ test('D1 · 手动配图圈润色被截断时不回退发布，空正文也不�
   }));
   const Selfie=require('../lib/engine/modules/selfie.cjs'),Models=require('../lib/engine/models.cjs');
   f.s.settings.ai.models[0].capabilities.push('image');
+  f.s.settings.ai.sources.push({id:'img-src',name:'图源',baseUrl:'https://mock.invalid',key:'fake',kind:'image'});
+  f.s.settings.ai.assign.image='img';
+  f.s.settings.ai.models.push({id:'img',sourceId:'img-src',kind:'image',model:'img',capabilities:[]});
   t.mock.method(Selfie,'canAttachMomentsPhoto',()=>true);
-  t.mock.method(Selfie,'generateRolePhoto',async(_,role,args)=>{assert.equal(args.prompt,'街边');return [{image:'photo'}];});
+  t.mock.method(Selfie,'generateRolePhoto',async(_,role,args)=>{assert.equal(args.prompt,'街边');return [{id:'p1',image:'photo'}];});
   t.mock.method(Models,'resolveCaptionOrImageChat',()=>({modelId:'main'}));
-  t.mock.method(require('../lib/media-store.cjs'),'toDataUrl',()=> 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWMwCsj7DwADmAHwphbYCgAAAABJRU5ErkJggg==');
-  const ctx={...f.opts,signal:new AbortController().signal,clock:Date.now};
+  const ctx={...f.opts,signal:new AbortController().signal,clock:Date.now,complete:()=>{}};
+  await Life.publishManualMoment(ctx);
+  assert.equal(f.s.moments.length,1);
+  assert.equal(f.s.moments[0].content,'准备出门。');
+  assert.deepEqual(f.s.moments[0].images,['photo']);
+  assert.equal(f.requests.length,1);
   await assert.rejects(Life.publishManualMoment(ctx),/未写完/);
-  assert.equal(f.s.moments.length,0);
   assert.equal(f.requests.length,2);
   await assert.rejects(Life.publishManualMoment(ctx),/手动重试/);
   assert.equal(f.requests.length,3);
-  assert.equal(f.s.moments.length,0);
+  assert.equal(f.s.moments.length,1);
 });
 
 const Scheduler=require('../lib/engine/scheduler.cjs'),Outreach=require('../lib/engine/modules/outreach.cjs');
@@ -406,6 +412,7 @@ for(const kind of ['hold','care'])test('D1 · 主动联系 '+kind+' 只终止当
   const {s,role,ctx,requests,pending,tick}=automatic(t,kind==='hold'?choice('<think>草稿</think>'):choice('未说完','length'));
   const user=pending(kind==='hold'?'等我一小时后再聊':'今天有考试。');
   user.createdAt=noon;Outreach.hooks.afterReceive(ctx);user.status='sent';
+  if(kind==='hold')await Registry.executeTool('pause_outreach',{minutes:60,reason:'等我一小时后再聊'},{...ctx,now:()=>noon,liveChat:true});
   const due=noon+60*minute;
   const event={id:'exam',status:'pending',content:'今天有考试',followUpAt:due,createdAt:noon};
   if(kind==='care'){
@@ -438,6 +445,7 @@ test('D1 · 网络失败的约定和主动联系结束本次机会，周期提�
   assert.equal(recurring.nextAt,noon+24*60*minute);
   const user=pending('等我一小时后再聊');
   user.createdAt=noon;Outreach.hooks.afterReceive(ctx);user.status='sent';
+  await Registry.executeTool('pause_outreach',{minutes:60,reason:'等我一小时后再聊'},{...ctx,now:()=>noon,liveChat:true});
   const hold=await tick(noon+60*minute);
   assert.equal(hold.kind,'hold');
   Outreach.errorRelease(s,role.id,hold,{now:noon+60*minute,error:'网络暂时不可用'});

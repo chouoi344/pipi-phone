@@ -40,6 +40,8 @@ html[data-skin="moon"] #view[data-route=discover] > .topbar h2.title-centered, h
   text-align:left;justify-self:start;justify-content:flex-start;grid-column:2;font:550 24.5px/1.55 var(--moon-serif);letter-spacing:1px
 }
 html[data-skin="moon"] #view .chat-retry-status {color:var(--moon-muted)}
+html[data-skin="moon"] .chat-progress-head [data-chat-title] {font-size:16px}
+html[data-skin="moon"] .chat-progress-head [data-chat-cancel] {color:var(--moon-ink);--chat-timer-ink:var(--moon-ink);font-family:var(--moon-sans)}
 html[data-skin="moon"] #view .search-input-wrap, html[data-skin="moon"] .view-stack-layer .search-input-wrap {background:var(--moon-field);border-radius:12px;color:var(--moon-ink);box-shadow:none}
 html[data-skin="moon"] #view > .search-bar, html[data-skin="moon"] .view-stack-layer > .search-bar {background:transparent;padding:2px 22px 4px}
 html[data-skin="moon"] #view > .search-bar .search-input-wrap, html[data-skin="moon"] .view-stack-layer > .search-bar .search-input-wrap {

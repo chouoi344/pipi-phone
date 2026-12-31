@@ -25,4 +25,13 @@ public final class PipiApplication extends Application {
             // Defer error reporting to MainActivity if preferences are corrupted.
         }
     }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
+            try {
+                if (AppMode.isLocal(this) && LocalNodeServer.isReady()) LocalNodeServer.trimMemory(this);
+            } catch (Throwable ignored) {}
+        }
+    }
 }

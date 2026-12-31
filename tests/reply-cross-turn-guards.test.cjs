@@ -83,73 +83,43 @@ function setup(t,responses,mode='off'){
   }
   return {...f,requests:provider.requests,send,spoken};
 }
-test('14 轮 29 条原话完整回放，纯复读一次拦截，失败用户消息保留原编号、正文并退出输入状态',async t=>{
-  assert.equal(lines.join('\n').length,524);assert.equal(replay.length,535);
-  const f=setup(t,[{content:replay}],'emotional'),before=structuredClone(f.s.messages);
-  const {m,run,delivered}=await f.send();
+test('第 3 站：不再拦截重复旧话的文字回复，原样送达且不额外重调或擅自转语音',async t=>{
+  const f=setup(t,[{content:replay}],'emotional');
+  const {m,run,delivered}=await f.send('打一遍给我看');
   assert.equal(f.requests.length,1);assert.deepEqual(f.spoken,[]);
-  assert.equal(m.status,'error');assert.equal(m.content,'我回来啦');
-  assert.equal(m.id,run.targetId);assert.equal(run.status,'failed');assert.match(run.error,/旧对白/);
-  assert.equal(run.answer,undefined);assert.equal(run.deliveryItems?.length||0,0);assert.deepEqual(delivered,[]);
-  assert.deepEqual(f.s.messages.slice(0,-1),before);
+  assert.equal(m.status,'sent');assert.equal(run.status,'completed');
+  assert.equal(run.answer,replay);assert.equal(delivered.length,1);assert.equal(delivered[0].content,replay);
   const body=f.requests[0];
   assert.doesNotMatch(JSON.stringify(body),/小夜灯|橘子汽水|frequency_penalty|presence_penalty/);
-  assert.match(body.messages[0].content,/不重演或拼接.*复述、回顾或续写/);
   assert.deepEqual(body.messages.map(m=>m.role),['system','user','assistant','user','assistant','user']);
 });
-for(const [name,user,content,length] of [
-  ['空格拼接旧对白','我回来啦',lines.join(' '),524],
-  ['要求原样发照片','把刚才那张照片原样发给我',replay,535],
-  ['整段套引号','你在干嘛呀','“'+lines.join('\n')+'”',526],
-])test(name+'时仍拦截 29 条旧话，不追加模型调用',async()=>{
-  assert.equal(content.length,length);
-  const f=phone(),target=f.add('user',user,{status:'pending'});
-  const config={id:'isolated',maxContextTokens:128000,capabilities:['text']};
-  let calls=0;
-  const modelApi={resolve:()=>config,async call(_s,r){
-    calls++;await r.prepareMessages(config,r.messages);
-    return {model:config,message:{content}};
-  }};
-  await assert.rejects(P.run({...f,targetId:target.id,modelApi}),{code:'PROVIDER_REPEAT'});
-  assert.equal(calls,1);assert.equal(f.s.messages.at(-1),target);
-});
-test('重发媒体不豁免文字复读，要求复述图片中的文字仍放行',()=>{
-  const f=phone(),clean=userText=>Text.replyGuard({role:f.role,userText,rows:f.bubbles}).clean(replay);
-  for(const media of ['照片','图片','自拍','语音','视频','表情包']){
-    assert.equal(clean('把刚才的'+media+'原样发给我'),'');
-    assert.equal(clean('再发一遍刚才的'+media),'');
-  }
-  assert.equal(clean('把那句语音原样发给我'),'');
-  assert.equal(clean('把图片里的那两句话原样发给我'),replay);
-  assert.equal(clean('请用语音复述刚才那几句'),replay);
-});
-test('空白与分隔标点均可隔开 29 条旧话，保留末尾新句和引号',()=>{
+test('第 3 站：replyGuard、dropRepeats、stripHistoryPrefix 与 cleanStep 均原样透传',()=>{
   const f=phone(),guard=Text.replyGuard({role:f.role,userText:'我在呢',rows:f.bubbles});
-  for(const sep of [' ','\t','\u3000','\n','，','。','、','!','；','？！','……']){
-    const old=lines.join(sep);
-    assert.equal(guard.clean(old),'');
-    assert.equal(guard.clean(old+sep+'“你好呀”'),'“你好呀”');
-  }
-  for(const [left,right] of ['“”','‘’','「」','『』','""',"''"]){
-    const quoted=left+lines.join(' ')+right;
-    assert.equal(guard.clean(quoted),'');
-    assert.equal(Text.replyGuard({role:f.role,userText:'把你刚才那几句话原样发给我',rows:f.bubbles}).clean(quoted),quoted);
-  }
+  assert.equal(guard.clean(replay),replay);
+  assert.equal(Text.dropRepeats(replay,[]),replay);
+  assert.equal(Text.stripHistoryPrefix(replay,[]),replay);
+  const quote=tool('reply_quote',{messageId:f.bubbles[0].id,text:replay+'\n'+fresh});
+  quote.extra_content={google:{thought_signature:'signature'}};
+  const photo=tool('send_photo',{mode:'scene',waitText:replay+'\n'+fresh});
+  const cleaned=Delivery.cleanStep(replay,[quote,photo],guard);
+  assert.equal(cleaned.text,replay);assert.equal(cleaned.repeated,false);assert.equal(cleaned.blockedQuote,false);
+  assert.deepEqual(cleaned.calls,[quote,photo]);
 });
-for(const mode of ['off','emotional'])test('文字回复只留下新尾句，旧情绪设置也不擅自朗读 '+mode,async t=>{
-  const f=setup(t,[{content:'  小夏：\n'+replay+'\r\n  '+fresh}],mode);
+for(const mode of ['off','emotional'])test('第 3 站：文字回复保留全文，旧情绪设置不擅自朗读 '+mode,async t=>{
+  const full='  小夏：\n'+replay+'\r\n  '+fresh;
+  const f=setup(t,[{content:full}],mode);
   const {m,run,delivered}=await f.send();
   assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.status,'completed');
-  assert.equal(run.answer,fresh);assert.equal(run.deliveryItems.map(item=>item.message.content).join(''),fresh);
-  assert.equal(delivered.map(row=>row.content).join(''),fresh);
-  assert.deepEqual(f.spoken,[]);assert.deepEqual(delivered.map(m=>m.type),['text','text']);
+  assert.equal(run.answer,'小夏：\n'+replay+'\n  '+fresh);
+  assert.deepEqual(f.spoken,[]);assert.ok(delivered.every(row=>row.type==='text'));
 });
-test('旧情绪设置下角色选了语音，合成、队列和消息只保留新尾句',async t=>{
-  const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:replay+'\n'+fresh})]}],'emotional');
+test('第 3 站：旧情绪设置下角色选了语音，合成与消息均保留完整台词',async t=>{
+  const full=replay+'\n'+fresh,expectedTts=require('../lib/engine/modules/voice.cjs').prepareSpeech(full).ttsText;
+  const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:full})]}],'emotional');
   const {m,run,delivered}=await f.send();
   assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.status,'completed');
-  assert.deepEqual(f.spoken,[fresh]);assert.deepEqual(run.deliveryItems.map(item=>item.message.content),[fresh]);
-  assert.deepEqual(delivered.map(row=>[row.type,row.content,row.meta.transcript]),[['voice',fresh,fresh]]);
+  assert.deepEqual(f.spoken,[expectedTts]);assert.deepEqual(run.deliveryItems.map(item=>item.message.content),[full]);
+  assert.deepEqual(delivered.map(row=>[row.type,row.content,row.meta.transcript]),[['voice',full,full]]);
 });
 test('独立 SQL 窗口可查已整理气泡，排除撤回、删除、失败、他人、当前目标之后的原话',async t=>{
   const f=phone(),before=f.bubbles[0];
@@ -177,102 +147,20 @@ test('独立 SQL 窗口可查已整理气泡，排除撤回、删除、失败、
     calls++;const request=await r.prepareMessages(config,r.messages);
     assert.ok(!JSON.stringify(request).includes(lines[0]));return {model:config,message:{content:replay}};
   }};
-  await assert.rejects(P.run({...readers,getState:()=>readers.readChatContext(f.roleId,target.id),roleId:f.roleId,targetId:target.id,modelApi:api}),{code:'PROVIDER_REPEAT'});
+  assert.equal(await P.run({...readers,getState:()=>readers.readChatContext(f.roleId,target.id),roleId:f.roleId,targetId:target.id,modelApi:api}),replay);
   assert.equal(calls,1);
 });
-test('仅 8 条，开头为 ❤️，精确保留尾句的引号、数字、表情与内部空白，不跳过中间气泡',()=>{
-  const f=phone(),rows=f.bubbles.slice(0,8);
-  const guard=Text.replyGuard({role:f.role,userText:'我在呢',rows});
-  const suffix='“你好” 🐈  A  007\n\n下一行还在';
-  const old=lines.slice(0,8);
-  for(const prefix of ['','小夏: ','角色名：\n',' \n小夏 ： ']){
-    const value=prefix+old.join(' \r\n\n ').replace('明天','明  天');
-    assert.equal(guard.clean(value),'');assert.equal(guard.clean(value+'\n  '+suffix),suffix);
-  }
-  assert.equal(guard.clean('[轻笑]'+old.join('\n')+'\n[耳语]'+suffix),'[耳语]'+suffix);
-  const codes=['请把箱子编号改成 AB 12','下午三点以前送到楼下大厅'];
-  const codeGuard=Text.replyGuard({role:f.role,rows:codes.map(content=>f.add('assistant',content)),userText:'好'});
-  assert.equal(codeGuard.clean(codes.join('\n')+fresh),codes.join('\n')+fresh);
-  assert.equal(codeGuard.clean(codes.join('\n')+'\n'+fresh),fresh);
-  const changed=codes.join('\n').replace('AB 12','AB12')+'\n'+fresh;
-  assert.equal(codeGuard.clean(changed),changed);
-  for(const sample of [old.slice(0,1).concat(old.slice(2)).join('\n'),old.slice().reverse().join(''),old[0]+fresh,old[0].repeat(5),old[0]+old[1].replace('别','要')]){
-    assert.equal(guard.clean(sample),sample);
-  }
-});
-test('同轮撤回先于首次历史读取，懒加载不能再把撤回原文纳入比对',()=>{
-  const f=phone(),rows=f.bubbles.slice(0,2),guard=Text.replyGuard({role:f.role,userText:'好',rows});
-  guard.recall(rows[0].id);
-  const sample=rows.map(row=>row.content).join('\n');
-  assert.equal(guard.clean(sample),sample);
-});
-test('无标点旧气泡不能切入连续中文、字母或数字，也不能绕过中间气泡的边界',()=>{
-  const f=phone(),first='我带着两只杯子站在桥边。',second='你到路口的时候给我打个电话。';
-  const guardFor=prior=>Text.replyGuard({role:f.role,userText:'明天呢',rows:prior.map(content=>f.add('assistant',content))});
-  for(const [old,next] of [['我明天不去','办公室，直接去车站接你'],['我明天不去','A区'],['编号A','区'],['编号10','08'],['❤️','今天也想你']]){
-    const guard=guardFor([first,second,old]),head=first+second+'\n';
-    assert.equal(guard.clean(head+old+next),old+next);
-    assert.equal(guard.clean(head+old+'\r\n\n'+next),next);
-    assert.equal(guard.clean(head+old+'；'+next),next);
-    assert.equal(guard.clean(head+old),'');
-    const joined=old+next+'\n'+second;
-    assert.equal(guardFor([old,next,second]).clean(joined),joined);
-  }
-  assert.equal(guardFor([first,second,'❤️','早，小猫。']).clean(first+second+'❤️\n早，小猫。'+fresh),fresh);
-  assert.equal(guardFor([first,second]).clean(first+second+fresh),fresh);
-});
-test('用户要求原样重发两句话，原本就带引号的对白照常发出',async t=>{
-  const quotes=['“我带着两只杯子站在桥边。”','“你到路口的时候给我打个电话。”'];
-  const text=quotes.join('\n'),f=setup(t,[{content:text}]);
-  for(const line of quotes)f.add('assistant',line);
-  const {m,run,delivered}=await f.send('把你刚才那两句话原样发给我');
-  assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.answer,text);
-  assert.equal(delivered.map(row=>row.content).join(''),quotes.join(''));
-});
-test('原样、一字不差等明确请求放行，普通聊天中内嵌引号不能掩盖复读',()=>{
-  const f=phone(),prior=['我今天买了一本叫“春日来信”的书。','你要看的那一页我也替你折好了。'];
-  const rows=prior.map(content=>f.add('assistant',content)),copy=prior.join('\n');
-  const clean=(userText,text)=>Text.replyGuard({role:f.role,userText,rows}).clean(text);
-  for(const user of ['原样发给我','把你刚才那两句话原样发给我','刚才那几句再发一遍','一字不差发给我','原话发我','一字不落地给我发一遍']){
-    assert.equal(clean(user,copy),copy);
-  }
-  assert.equal(clean('文件原样保存就好',copy),'');
-  assert.equal(clean('请原样发货',copy),'');
-  assert.equal(clean('我回来了',copy+'\n“你好呀”'),'“你好呀”');
-  assert.equal(clean('我回来了','「'+copy+'」'),'');
-  assert.equal(clean('把你刚才那两句话原样发给我','「'+copy+'」'),'「'+copy+'」');
-  for(const quoted of [['「我带着两只杯子站在桥边。','你到路口的时候给我打个电话。」'],
-    ['“我带着两只杯子站在桥边。”','“你到路口的时候给我打个电话。”']]){
-    const guard=Text.replyGuard({role:f.role,userText:'我回来了',rows:quoted.map(content=>f.add('assistant',content))});
-    assert.equal(guard.clean(quoted.join('\n')),'');
-  }
-});
-test('最近用户主动要求复述时，真实请求和交付正常保留旧话',async t=>{
-  const f=setup(t,[{content:replay}]);
-  const {m,run,delivered}=await f.send('你刚才说了啥再发一遍');
-  assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.answer,replay);
-  assert.equal(delivered[0].content,replay);
-});
-test('高频短口头禅、单条、零散出现与最后一条显式复述、回顾、续写均放行',()=>{
-  const f=phone(),short=['早，小猫。','晚安，小猫。','❤️','嗯嗯','好呀'];
-  const rows=short.map(content=>f.add('assistant',content));
-  const g=Text.replyGuard({role:f.role,userText:'今天怎么样',rows:[...rows,...rows,...f.bubbles]});
-  for(const s of [...short,short.join('').repeat(4),short.join(fresh),lines[0],lines[0]+'\n'+fresh])assert.equal(g.clean(s),s);
-  for(const userText of ['你刚才说了啥再发一遍','帮我复述一下','帮我回顾刚才发的','再说一遍','请续写','请引用原文']){
-    assert.equal(Text.replyGuard({role:f.role,userText,rows:f.bubbles}).clean(replay),replay);
-  }
-});
-test('先成功转账、模型再纯复读，正常完结，保留单笔交易及配对回执',async t=>{
+test('先成功转账、模型再回复原话，正常完结，保留单笔交易及配对回执',async t=>{
   const transfer=tool('send_transfer',{amountYuan:1,note:'午饭'});
   const f=setup(t,[{content:null,tool_calls:[transfer]},{content:replay}]);
   const {m,run,exec,delivered}=await f.send('请给我一块钱');
-  assert.equal(f.requests.length,2);assert.equal(m.status,'sent');assert.equal(run.status,'completed');assert.equal(run.answer,'');
-  assert.deepEqual(delivered.map(row=>row.type),['transfer']);assert.equal(exec.actions.filter(row=>row.runId===run.id&&row.status==='completed').length,1);
+  assert.equal(f.requests.length,2);assert.equal(m.status,'sent');assert.equal(run.status,'completed');assert.equal(run.answer,replay);
+  assert.deepEqual(delivered.map(row=>row.type),['transfer','text']);assert.equal(exec.actions.filter(row=>row.runId===run.id&&row.status==='completed').length,1);
   const block=exec.history[m.id].blocks[0];assert.equal(block.results[0].tool_call_id,transfer.id);
   const messages=f.requests[1].messages;
   assert.equal(messages.at(-2).tool_calls[0].id,transfer.id);assert.equal(messages.at(-1).tool_call_id,transfer.id);
 });
-test('复读正文伴随两笔转账，首笔成功、次笔余额不足，两份回执均送回模型再交付新回复',async t=>{
+test('伴随两笔转账时，未确认正文仍暂扣直到全部支付核验完成，首笔成功、次笔余额不足返回两份回执',async t=>{
   const calls=[1,2].map(amountYuan=>({...tool('send_transfer',{amountYuan,note:'第'+amountYuan+'笔'}),id:'payment-'+amountYuan}));
   const answer='第一笔转好了，第二笔余额不足。';
   const f=setup(t,[{content:replay,tool_calls:calls},{content:answer}]);
@@ -290,7 +178,7 @@ test('复读正文伴随两笔转账，首笔成功、次笔余额不足，两�
   assert.deepEqual(delivered.map(row=>row.type),['transfer','text']);assert.equal(delivered[0].meta.amountCents,100);
   assert.equal(delivered[1].content,answer);
 });
-test('复读正文伴随历史检索，读取回执后继续执行引用回复',async t=>{
+test('查询步骤保留正文，读取回执后继续执行引用回复',async t=>{
   const lookup=tool('select_message_targets',{action:'reply_quote',query:'第1轮用户消息'});
   const responses=[{content:replay,tool_calls:[lookup]}],f=setup(t,responses);
   const target=f.s.messages[0],answer='找到了，是这一条。';
@@ -298,66 +186,54 @@ test('复读正文伴随历史检索，读取回执后继续执行引用回复',
   const {m,run,delivered}=await f.send('帮我找找最开始的那条消息');
   assert.equal(f.requests.length,2);
   const [step,receipt]=f.requests[1].messages.slice(-2);
-  assert.equal(step.content,null);assert.equal(step.tool_calls[0].id,lookup.id);
+  assert.equal(step.content,replay);
+  assert.equal(step.tool_calls[0].id,lookup.id);
   assert.equal(receipt.tool_call_id,lookup.id);assert.equal(JSON.parse(receipt.content).messages[0].messageId,target.id);
   assert.equal(m.status,'sent');assert.equal(run.status,'completed');
-  assert.equal(delivered.length,1);assert.equal(delivered[0].content,answer);assert.equal(delivered[0].meta.quote.messageId,target.id);
+  assert.equal(delivered[0].content,replay);
+  assert.equal(delivered.at(-1).content,answer);assert.equal(delivered.at(-1).meta.quote.messageId,target.id);
 });
-for(const final of [replay,''])test('纯查询不算真实交付，读取回执后最终仍无新正文才拦截 '+(final?'复读':'空回复'),async t=>{
+test('纯查询后若模型最终返回空回复仍按空回复失败，返回文字则正常交付',async t=>{
   const lookup=tool('select_message_targets',{action:'reply_quote'});
-  const f=setup(t,[{content:replay,tool_calls:[lookup]},{content:final}]);
-  const {m,run,delivered}=await f.send();
-  assert.equal(f.requests.length,2);assert.equal(m.status,'error');assert.match(run.error,/旧对白/);assert.deepEqual(delivered,[]);
+  const f1=setup(t,[{content:null,tool_calls:[lookup]},{content:''}]);
+  const r1=await f1.send();
+  assert.equal(f1.requests.length,2);assert.equal(r1.m.status,'error');assert.deepEqual(r1.delivered,[]);
+  const f2=setup(t,[{content:null,tool_calls:[lookup]},{content:replay}]);
+  const r2=await f2.send();
+  assert.equal(f2.requests.length,2);assert.equal(r2.m.status,'sent');assert.equal(r2.delivered[0].content,replay);
 });
-test('明确只要拍一拍时，同一步附带纯复读文字仍仅执行一次动作，不额外续调',async t=>{
-  const f=setup(t,[{content:replay,tool_calls:[tool('pat_user',{})]}]);
+test('角色明确选择只拍一拍时，同一步附带文字仅执行动作，不额外续调',async t=>{
+  const f=setup(t,[{content:replay,tool_calls:[tool('pat_user',{onlyPat:true})]}]);
   const {m,run,exec,delivered}=await f.send('只拍一拍我，不发文字。');
   assert.equal(f.requests.length,1);assert.equal(run.status,'completed');assert.equal(m.status,'sent');
   assert.equal(delivered.length,1);assert.equal(delivered[0].meta.kind,'pat');
   assert.equal(exec.history[m.id].blocks[0].assistant.content,null);
 });
-test('普通拍一拍附带旧话时清空正文，按原流程取回执，最终仍复读也不重做成功动作',async t=>{
-  const f=setup(t,[{content:replay,tool_calls:[tool('pat_user',{})]},{content:replay}]);
-  const {m,run,delivered}=await f.send();
-  assert.equal(f.requests.length,2);assert.equal(f.requests[1].messages.at(-1).tool_call_id,'one-pat_user');
-  assert.equal(m.status,'sent');assert.equal(run.status,'completed');assert.equal(run.answer,'');
-  assert.deepEqual(delivered.map(row=>row.meta.kind),['pat']);
-});
-test('真实发圈工具已经落库，之后只有旧内容，保留动态和成对回执且不要求用户重试',async t=>{
+test('真实发圈工具已经落库，之后回复原话照常发出且保留动态与成对回执',async t=>{
   const post=tool('post_moment',{text:'今天窗台的小薄荷又长出了两片新叶子。'});
   const f=setup(t,[{content:null,tool_calls:[post]},{content:replay}]);
   const {m,run,exec,delivered}=await f.send('帮我发条关于薄荷的动态');
   assert.equal(f.requests.length,2);assert.equal(run.status,'completed');assert.equal(m.status,'sent');
   assert.equal(f.s.moments.filter(row=>row.content.includes('窗台的小薄荷')).length,1);
   assert.equal(exec.history[m.id].blocks[0].results[0].tool_call_id,post.id);
-  assert.deepEqual(delivered,[]);assert.equal(run.answer,'');
+  assert.equal(delivered.length,1);assert.equal(delivered[0].content,replay);
 });
-test('语音参数及动作附带正文在工具记录、TTS 与入队前分别净化，不破坏工具签名',async t=>{
-  const f=setup(t,[{content:replay+'\n这是另外一句。',tool_calls:[tool('send_voice',{text:replay+'\n'+fresh})]}],'on');
-  const {m,run,exec,delivered}=await f.send('想听你说话');
-  assert.equal(f.requests.length,1);assert.equal(run.status,'completed');assert.deepEqual(f.spoken,[fresh]);
-  assert.deepEqual(delivered.map(row=>row.content),['这是另外一句。',fresh]);
-  assert.doesNotMatch(JSON.stringify(exec.history[m.id]),/小夜灯|橘子汽水/);
-  const guard=Text.replyGuard({role:f.role,userText:'好呢',rows:f.bubbles});
-  const quote=tool('reply_quote',{messageId:m.id,text:replay+'\n'+fresh});quote.extra_content={google:{thought_signature:'signature'}};
-  const photo=tool('send_photo',{mode:'scene',waitText:replay+'\n'+fresh});
-  const {calls}=Delivery.cleanStep('',[quote,photo],guard);
-  assert.deepEqual(JSON.parse(calls[0].function.arguments),{messageId:m.id,text:fresh});
-  assert.deepEqual(calls[0].extra_content,quote.extra_content);
-  assert.deepEqual(JSON.parse(calls[1].function.arguments),{mode:'scene',waitText:fresh});
-});
-test('纯复读语音参数不朗读、不入队、不追加聊天请求',async t=>{
+test('语音工具重说旧话不再被拦截，原样合成并送达',async t=>{
+  const expectedTts=require('../lib/engine/modules/voice.cjs').prepareSpeech(replay).ttsText;
   const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:replay})]}],'on');
-  const {run,delivered}=await f.send();
-  assert.equal(f.requests.length,1);assert.deepEqual(f.spoken,[]);assert.match(run.error,/旧对白/);assert.deepEqual(delivered,[]);
+  const {m,run,delivered}=await f.send('给我念一遍');
+  assert.equal(f.requests.length,1);assert.equal(m.status,'sent');assert.equal(run.status,'completed');
+  assert.deepEqual(f.spoken,[expectedTts]);assert.deepEqual(delivered.map(row=>[row.type,row.content]),[['voice',replay]]);
 });
-test('语音合成失败只投递一次原话，结果反馈复读旧对白时不发出',async t=>{
+test('语音合成失败只投递一次原话，结果反馈回复原样送达',async t=>{
   const f=setup(t,[{content:null,tool_calls:[tool('send_voice',{text:'要试着发这条语音。'})]},{content:replay}],'on');
   let calls=0;t.mock.method(Providers,'speak',async()=>{calls++;throw Error('本地模拟失败');});
   const {run,delivered}=await f.send();
   const end=Date.now()+3000;
   while(!run.feedbackFinished){assert.ok(Date.now()<end,'反馈未完成');await wait(5);}
   assert.equal(f.requests.length,2);assert.equal(calls,1);assert.equal(run.status,'completed');
-  assert.deepEqual(delivered.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content,m.meta?.degradedFromVoice]),[['text','要试着发这条语音。',true]]);
-  assert.equal(f.s.messages.at(-1).sender,'system');assert.equal(f.s.messages.at(-1).content,'语音未发出，已改发文字');
+  assert.deepEqual(delivered.filter(m=>m.sender==='assistant').map(m=>[m.type,m.content,m.meta?.degradedFromVoice]),[
+    ['text','要试着发这条语音。',true],
+    ['text',replay,undefined]
+  ]);
 });

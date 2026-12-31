@@ -14,7 +14,7 @@ function fixture(){let state=sampleState();state.messages=[];state.settings.time
  const start=()=>O.jobs[0].run({getState,mutate,isBusy:runtime.isBusy,initiate:runtime.initiate,now:at});
  return {getState,mutate,roleId,api,config,runtime,start};
 }
-test('a proactive sticker leaves room for a genuine photo in the same turn and only that photo spends the quota',async t=>{
+test('a proactive sticker tool call leaves room for a genuine photo in the same turn and only that photo spends the quota',async t=>{
  const image='data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.alloc(4),Buffer.from('IHDR'),Buffer.alloc(8)]).toString('base64');
  for(const withPhoto of [false,true])await t.test(withPhoto?'sticker and photo':'sticker only',async t=>{
   const f=fixture();t.after(()=>f.runtime.close());f.config.capabilities.push('tool_use');
@@ -24,14 +24,19 @@ test('a proactive sticker leaves room for a genuine photo in the same turn and o
    (s.engine.data.actions??={}).roleMedia=[{id:'pic',roleId:f.roleId,image,createdAt:at}];
    s.settings.modules.outreach={dailyPhotoMax:1};
   });
-  let calls=0;f.api.call=async()=>{
+  let calls=0;f.api.call=async(_s,req)=>{
    calls++;
-   return {model:f.config,modelId:'isolated',message:withPhoto
-    ?{role:'assistant',content:'给你看。[[表情:笑]]',tool_calls:[{id:'call-1',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'album_reuse',sourceMediaId:'pic'})}}]}
-    :{role:'assistant',content:'[[表情:笑]]'}};
+   assert.ok(req.tools.some(t=>t.function.name==='search_stickers'));
+   assert.ok(req.tools.some(t=>t.function.name==='send_sticker'));
+   if(calls===1){
+    const tool_calls=[{id:'stk-1',type:'function',function:{name:'send_sticker',arguments:JSON.stringify({stickerId:'s1'})}}];
+    if(withPhoto)tool_calls.push({id:'call-1',type:'function',function:{name:'send_photo',arguments:JSON.stringify({mode:'album_reuse',sourceMediaId:'pic'})}});
+    return {model:f.config,modelId:'isolated',message:{role:'assistant',content:withPhoto?'给你看。':null,tool_calls}};
+   }
+   return {model:f.config,modelId:'isolated',message:{role:'assistant',content:''}};
   };
   await f.start();await until(()=>!f.runtime.isBusy(f.roleId));
-  assert.equal(calls,1);
+  assert.equal(calls,2);
   const s=f.getState(),sent=s.messages.filter(m=>m.sender==='assistant'&&m.type==='image');
   assert.equal(sent.length,withPhoto?2:1);assert.equal(sent[0].meta.stickerId,'s1');
   if(!withPhoto)assert.equal(s.messages.filter(m=>m.sender==='assistant').length,1);
@@ -114,4 +119,47 @@ test('B15 emotional outreach stays text when proactive voice is disabled',async 
  await f.start();await until(()=>!f.runtime.isBusy(f.roleId));
  assert.equal(speech.mock.callCount(),0);
  assert.deepEqual(f.getState().messages.filter(m=>m.sender==='assistant').map(m=>m.type),['text']);
+});
+
+test('第 6 站：主动联系补齐查共同记忆与查自己日程只读工具，拦截未授权写操作，且只读查询后静默不扣次数',async t=>{
+ const MemoryStore=require('../lib/engine/memory-store.cjs');
+ const f=fixture();t.after(()=>f.runtime.close());
+ f.config.capabilities.push('tool_use');
+ f.mutate(s=>{
+  R.apply(s,'memory',{enabled:true});
+  Schedule.saveForRole(s,f.roleId,{slots:[
+   {start:'08:00',end:'10:00',activity:'去花市买郁金香',scene:'花市',phone:'free',restType:'none'},
+   {start:'10:00',end:'23:59',activity:'自由阅读',scene:'书房',phone:'free',restType:'none'}
+  ]},at);
+  const oldMsg=S.message(s,S.role(s,f.roleId),'system','你撤回了一条消息','text',{createdAt:at-10*3600000,meta:{kind:'recalled',author:'user'}});
+  for(let i=0;i<25;i++)S.message(s,S.role(s,f.roleId),'user','闲聊'+i,'text',{createdAt:at-(180-i)*60000});
+  MemoryStore.upsertCard(undefined,s,f.roleId,{content:'用户爱喝无糖桂花茶',memoryType:'PREFERENCE',importance:0.8,createdAt:at-86400000});
+  MemoryStore.upsertCard(undefined,s,f.roleId,{content:'已撤回来源的桂花茶秘密',origin:'auto',createdAt:at-10*3600000},{sourceMessages:[{id:oldMsg.id}]});
+ });
+ let step=0,receipts=[];
+ f.api.call=async(_s,req)=>{
+  step++;
+  const names=(req.tools||[]).map(x=>x.function.name);
+  assert.ok(names.includes('recall_memory'));
+  assert.ok(names.includes('query_life_schedule'));
+  assert.ok(!names.includes('send_redpacket'));
+  assert.ok(!names.includes('post_moment'));
+  if(step===1){
+   return {model:f.config,modelId:'isolated',message:{role:'assistant',content:null,tool_calls:[
+    {id:'m1',type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query:'桂花茶'})}},
+    {id:'s1',type:'function',function:{name:'query_life_schedule',arguments:JSON.stringify({section:'plan'})}},
+    {id:'bad',type:'function',function:{name:'send_redpacket',arguments:JSON.stringify({amountYuan:10,note:'越权'})}}
+   ]}};
+  }
+  receipts=req.messages.filter(m=>m.role==='tool').map(m=>JSON.parse(m.content));
+  return {model:f.config,modelId:'isolated',message:{role:'assistant',content:'[NO_ACTION]'}};
+ };
+ await f.start();await until(()=>!f.runtime.isBusy(f.roleId));
+ assert.equal(step,2);
+ assert.equal(receipts[0].count,1);
+ assert.equal(receipts[0].memories[0].content,'用户爱喝无糖桂花茶');
+ assert.ok(!JSON.stringify(receipts[0]).includes('已撤回来源'));
+ assert.equal(receipts[1].plan.slots.find(x=>x.start==='08:00').activity,'去花市买郁金香');
+ assert.equal(receipts[2].ok,false);
+ assert.equal(O.view(f.getState(),f.roleId,at).count,0,'只读查询后决定 [NO_ACTION] 不应扣主动联系次数');
 });

@@ -10,5 +10,10 @@ https://{$PIPI_HTTPS_HOST} {
 			disable_tlsalpn_challenge
 		}
 	}
-	reverse_proxy pipi-phone:8000
+	reverse_proxy pipi-phone:8000 {
+		flush_interval -1
+		transport http {
+			keepalive 30s
+		}
+	}
 }

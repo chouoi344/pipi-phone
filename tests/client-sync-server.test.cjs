@@ -64,7 +64,7 @@ test('sync bootstrap is authenticated, advertises capabilities and contains only
   const changed=await f.request('/api/sync',undefined,{...startup,'X-Pipi-For-Session':'another-session'});
   assert.equal(changed.status,409);assert.equal(changed.value.code,'SESSION_CHANGED');assert.equal(changed.value.state,undefined);
   assert.equal((await f.request('/api/sync',undefined,startup)).value.messageCount,13);
-  assert.deepEqual(status.clientProtocol,{name:'pipi-phone',version:1,features:['state-v1','chat-progress-v1','sync-v1','messages-v1','messages-global-search-v1']});assert.deepEqual(manifest.clientProtocol,status.clientProtocol);
+  assert.deepEqual(status.clientProtocol,{name:'pipi-phone',version:1,features:['state-v1','chat-progress-v1','sync-v1','messages-v1','messages-global-search-v1','messages-context-v1']});assert.deepEqual(manifest.clientProtocol,status.clientProtocol);
   const response=await f.sync();assert.equal(response.status,200);const value=response.value;assert.equal(value.mode,'reset');assert.equal(value.schema,1);assert.equal(value.messageCoverage,'heads');assert.equal(value.state.messages.length,2);
   assert.deepEqual(value.state.messages.map(m=>m.id),f.raw().messages.filter((m,i,all)=>all.findLastIndex(x=>x.roleId===m.roleId)===i).map(m=>m.id));
   const serialized=JSON.stringify(value);for(const secret of ['PRIVATE_PROVIDER_KEY','PRIVATE_SUMMARY','PRIVATE_EXECUTION','PRIVATE_AI_KEY','PRIVATE_OVERRIDE_KEY','PRIVATE_ROLE_MEDIA','PRIVATE_VECTOR'])assert.ok(!serialized.includes(secret));

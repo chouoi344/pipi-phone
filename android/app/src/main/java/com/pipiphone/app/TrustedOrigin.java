@@ -20,6 +20,11 @@ final class TrustedOrigin {
     /** New entries, including a host with a custom port, never infer HTTP. */
     static TrustedOrigin fromInput(String input) {
         String address = input.trim();
+        if (address.indexOf('?') < 0 && address.indexOf('#') < 0) {
+            String lower = address.toLowerCase(Locale.ROOT);
+            if (lower.endsWith("/index.html/")) address = address.substring(0, address.length() - "/index.html/".length());
+            else if (lower.endsWith("/index.html")) address = address.substring(0, address.length() - "/index.html".length());
+        }
         return parse(address.contains("://") ? address : "https://" + address);
     }
 
@@ -51,6 +56,11 @@ final class TrustedOrigin {
     boolean needsHttpConfirmation() {
         // parse only permits HTTP for IP literals. No DNS lookup is needed here.
         return "http".equals(uri.getScheme()) && !isLocalAddress(uri.getHost());
+    }
+
+    boolean isPrivateHost() {
+        String host = uri.getHost();
+        return host != null && (host.startsWith("[") || ipv4(host)) && isLocalAddress(host);
     }
 
     boolean owns(Uri candidate) {

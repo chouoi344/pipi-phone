@@ -30,28 +30,22 @@ test('重新应用人物要求时，历史格式、追加的用户要求和新�
 
 test('每张照片仅补充本次机位相关的取景说明，空景没有人物拍摄要求',()=>{
   const shots=photos.buildShotPrompts({
-    count:4,userText:'第一张定时自拍。第二张对镜。第三张近景。第四张全身。',
-    rawPrompt:'窗边的自然光'
+    count:4,rawPrompt:'窗边的自然光。第一张定时自拍。第二张对镜。第三张近景。第四张全身。'
   });
   for(const [i,text] of ['相机本身留在','镜中反射','手臂自然伸出','容纳整个人'].entries()){
     assert.ok(shots[i].prompt.includes(text));
     assert.equal(shots.filter(x=>x.prompt.includes(text)).length,1);
     assert.equal(shots[i].prompt.split(photos.CAPTURE_POLICY).length,2);
   }
-  assert.equal(photos.buildShotPrompts({userText:'不要人物'})[0].prompt.includes(photos.CAPTURE_POLICY),false);
+  assert.equal(photos.buildShotPrompts({noPerson:true,rawPrompt:'窗外雨景'})[0].prompt.includes(photos.CAPTURE_POLICY),false);
 });
 
-test('明确的美食风格要求优先，普通餐照保留主体并避免额外的广告效果',()=>{
-  const rawPrompt='一碗面，油光明显，大量蒸汽';
-  const photo=userText=>photos.buildShotPrompts({kind:'food',userText,rawPrompt})[0].prompt;
-  const plain=photo('拍下我的午餐');
-  assert.match(plain,/一碗面/);
-  assert.doesNotMatch(plain,/油光明显|大量蒸汽/);
-  assert.ok(plain.includes(photos.FOOD_GUIDANCE));
-  assert.equal(photos.sanitizeFoodPrompt('面条冒着腾腾热气','拍午餐'),'面条冒着少许热气');
-  const request=photo('按美食海报布光');
-  assert.ok(request.includes(rawPrompt));
-  assert.ok(!request.includes(photos.FOOD_GUIDANCE));
+test('美食描述原样保留，不改淡菜色或热气，不强加美食广告限制',()=>{
+  const rawPrompt='一碗面，色泽红亮，油光明显，大量蒸汽';
+  const plain=photos.buildShotPrompts({kind:'food',rawPrompt})[0].prompt;
+  assert.equal(plain,rawPrompt);
+  assert.ok(!plain.includes(photos.FOOD_GUIDANCE));
+  assert.equal(photos.sanitizeFoodPrompt('面条冒着腾腾热气'),'面条冒着腾腾热气');
 });
 
 test('尺寸与画幅先考虑明确要求，排除否定的比例及显示器描述',()=>{
@@ -62,24 +56,40 @@ test('尺寸与画幅先考虑明确要求，排除否定的比例及显示器�
   assert.equal(photos.requestedRatio('竖屏，3比2','9:16'),'3:2');
   assert.equal(photos.requestedRatio('不要16:9，拍横图','16:9'),'4:3');
   assert.equal(photos.requestedRatio('保持上张的比例','5:4'),'5:4');
-  assert.equal(photos.buildShotPrompts({userText:'不用拍全身'})[0].spec.framing,undefined);
+  assert.equal(photos.shotSizes('1024x1024','')[0].size,'1024x1024');
+  assert.equal(photos.shotSizes('1024x1024','1:1')[0].size,'1024x1024');
+  assert.equal(photos.shotSizes('1024x1024','16:9')[0].size,'2048x1152');
+  assert.equal(photos.mediaSummary(photos.buildShotPrompts({role:{},rawPrompt:'窗边听雨'})[0].prompt),'窗边听雨');
+  assert.equal(photos.buildShotPrompts({kind:'outfit',rawPrompt:'不用拍全身，只要半身'})[0].spec.framing,undefined);
 });
 
-test('等候状态处理转述、直接引语及后续覆盖',()=>{
-  for(const text of ['他说：等我30分钟后再聊','“等我”','等我忙完，不过我回来了','等我。先聊会儿吧','晚安']){
-    assert.equal(outreach.contactHold(text),false,text);
+test('等候状态不再按死词表误锁，由 pause_outreach 工具设置并在新消息时自动解除',async()=>{
+  const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs');
+  const s=S.initial();R.ensure(s);s.settings.timezone='Asia/Shanghai';
+  S.apply(s,'role.save',{name:'林舟',outreachEnabled:true});
+  const role=s.roles[0],now=Date.parse('2026-12-30T14:00:00+08:00');
+  const ctx={roleId:role.id,getState:()=>s,mutate:fn=>({value:fn(s),state:s}),now:()=>now,liveChat:true};
+  for(const text of ['刚才跟同事约好，两小时后再聊，你不用等，随时找我。','老板说，两小时后再聊，结果他自己先跑了。','等我忙完，但我有空了。','等我半小时后再聊呀']){
+    S.message(s,role,'user',text,'text',{status:'pending',createdAt:now});
+    outreach.hooks.afterReceive({...ctx,now});
+    s.messages.at(-1).status='sent';
+    assert.equal(s.engine.data.outreach?.holds?.[role.id],undefined,text);
   }
-  for(const text of ['他们讲过，等我。先等我忙完','我忙完来找你','等我半小时后再聊呀','先聊，但是等我有空了再找你']){
-    assert.equal(outreach.contactHold(text),true,text);
-  }
+  const paused=await R.executeTool('pause_outreach',{minutes:90,reason:'去开会'},ctx);
+  assert.equal(paused.paused,true);assert.equal(paused.minutes,90);
+  assert.equal(s.engine.data.outreach.holds[role.id].dueAt,now+90*60000);
+  S.message(s,role,'user','开完会啦','text',{status:'pending',createdAt:now+60000});
+  outreach.hooks.afterReceive({...ctx,now:now+60000});
+  assert.equal(s.engine.data.outreach.holds[role.id],undefined);
 });
 
-test('朋友圈公开文本统一拦截私密信息，不误伤短数字或普通词语',()=>{
-  for(const text of ['验证码','身份证','家庭住址','手机号','详细地址','密码','数字 123456','https://example.test',
-    'admin+user@example.test','api-key : demo','access_token=demo','Secret：demo','Authorization: demo','COOKIE=demo']){
-    assert.throws(()=>moments.publicText(text),/公开分享包含隐私内容/);
+test('朋友圈公开文本只拦截真正隐私信息，不误伤普通词语或普通数字',()=>{
+  for(const text of ['验证码 492018','验证码：3812','身份证：110101199001011234','家庭住址：阳光路12号','手机号：13812345678','详细地址 朝阳区星海路88号','密码是 88481234','WiFi密码abc123','https://example.test',
+    'admin+user@example.test','api-key : demo','access_token=demo','Secret：demo','Authorization: demo','COOKIE=demo',
+    '139 0000 0000','１３９－００００－００００','139\u200b0000\u200b0000','证件 110 101 1990 0101 1234','密钥：sk-demo','password: demo']){
+    assert.throws(()=>moments.publicText(text),/公开分享包含隐私内容/,text);
   }
-  for(const text of ['书上第 12345 行','新烤好的 Cookie','@一朵花'])assert.equal(moments.publicText(text),text);
+  for(const text of ['书上第 12345 行','新烤好的 Cookie','@一朵花','2026-12-31 去跨年','刚看完《幸福的密码》','摸到流量密码了','今天游戏打上 100000 分了！','打卡 20261230','明天去补办身份证','收了三次验证码才登进去','刚填完家庭住址表单'])assert.equal(moments.publicText(text),text,text);
 });
 
 test('日程针对本人及同伴区分线上边界，用户手机状态不由角色日程代入',()=>{

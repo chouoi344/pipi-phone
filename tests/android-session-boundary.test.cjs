@@ -30,6 +30,7 @@ public final class NativeSessionBoundaryTest {
  static final class Handler {final List<Runnable> pending=new ArrayList<>();int delayed,removed;void post(Runnable v){pending.add(v);}void postDelayed(Runnable v,long ms){check(ms==45001,"health lease remains 45 seconds");delayed++;}void removeCallbacks(Runnable v){removed++;}void flush(){int count=0;while(!pending.isEmpty()){check(++count<30,"bounded queued work");pending.remove(0).run();}}}
  static final class Preferences {final Map<String,Object> values=new HashMap<>();boolean writable=true;Editor edit(){return new Editor();}final class Editor {Editor remove(String k){values.remove(k);return this;}Editor putString(String k,String v){values.put(k,v);return this;}Editor putLong(String k,long v){values.put(k,v);return this;}void apply(){}boolean commit(){return writable;}}}
  static final class MediaCache {int clears;void clear(boolean revoke){check(revoke,"expiry revokes cache binding");clears++;}}
+ static final class CookieManager {static final CookieManager I=new CookieManager();static CookieManager getInstance(){return I;}void flush(){}}
  static final class SystemClock {static long elapsedRealtime(){return 1000;}}
  static final class PhoneNotifications {static void revokeAlerts(Object c){alertsRevoked++;} static int alertsRevoked;static String currentCookie;static int healthyWrites,resumes,cursorWrites;static long cursorAt;static JSONArray cursorIds;static boolean healthy;static void reset(){alertsRevoked=0;currentCookie=COOKIE;healthyWrites=0;resumes=0;cursorWrites=0;healthy=false;}static String cookie(String origin){return currentCookie;}static void setForegroundFeed(Object context,String origin,String scope,boolean value){healthyWrites++;healthy=value;}static void resumeAfterLogin(Object context){resumes++;}static void updateCursor(Object context,String origin,long at,JSONArray ids){cursorWrites++;cursorAt=at;cursorIds=ids;}}
  final WebView web=new WebView();AssetBundle assets=new AssetBundle();final TrustedOrigin origin=new TrustedOrigin();final Handler handler=new Handler();final Preferences prefs=new Preferences();final MediaCache mediaCache=new MediaCache();WebMessagePort sessionPort;
@@ -47,6 +48,13 @@ public final class NativeSessionBoundaryTest {
  boolean pendingFeedConnected,warmBoot=true,mediaNetworkReady=true,paused,destroyed;long pendingFeedAt;int mediaGeneration,connectionGeneration,verifyCalls,compatibilityChecks,errors,settingsUpdates;final Runnable expireForegroundFeed=()->{};
  boolean isDestroyed(){return destroyed;}void showError(String text){errors++;}void updateSettingsStatus(){settingsUpdates++;}
   boolean pageReady=true;
+  boolean bubble,bound=true;
+  int collapses;
+  boolean isBubbleHost(){return bubble;}
+  Object getIntent(){return this;}
+  boolean notificationTargetsCurrentSession(Object target){return target==this&&bound;}
+  boolean closeExpiredBubble(){return !bound;}
+  void systemBubbleBack(){collapses++;}
   static final class ForegroundAlerts {static int played;static void play(Object activity,String scope,String role,String id){played++;}}
   int reconciliations;
   boolean localStartPending;
@@ -87,6 +95,21 @@ public final class NativeSessionBoundaryTest {
   run("persistent identity cleanup failure remains visible",()->{var a=new NativeSessionBoundaryTest();a.prefs.writable=false;a.revokeMediaSession();check(a.errors==1,"failed disk cleanup explained");});
   run("HTTP expiry closes the port and scopes the IndexedDB clear to the old account",()->{var a=new NativeSessionBoundaryTest();a.offer();var old=a.sessionPort;a.expireVerifiedSession();check(old.closed&&a.mediaCache.clears==1&&a.web.scripts.size()==1,"expiry revoked before JS");String js=a.web.scripts.get(0);check(js.contains("id="+JSONObject.quote(A))&&js.contains("cache.recoveringScope===id")&&js.contains("cache.clear(id)"),"account-specific clear includes recovery");System.out.println("CLEAR_SCRIPT="+Base64.getEncoder().encodeToString(js.getBytes(java.nio.charset.StandardCharsets.UTF_8)));});
   run("pending account expiry is cleared, while foreign or empty pages receive no JS",()->{var a=new NativeSessionBoundaryTest();a.mediaScope="";a.pendingMediaScope=B;a.expireVerifiedSession();check(a.web.scripts.get(0).contains(JSONObject.quote(B)),"pending scope cleared");var empty=new NativeSessionBoundaryTest();empty.mediaScope="";empty.expireVerifiedSession();check(empty.web.scripts.isEmpty(),"no empty-account script");var foreign=new NativeSessionBoundaryTest();foreign.web.url="https://other.example/";foreign.expireVerifiedSession();check(foreign.web.scripts.isEmpty()&&foreign.mediaCache.clears==1,"foreign document cannot receive native data");});
+  run("only a live embedded chat can request collapse",()->{
+   var a=new NativeSessionBoundaryTest();
+   String command=a.command("collapse-bubble",A);
+   check(a.handleSessionCommand(command,true,true).equals("denied"),"main window cannot collapse");
+   a.bubble=true;
+   check(a.handleSessionCommand(command,true,false).equals("denied"),"unissued command");
+   a.paused=true;
+   check(a.handleSessionCommand(command,true,true).equals("denied"),"hidden task");
+   a.paused=false;
+   check(a.handleSessionCommand(command,true,true).equals("queued"),"bubble collapse");
+   a.bound=false;a.handler.pending.remove(0).run();
+   check(a.collapses==0,"stale dispatch");
+   a.bound=true;a.handleSessionCommand(command,true,true);a.handler.pending.remove(0).run();
+   check(a.collapses==1,"live dispatch");
+  });
   run("foreground notification reconciliation requires a trusted active session",()->{
    var a=new NativeSessionBoundaryTest();
    a.offer();a.sessionPort.deliver(new JSONObject().put("action","ready").put("requestId","s1").toString());
@@ -113,7 +136,7 @@ public final class NativeSessionBoundaryTest {
   const production=path.join(root,'android/app/src/main/java/com/pipiphone/app');
   execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',output,path.join(production,'CompatNotificationBinding.java'),path.join(production,'NativeHostBridge.java'),file],{stdio:'pipe',windowsHide:true});
   const result=execFileSync(path.join(jdk,'bin','java'),['-cp',output+path.delimiter+jar,'com.pipiphone.app.NativeSessionBoundaryTest'],{encoding:'utf8',windowsHide:true});
-  assert.match(result,/PASS native session boundary: 21 controlled cases/);
+  assert.match(result,/PASS native session boundary: 22 controlled cases/);
   const script=Buffer.from(result.match(/^CLEAR_SCRIPT=(.+)$/m)[1],'base64').toString(),first='a'.repeat(64),second='b'.repeat(64);
   const inspect=({scope=second,recovering='',native='',origin='http://127.0.0.1:12345',nonce='document-one',cachePresent=true}={})=>{
     const cleared=[],meta={content:native},cache={peekScope:()=>scope,recoveringScope:recovering,clear(value){cleared.push(value);if(scope===value)scope='';if(recovering===value)recovering='';}};

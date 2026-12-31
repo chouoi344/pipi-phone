@@ -8,7 +8,7 @@
   const kinds=new Set(['state','request','response','failure','probe','probe-body','retry','hint','pause','stop','resume','error','window-error','unhandledrejection','observer-error','boot']);
   const reasons=new Set(['confirmed','boot','request','network-error','network-timeout','probe','probe-network','probe-timeout','probe-http','probe-body','offline','online','visible','focus','clock','network-change','pageshow','write','retry','server-error','rate-limit','observer','window-error','unhandledrejection','pause','stop','resume','watchdog','boot-timeout','manual-retry','sync','skin-observer','motion-observer','notice-observer','message-observer','overlay-back-timeout','cache-open','boot-retry','boot-error','session-confirmed','login']);
   const names=new Set(['Error','TypeError','ReferenceError','SyntaxError','RangeError','AbortError','SecurityError','QuotaExceededError','TimeoutError','NetworkError']);
-  const codes=new Set(['NETWORK_TIMEOUT','PROBE_TIMEOUT','NETWORK_ERROR','ABORT_ERR','OFFLINE_READ_ONLY','OFFLINE_READONLY','CACHE_STALE','SESSION_CHANGED','PROTOCOL_UNSUPPORTED','CLIENT_UPDATE_REQUIRED','PROVIDER_BUSY','CLIENT_PROTOCOL','BOOT_TIMEOUT','CACHE_UNAVAILABLE']);
+  const codes=new Set(['NETWORK_TIMEOUT','PROBE_TIMEOUT','NETWORK_ERROR','ABORT_ERR','OFFLINE_READ_ONLY','OFFLINE_READONLY','CACHE_STALE','SESSION_CHANGED','PROTOCOL_UNSUPPORTED','CLIENT_UPDATE_REQUIRED','PROVIDER_BUSY','CLIENT_PROTOCOL','BOOT_TIMEOUT','CACHE_UNAVAILABLE','CAPTIVE_PORTAL']);
   const routeWords=new Set('api status state sync phone snapshot messages chat send retry edit-retry receipts local-outbox cancel media backup restore engine memory import export models test list metadata voices voice voice-warehouse heard ledger recognize providers typing chat-progress config modules schedule life timezone timezones profile personas roles usage outreach waiting actions image audio android-shell-manifest login logout setup account password updates storage prepare download jobs reminders action album analyze android android-updates apk appearance assign by-id card chat-cancel check delete direct alive hello result target visibility events sse ping extract fcm generate global-search install latest moments notifications overview preset-market activate push subscribe unsubscribe vapid register retention revoke save search sessions source speak station stickers tar thumbnail transcribe unregister upload waterdrop moon'.split(' '));
   const tag=(value,allowed,fallback)=>allowed.has(value)?value:fallback;
   function pathOnly(value){
@@ -108,11 +108,19 @@
       const current=()=>active&&attempt===job&&generation===job.generation;
       if(!current())return {reachable:false,stale:true};
       let deadline;
+      const startedAt=now();
       const wake=/^(?:visible|focus|pageshow|online|network-change|clock)$/.test(why);
       const timeout=new Promise((_,reject)=>{deadline=setTimer(()=>{job.timeoutError=Object.assign(new Error('探测超时'),{name:'TimeoutError',code:'PROBE_TIMEOUT'});reject(job.timeoutError);job.controller.abort();},wake?4000:20000);});
       const race=promise=>Promise.race([promise,timeout,job.cancelled]);
+      const fetchStatus=()=>race(Promise.resolve().then(()=>send('/api/status',{method:'GET',credentials:'same-origin',cache:'no-store',signal:job.controller.signal})));
       try{
-        const response=await race(Promise.resolve().then(()=>send('/api/status',{method:'GET',credentials:'same-origin',cache:'no-store',signal:job.controller.signal})));
+        let response;
+        try{response=await fetchStatus();}
+        catch(error){
+          const staleSocket=wake&&current()&&!job.timeoutError&&error?.name==='TypeError'&&error?.message==='Load failed'&&now()-startedAt<1500&&navigator?.onLine!==false;
+          if(!staleSocket)throw error;
+          response=await fetchStatus();
+        }
         if(!current())return {reachable:false,stale:true};
         const status=response.status;
         // A real HTTP response proves the server is reachable, including business errors.

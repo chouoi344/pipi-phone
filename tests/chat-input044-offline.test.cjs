@@ -55,7 +55,7 @@ function fixture(initialBubbles=[]){
   function buildComposer(model){
     const old=nodes.footer;if(old){if(old.contains(document.activeElement))document.activeElement?.blur();for(const item of old.children)item.isConnected=false;old.isConnected=false;}
     const form=node(),input=node({hidden:model.panel==='voice',children:[],childNodes:[],id:'compose-text',text:model.text,inputMode:model.panel==='emoji'?'none':'text',scrollHeight:160,hasSelection:false}),emoji=model.panel==='emoji'?node():null;
-    if(input)input.parentElement={classList:{toggle(){}}};
+    if(input)input.parentElement={classList:{toggle(){},contains(){return false;},remove(){}}};
     if(input)Object.defineProperty(input,'innerHTML',{get(){return this.text;},set(value){this.text=value;}});
     const footer=node({children:[form,input,emoji].filter(Boolean),querySelector(selector){return selector==='#compose-text'?input:selector==='.emoji-scroll'?nodes.emoji:null;},contains(item){return this.children.includes(item);}});
     for(const child of footer.children)child.closest=selector=>selector==='.chat-composer'?footer:null;

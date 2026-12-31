@@ -6,7 +6,7 @@ const appearanceCache='pipi-appearance-v1',appearanceLimit=8*1024*1024;
 const mediaPrefix='pipi-media-',mediaLimit=100*1024*1024;
 const origin=self.location.origin,registryKey=origin+'/.pipi-browser-scope';
 const shellCache='pipi-public-shell-v1',shellURL=origin+'/',updateKey=origin+'/.pipi-shell-update';
-const mediaPath=/^\/api\/media\/[a-f0-9]{64}\.(?:png|jpe?g|gif|webp|mp3|ogg|webm|m4a|mp4|wav|aac|flac)$/;
+const mediaPath=/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|gif|webp|mp3|ogg|webm|m4a|mp4|wav|aac|flac)$/;
 const programs=/^\/(?:dist\/[a-z0-9.-]+\.(?:js|css)|local-cache\.js)$/;
 const fingerprint=/(?:[.-][a-f0-9]{16,64})\.(?:js|css)$/;
 function immutableProgram(url){
@@ -24,6 +24,12 @@ function serialized(work){
   const task=queue.then(work);
   queue=task.catch(()=>{});
   return task;
+}
+function fetchWithTimeout(url,options={},ms=5000){
+  if(typeof AbortController!=='function'||typeof setTimeout!=='function')return fetch(url,options);
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),ms);
+  return fetch(url,{...options,signal:controller.signal}).finally(()=>clearTimeout(timer));
 }
 function runScopeChange(work){
   pendingScopeOps++;
@@ -48,6 +54,7 @@ async function changeScope(id,scope){
     record.scope=scope;record.clients=[];
     delete record.privacy;
     delete record.badge;
+    delete record.deviceId;
     delete record.signedOut;
     if(old)await Promise.all([caches.delete(mediaPrefix+old),closeDeliveredNotifications(),applyBadge(0)]);
   }
@@ -61,7 +68,9 @@ async function scopeFor(id){
 async function verifyBinding(id,scope){
   if(!scope||!/^[a-f0-9]{64}$/.test(scope))return;
   if((await registry()).scope!==scope){
-    const response=await fetch('/api/status',{credentials:'same-origin',cache:'no-store'});
+    let response;
+    try{response=await fetchWithTimeout('/api/status',{credentials:'same-origin',cache:'no-store'},5000);}
+    catch{return;}
     if(!response.ok)return;
     const status=await response.json();
     if(!status.authenticated||status.appSessionScope!==scope)return;
@@ -144,17 +153,17 @@ async function closeDeliveredNotifications(filter,through){
     }
   }catch{}
 }
-const genericTitle='收到新消息';
+const genericTitle='屁屁机',genericBody='你收到了一条新消息';
 async function redactDeliveredNotifications(){
   if(!self.registration?.getNotifications)return;
   const list=await self.registration.getNotifications();
   for(const item of list){
-    if(!item.tag?.startsWith('pipi-role-')||item.title===genericTitle&&!item.body)continue;
+    if(!item.tag?.startsWith('pipi-role-')||item.title===genericTitle&&item.body===genericBody)continue;
     const roleId=item.tag.slice('pipi-role-'.length);
     // Replace the content under the same tag, without discarding another chat's unread reminder.
     try{
       await self.registration.showNotification(genericTitle,{
-        tag:item.tag,data:{roleId,revision:item.data?.revision,scope:item.data?.scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png'
+        body:genericBody,tag:item.tag,data:{roleId,revision:item.data?.revision,scope:item.data?.scope,messageId:item.data?.messageId},silent:true,renotify:false,icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png'
       });
     }catch{item.close();}
   }
@@ -169,6 +178,7 @@ async function setNotificationPrivacy(id,data){
   }
   const previous=record.privacy,preview=data.preview===true,showName=data.showName===true;
   record.privacy={preview,showName};
+  if(typeof data.deviceId==='string'&&/^[-_A-Za-z0-9]{4,100}$/.test(data.deviceId))record.deviceId=data.deviceId;
   delete record.signedOut;
   try{
     await saveRegistry(record);
@@ -231,10 +241,12 @@ async function displayPush(payload){
   const showName=bound&&record.privacy?.showName===true&&payload.showName===true;
   const preview=bound&&record.privacy?.preview===true&&payload.preview===true;
   const test=payload?.test===true;
-  const title=test?'屁屁机 · 测试通知':showName&&typeof payload.title==='string'&&payload.title.trim()
-    ?payload.title.trim().slice(0,120):genericTitle;
-  const body=test?'收到一条测试通知':preview&&typeof payload.body==='string'&&payload.body.trim()
-    ?payload.body.trim().slice(0,240):showName?genericTitle:'';
+  const title=test
+    ?(typeof payload.title==='string'&&payload.title.trim()?payload.title.trim().slice(0,120):'屁屁机 · 测试通知')
+    :showName&&typeof payload.title==='string'&&payload.title.trim()?payload.title.trim().slice(0,120):genericTitle;
+  const body=test
+    ?(typeof payload.body==='string'&&payload.body.trim()?payload.body.trim().slice(0,240):'收到一条测试通知')
+    :preview&&typeof payload.body==='string'&&payload.body.trim()?payload.body.trim().slice(0,240):genericBody;
   const icon=!test&&showName&&preview&&typeof payload.avatar==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/.test(payload.avatar)
     ?payload.avatar:'/icons/pipi-192.png';
   const roleId=bound&&!test&&typeof payload.roleId==='string'&&payload.roleId.length<=200?payload.roleId:'';
@@ -252,7 +264,62 @@ async function displayPush(payload){
 self.addEventListener('push',event=>{
   let payload=null;
   try{payload=event.data?.json();}catch{payload=null;}
-  event.waitUntil(serialized(()=>displayPush(payload)));
+  event.waitUntil(serialized(()=>displayPush(payload)).catch(error=>{
+    console.warn('推送展示失败，改用通用提醒',error);
+    return self.registration?.showNotification?.(genericTitle,{
+      body:genericBody,tag:'pipi-push',icon:'/icons/pipi-192.png',badge:'/icons/pipi-192.png',data:{}
+    });
+  }));
+});
+self.addEventListener('pushsubscriptionchange',event=>{
+  event.waitUntil(optional((async()=>{
+    const record=await serialized(()=>registry());
+    if(!record?.scope||record.signedOut||!record.deviceId)return;
+    const vapidRes=await fetchWithTimeout('/api/push/vapid?deviceId='+encodeURIComponent(record.deviceId),{credentials:'same-origin',cache:'no-store'},5000);
+    if(!vapidRes.ok)return;
+    const vapid=await vapidRes.json();
+    if(vapid?.subscribed!==true)return;
+    let nextSub=event.newSubscription;
+    if(!nextSub){
+      let appKey=null;
+      if(typeof vapid.publicKey==='string'&&vapid.publicKey){
+        const pad='='.repeat((4-vapid.publicKey.length%4)%4);
+        const raw=atob((vapid.publicKey+pad).replace(/-/g,'+').replace(/_/g,'/'));
+        const bytes=new Uint8Array(raw.length);
+        for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+        appKey=bytes;
+      }else{
+        appKey=event.oldSubscription?.options?.applicationServerKey||null;
+      }
+      if(!appKey)return;
+      if(!self.registration?.pushManager?.subscribe)return;
+      const subscribeTask=self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:appKey});
+      let subTimer;
+      try{
+        nextSub=typeof setTimeout==='function'?await Promise.race([
+          subscribeTask,
+          new Promise((_,reject)=>{subTimer=setTimeout(()=>reject(new Error('subscribe timeout')),5000);})
+        ]):await subscribeTask;
+      }finally{if(subTimer!==undefined)clearTimeout(subTimer);}
+    }
+    const jsonSub=nextSub?.toJSON?nextSub.toJSON():nextSub;
+    if(!jsonSub?.endpoint||!jsonSub?.keys?.p256dh||!jsonSub?.keys?.auth)return;
+    const statusRes=await fetchWithTimeout('/api/status',{credentials:'same-origin',cache:'no-store'},5000);
+    if(!statusRes.ok)return;
+    const status=await statusRes.json();
+    if(!status?.authenticated||status.appSessionScope!==record.scope||typeof status.csrfToken!=='string'||!status.csrfToken)return;
+    // Re-read authoritative local privacy & binding immediately before POST so
+    // an in-flight disable, logout or privacy reduction cannot be overwritten.
+    const latest=await serialized(()=>registry());
+    if(!latest?.scope||latest.scope!==record.scope||latest.signedOut||latest.deviceId!==record.deviceId)return;
+    const preview=latest.privacy?.preview===true,showName=latest.privacy?.showName===true;
+    const saveRes=await fetchWithTimeout('/api/push/subscribe',{
+      method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json','X-CSRF-Token':status.csrfToken},
+      body:JSON.stringify({deviceId:latest.deviceId,preview,showName,subscription:{endpoint:jsonSub.endpoint,keys:{p256dh:jsonSub.keys.p256dh,auth:jsonSub.keys.auth}}})
+    },5000);
+    if(!saveRes.ok)return;
+  })()));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
@@ -335,16 +402,17 @@ self.addEventListener('message',event=>{
   }
   if(type==='pipi-clear-all-notifications'){
     event.waitUntil(serialized(async()=>{
-      if(event.data.clearBadge===true){
-        try{
-          const record=await registry();
+      try{
+        const record=await registry();
+        delete record.deviceId;
+        if(event.data.clearBadge===true){
           delete record.privacy;
           delete record.badge;
           record.signedOut=true;
-          await saveRegistry(record);
-        }catch{try{await (await caches.open(metadataCache)).delete(registryKey);}catch{}}
-        await applyBadge(0);
-      }
+        }
+        await saveRegistry(record);
+      }catch{try{await (await caches.open(metadataCache)).delete(registryKey);}catch{}}
+      if(event.data.clearBadge===true)await applyBadge(0);
       await closeDeliveredNotifications();
     }));
     return;
@@ -437,12 +505,30 @@ self.addEventListener('fetch',event=>{
   if(url.pathname==='/api/status'){
     const started=authEpoch;
     event.respondWith(fetch(request).then(async result=>{
-      if(result.ok)await optional((async()=>{
-        const status=await result.clone().json();
-        const nextScope=status.authenticated&&/^[a-f0-9]{64}$/.test(status.appSessionScope)?status.appSessionScope:'';
-        if(started===authEpoch&&pendingScopeOps===0&&savedRegistry&&savedRegistry.scope===nextScope&&(!nextScope||!event.clientId||savedRegistry.clients.includes(event.clientId)))return;
-        await runScopeChange(()=>started===authEpoch?changeScope(event.clientId,nextScope):undefined);
-      })());
+      if(result.ok){
+        const copy=result.clone();
+        const apply=async()=>{
+          const status=await copy.json();
+          const nextScope=status.authenticated&&/^[a-f0-9]{64}$/.test(status.appSessionScope)?status.appSessionScope:'';
+          if(started===authEpoch&&pendingScopeOps===0&&savedRegistry&&savedRegistry.scope===nextScope&&(!nextScope||!event.clientId||savedRegistry.clients.includes(event.clientId)))return;
+          await runScopeChange(()=>started===authEpoch?changeScope(event.clientId,nextScope):undefined);
+        };
+        if(savedRegistry&&savedRegistry.scope){
+          await optional((async()=>{
+            const status=await copy.json();
+            const nextScope=status.authenticated&&/^[a-f0-9]{64}$/.test(status.appSessionScope)?status.appSessionScope:'';
+            if(nextScope!==savedRegistry.scope){
+              await runScopeChange(()=>started===authEpoch?changeScope(event.clientId,nextScope):undefined);
+            }else if(started===authEpoch&&pendingScopeOps===0&&(!nextScope||!event.clientId||savedRegistry.clients.includes(event.clientId))){
+              return;
+            }else{
+              event.waitUntil(optional(runScopeChange(()=>started===authEpoch?changeScope(event.clientId,nextScope):undefined)));
+            }
+          })());
+        }else{
+          event.waitUntil(optional(apply()));
+        }
+      }
       return result;
     }));return;
   }

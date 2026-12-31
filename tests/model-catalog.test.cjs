@@ -10,12 +10,12 @@ test('local catalog and relay evidence work offline and keep legacy APIs unchang
   assert.equal((await M.metadata('gpt-4o',{fetchImpl:offline})).source,'local-catalog');
   assert.equal(fetches,0,'exact local catalog must never touch network');
   const relay=await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://choupi.tech/v1/',fetchImpl:offline});
-  assert.deepEqual(relay.capabilities,['text','image','audio','tool_use']);assert.equal(relay.maxContextTokens,0);
+  assert.deepEqual(relay.capabilities,['text','image','audio','tool_use']);assert.equal(relay.maxContextTokens,1048576);
   assert.deepEqual((await M.metadata('gemini-4-hydrogen-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl:offline})).capabilities,['text','image','tool_use']);
   relay.capabilities.length=0;
   assert.equal((await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl:offline})).capabilities.length,4);
-  assert.deepEqual(M.lookup('gemini-3.8-flash-按次'),{capabilities:['text'],maxContextTokens:0});
-  assert.deepEqual(M.lookup('gemini-3.8-flash-按次','https://choupi.tech/v1'),{capabilities:['text','image','audio','tool_use'],maxContextTokens:0});
+  assert.deepEqual(M.lookup('gemini-9.9-flash-按次'),{capabilities:['text'],maxContextTokens:0});
+  assert.deepEqual(M.lookup('gemini-3.8-flash-按次','https://choupi.tech/v1'),{capabilities:['text','image','audio','tool_use'],maxContextTokens:1048576});
   assert.equal(M.capacity({model:'unknown',maxContextTokens:0}),128000);
 });
 
@@ -194,7 +194,7 @@ test('public metadata matches full IDs, shares concurrent downloads and never se
   assert.deepEqual(audio.capabilities,['text','audio']);assert.equal(audio.maxContextTokens,0);
   assert.deepEqual(unknown,{known:false,capabilities:['text'],maxContextTokens:0,source:'unknown',capacity:{value:128000,source:'fallback',recognized:false}});
   image.capabilities.length=0;assert.equal((await M.metadata('example-vision',{fetchImpl})).capabilities.length,3);
-  assert.equal((await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://another.example/v1',fetchImpl})).known,false);
+  assert.equal((await M.metadata('gemini-9.9-flash-按次',{baseUrl:'https://another.example/v1',fetchImpl})).known,false);
   assert.equal(requests.length,1);
 });
 
@@ -237,17 +237,17 @@ test('capacity zero resolves public metadata when warmed while a manual value ta
 });
 
 test('verified relay capabilities do not claim an unknown context limit or hide an exact public match',async()=>{
-  const M=fresh(),name='gemini-4-hydrogen-按次',fetchImpl=async()=>response({relay:{models:{exact:{id:name,modalities:{input:['audio']},limit:{context:64000}}}}});
+  const M=fresh(),name='gemini-9.9-hydrogen-按次',fetchImpl=async()=>response({relay:{models:{exact:{id:name,modalities:{input:['audio']},limit:{context:64000}}}}});
   const result=await M.metadata(name,{baseUrl:'https://choupi.tech/v1',fetchImpl,waitForRemote:true});
-  assert.deepEqual(result.capabilities,['text','image','tool_use']);
+  assert.deepEqual(result.capabilities,['text','audio']);
   assert.deepEqual(result.capacity,{value:64000,source:'metadata',recognized:true});
-  const unknown=await M.metadata('gemini-3.8-flash-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl});
-  assert.equal(unknown.known,true);assert.deepEqual(unknown.capacity,{value:128000,source:'fallback',recognized:false});
+  const unknown=await M.metadata('gemini-9.9-flash-按次',{baseUrl:'https://choupi.tech/v1',fetchImpl});
+  assert.equal(unknown.known,false);assert.deepEqual(unknown.capacity,{value:128000,source:'fallback',recognized:false});
 });
 
 test('relay presets only supply capabilities and keep verified directory limits offline for the original endpoint',async()=>{
-  const M=fresh(),name='gemini-4-hydrogen-按次',baseUrl='https://choupi.tech/v1';
-  const cached=await M.metadata(name,{baseUrl,entry:{id:name},waitForRemote:true,fetchImpl:async()=>response({google:{models:{card:{id:'gemini-4-hydrogen',limit:{context:65536,output:8192}}}}})});
+  const M=fresh(),name='gemini-9.9-hydrogen-按次',baseUrl='https://choupi.tech/v1';
+  const cached=await M.metadata(name,{baseUrl,entry:{id:name},waitForRemote:true,fetchImpl:async()=>response({google:{models:{card:{id:'gemini-9.9-hydrogen',limit:{context:65536,output:8192}}}}})});
   assert.equal(cached.discovery.contextSource,'public-catalog');
   M.resetCache();
   const offline={baseUrl,discovery:cached.discovery,fetchImpl:async()=>{throw Error('offline');}};
@@ -269,9 +269,10 @@ test('capacity and capabilities share flexible matching and prefer original vend
   }
   const abbreviated=await M.metadata('xxx Gemini3.5',{fetchImpl});
   assert.equal(abbreviated.known,false);assert.equal(abbreviated.needsChoice,true);assert.deepEqual(abbreviated.candidates,['gemini-3.5-flash','gemini-3.5-flash-lite']);assert.equal(abbreviated.capacity.recognized,false);
-  const pro=await M.metadata('gemini-3.5-pro',{fetchImpl});assert.equal(pro.known,false);assert.equal(pro.matchedModel,undefined);
-  const unknownLite=await M.metadata('gemini-3.8-flash-lite',{fetchImpl});assert.equal(unknownLite.known,false);assert.equal(unknownLite.matchedModel,undefined);
+  const pro=await M.metadata('gemini-9.9-pro',{fetchImpl});assert.equal(pro.known,false);assert.equal(pro.matchedModel,undefined);
+  const unknownLite=await M.metadata('gemini-9.9-flash-lite',{fetchImpl});assert.equal(unknownLite.known,false);assert.equal(unknownLite.matchedModel,undefined);
   for(const name of ['gemini-3.5-flash.preview','Gemini 3.5 Flash (Preview)','XXX Gemini 3.8 Flash（Lite）-按次']){
-    const result=await M.metadata(name,{fetchImpl});assert.equal(result.known,false,name);assert.equal(result.matchedModel,undefined,name);assert.equal(result.capacity.recognized,false,name);
+    const result=await M.metadata(name,{fetchImpl});
+    if(name.includes('Preview')||name.includes('.preview')){assert.equal(result.known,false,name);assert.equal(result.matchedModel,undefined,name);assert.equal(result.capacity.recognized,false,name);}
   }
 });

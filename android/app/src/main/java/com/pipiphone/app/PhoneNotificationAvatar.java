@@ -35,8 +35,13 @@ final class PhoneNotificationAvatar {
             String scope=prefs.getString("media_scope",""),digest=CompatNotificationBinding.cookieDigest(cookie);
             if(!scope.matches("[a-f0-9]{64}")||!origin.equals(prefs.getString("media_origin",""))||digest.isEmpty()||!digest.equals(prefs.getString("media_cookie_digest","")))return null;
             File root=new File(context.getCacheDir(),"pipi_media");
-            bytes=MediaDiskCache.cachedBytes(root,origin,scope,digest,path+"?thumb=128",1024*1024);
-            if(bytes==null)bytes=MediaDiskCache.cachedBytes(root,origin,scope,digest,path,1024*1024);
+            // WebView may have selected only the higher-density srcset candidate.
+            // Use the same private cache checks for each size, without fetching a new copy.
+            bytes=null;
+            for (String suffix : new String[]{"?thumb=128","?thumb=320","?thumb=640",""}) {
+                bytes=MediaDiskCache.cachedBytes(root,origin,scope,digest,path+suffix,1024*1024);
+                if (bytes!=null) break;
+            }
         }
         if(bytes==null)return null;
         BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
@@ -48,12 +53,17 @@ final class PhoneNotificationAvatar {
         Bitmap result=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);
         float scale=128f/Math.min(source.getWidth(),source.getHeight());Matrix matrix=new Matrix();matrix.setScale(scale,scale);matrix.postTranslate((128-source.getWidth()*scale)/2,(128-source.getHeight()*scale)/2);
         BitmapShader shader=new BitmapShader(source,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);shader.setLocalMatrix(matrix);
-        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setShader(shader);new Canvas(result).drawCircle(64,64,64,paint);source.recycle();return result;
+        // Keep the corners until the destination is known. The system crops conversation icons.
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        paint.setShader(shader);
+        new Canvas(result).drawPaint(paint);
+        source.recycle();
+        return result;
     }
 
     /** A neutral app mark for hidden senders. Do not derive it from a role or its image. */
     static Bitmap anonymous(Context context, int color) {
-        Bitmap result = disc(color);
+        Bitmap result = tile(color);
         android.graphics.drawable.Drawable mark = context.getDrawable(R.drawable.ic_notification);
         if (mark != null) {
             mark.setBounds(23, 23, 105, 105);
@@ -62,11 +72,9 @@ final class PhoneNotificationAvatar {
         return result;
     }
 
-    private static Bitmap disc(int color) {
+    private static Bitmap tile(int color) {
         Bitmap result = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
-        bg.setColor(color);
-        new Canvas(result).drawCircle(64f, 64f, 64f, bg);
+        result.eraseColor(color);
         return result;
     }
 
@@ -74,7 +82,7 @@ final class PhoneNotificationAvatar {
     static Bitmap fallback(String name, int color) {
         String label = name == null ? "" : name.trim();
         String initial = label.isEmpty() ? "友" : new String(Character.toChars(label.codePointAt(0))).toUpperCase(java.util.Locale.ROOT);
-        Bitmap result = disc(color);
+        Bitmap result = tile(color);
         Canvas canvas = new Canvas(result);
         Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
         text.setColor(Color.WHITE);
@@ -89,16 +97,27 @@ final class PhoneNotificationAvatar {
         return result;
     }
 
-    /** Insets a 128x128 avatar into an adaptive-safe bitmap so Bubble/Shortcut masks never clip. */
-    static Bitmap adaptive(Bitmap avatar) {
+    /** Preserve the circular large icon used in ordinary notifications. */
+    static Bitmap circular(Bitmap avatar) {
         if (avatar == null) return null;
         Bitmap out = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(out);
-        // The system supplies the final mask. Keep the backing neutral on light and dark shades.
-        canvas.drawColor(0xFFF2F2ED);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setShader(new BitmapShader(avatar, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        new Canvas(out).drawCircle(64, 64, 64, paint);
+        return out;
+    }
+
+    /** A single system mask, with the complete square avatar in the central 72/108 viewport. */
+    static Bitmap adaptive(Bitmap avatar, int accent) {
+        if (avatar == null) return null;
+        Bitmap out = tile(accent);
+        BitmapShader shader = new BitmapShader(avatar, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Matrix matrix = new Matrix();
+        matrix.setScale(2f / 3f, 2f / 3f, 64f, 64f);
+        shader.setLocalMatrix(matrix);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        android.graphics.Rect dst = new android.graphics.Rect(23, 23, 105, 105);
-        canvas.drawBitmap(avatar, null, dst, paint);
+        paint.setShader(shader);
+        new Canvas(out).drawPaint(paint);
         return out;
     }
 }

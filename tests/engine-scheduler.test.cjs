@@ -40,33 +40,65 @@ test('一次性提醒接受ISO和统一时区的本地时间，拒绝不存在�
   assert.throws(()=>J.add(s,'r',once('2026-02-30T10:00:00+08:00'),now),/日期无效/);
   assert.throws(()=>J.add(s,'r',once('2026-13-30T10:00'),now),/日期无效/);
 });
-test('用户要求的提醒穿过免打扰，自主提醒推迟至结束',()=>{
+test('免打扰开始时，用户和 AI 定时任务都按原定时间执行一次',()=>{
   const s=state(),now=stamp('2026-11-15T13:59:59Z'),at=now+1000;
   R.apply(s,'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'08:00'});
   const asked=J.add(s,'r',once(at,true),now),self=J.add(s,'r',{...once(at,false),note:'准备晚饭'},now);
-  assert.equal(J.due(s,at)[0].id,asked.id);assert.equal(self.deferredUntil,stamp('2026-11-16T00:00:00Z'));
-  assert.equal(J.due(s,stamp('2026-11-16T00:00:00Z'))[0].id,self.id);
+  assert.deepEqual(J.due(s,at-1),[]);
+  assert.deepEqual(J.due(s,at).map(j=>j.id),[asked.id,self.id]);
+  for(const job of [asked,self]){
+    assert.equal(job.lastRunAt,at);assert.equal(job.deferredUntil,undefined);
+    J.finish(s,job.id,{now:at});
+  }
+  assert.deepEqual(J.due(s,stamp('2026-11-16T00:00:00Z')),[]);
 });
-test('自动提醒忽略旧的好友延后记录，全局时段关闭后恢复',()=>{
-  const s=state('UTC'),now=stamp('2026-11-15T00:29:59Z'),at=now+1000;
-  R.apply(s,'outreach',{quietHoursEnabled:true,quietStart:'01:00',quietEnd:'07:00'});
-  const legacy=J.add(s,'r',once(at,false),now);legacy.deferredUntil=stamp('2026-11-15T07:00:00Z');
-  assert.equal(J.due(s,at)[0].id,legacy.id);
-  const during=stamp('2026-11-15T02:00:00Z'),job=J.add(s,'r',once(during,false),now);
-  assert.equal(J.due(s,during).length,0);
-  assert.equal(job.deferredUntil,stamp('2026-11-15T07:00:00Z'));
-  R.apply(s,'outreach',{quietHoursEnabled:false});
-  assert.equal(J.due(s,during+2*3600000)[0].id,job.id);
-  assert.equal(job.deferredUntil,undefined);
+test('重复任务跨午夜照常触发，修改免打扰不改变下次执行时间',()=>{
+  const at=stamp('2032-03-16T06:00:00Z'),day=86400000,hour=3600000;
+  for(const userRequested of [false,true])for(const [schedule,interval] of [
+    [{type:'daily',time:'06:00'},day],
+    [{type:'weekly',time:'06:00',weekdays:[new Date(at).getUTCDay()]},7*day],
+    [{type:'interval',intervalMs:2*hour},2*hour]
+  ]){
+    const s=state('UTC');
+    R.apply(s,'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'07:00'});
+    const job=J.add(s,'r',{note:'读书',userRequested,schedule},at-2*hour);
+    for(const time of [at,at+interval]){
+      assert.equal(job.nextAt,time);
+      assert.equal(J.due(s,time-1).length,0);
+      assert.deepEqual(J.due(s,time).map(row=>row.id),[job.id]);
+      assert.deepEqual(J.due(s,time),[]);
+      J.finish(s,job.id,{now:time});
+      assert.equal(job.nextAt,time+interval);
+      R.apply(s,'outreach',{quietStart:'20:00',quietEnd:'10:00'});
+      assert.deepEqual(J.due(s,time+hour),[]);
+    }
+  }
 });
-test('全局免打扰改晚而结束时间相同时，重新判断等待中的自动提醒',()=>{
-  const s=state('UTC'),now=stamp('2026-11-15T01:59:59Z'),at=now+1000;
+test('旧版已推迟的提醒立即放行，列表、总览和下次执行均按原时间',()=>{
+  const s=state('UTC'),at=stamp('2032-03-16T02:00:00Z'),hour=3600000;
   R.apply(s,'outreach',{quietHoursEnabled:true,quietStart:'01:00',quietEnd:'07:00'});
-  const job=J.add(s,'r',once(at,false),now);
-  assert.equal(J.due(s,at).length,0);
-  R.apply(s,'outreach',{quietStart:'06:00'});
-  assert.equal(J.due(s,stamp('2026-11-15T04:00:00Z'))[0].id,job.id);
-  assert.equal(job.deferredUntil,undefined);
+  const manual=J.add(s,'r',once(at+6*hour),at-1);
+  const legacy=J.add(s,'r',once(at,false),at-1);
+  Object.assign(legacy,{deferredUntil:at+5*hour,deferredByGlobalQuiet:true});
+  J.recover(s);
+  assert.deepEqual(J.list(s,'r').map(j=>j.id),[legacy.id,manual.id]);
+  assert.equal(J.overview(s)[0].next.at,at);
+  const resumed=at+2*hour;
+  assert.equal(J.due(s,resumed)[0].id,legacy.id);
+  assert.equal(legacy.deferredUntil,undefined);assert.equal(legacy.deferredByGlobalQuiet,undefined);
+  J.finish(s,legacy.id,{now:resumed});
+  assert.deepEqual(J.due(s,at+5*hour),[]);
+});
+test('旧版延后记录不覆盖停机补发上限，不再因好友或全局时段变动延后',()=>{
+  const at=stamp('2032-03-16T02:00:00Z'),hour=3600000;
+  for(const [global,elapsed,expected] of [[false,0,'running'],[false,2,'expired'],[true,6,'running'],[true,7,'expired']]){
+    const s=state('UTC'),job=J.add(s,'r',once(at,false),at-1);
+    job.deferredUntil=at+5*hour;
+    if(global)job.deferredByGlobalQuiet=true;
+    R.apply(s,'outreach',{quietStart:'00:01',quietEnd:'10:00'});
+    J.due(s,at+elapsed*hour);
+    assert.equal(job.status,expected);assert.equal(job.deferredUntil,undefined);
+  }
 });
 test('停机迟到一小时内补发，超过作废，重复提醒顺延',()=>{
   const now=stamp('2026-11-15T01:00:00Z'),s=state(),j1=J.add(s,'r',once(now+1000),now),j2=J.add(s,'r',once(now+2000),now),repeat=J.add(s,'r',{note:'每小时',userRequested:true,schedule:{type:'interval',intervalMs:3600000}},now);

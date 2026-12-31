@@ -53,14 +53,14 @@ function fixture(t,{memory=false,now=Date.now}={}){
   return {runtime,state:()=>state,roleId,otherId,reads,pointReads,writes,requests,api,config,add,send,getMetadata};
 }
 
-test('first real chat stays within one role and preserves a complete 70-turn window plus a consecutive user burst',async t=>{
+test('first real chat stays within one role and preserves a complete 50-turn window plus a consecutive user burst',async t=>{
   const f=fixture(t);
   for(let i=0;i<100;i++){f.add('user','旧问题-'+i);f.add('assistant','旧回答-'+i);f.add('user','别的好友私事',{roleId:f.otherId});}
   const burst=[];for(let i=0;i<90;i++)burst.push(f.add('user','连续消息-'+i,{status:'pending'}));
   for(const item of burst)f.runtime.enqueue(f.roleId,item.id);await until(()=>!f.runtime.isBusy(f.roleId));
   const text=JSON.stringify(f.requests[0].messages);
-  assert.ok(!text.includes('别的好友私事'));assert.ok(!text.includes('旧问题-30"'));assert.ok(text.includes('旧问题-31'));
-  for(let i=0;i<90;i++)assert.ok(text.includes('连续消息-'+i+'"'));
+  assert.ok(!text.includes('别的好友私事'));assert.ok(!text.includes('旧问题-50\\n'));assert.ok(text.includes('旧问题-51'));
+  for(let i=0;i<90;i++)assert.ok(text.includes('连续消息-'+i+'\\n<message_time>'));
   assert.ok(f.state().messages.filter(m=>burst.some(b=>b.id===m.id)).every(m=>m.status==='sent'));
   assert.equal(f.state().messages.at(-1).content,'已收到。');assert.ok(f.reads.every(read=>read.roleId===f.roleId&&read.kind==='context'));
   assert.ok(f.writes.every(options=>options?.messages===false||options?.messages?.ids||options?.messages?.append));

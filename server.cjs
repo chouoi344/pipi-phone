@@ -26,7 +26,7 @@ const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const Moon=require('./lib/moon-activation.cjs');
 const Password=require('./lib/password-reset.cjs'),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.16.5';
+const ICON_VERSION='0.16.6';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);
@@ -516,10 +516,10 @@ function createApp(options={}){
   // A console reset invalidates sessions outside this process, before the next heartbeat.
   function canSend(client){
     if(client.res.destroyed||client.res.writableEnded||!sessionExpiryStmt.get(client.hash,Date.now())){
-      client.res.end();clients.delete(client);return false;
+      client.res.end();devices.remove(client);return false;
     }
     if((client.res.writableLength||0)>(client.role==='notify'?64*1024:2*1024*1024)){
-      client.res.destroy();clients.delete(client);return false;
+      client.res.destroy();devices.remove(client);return false;
     }
     return true;
   }
@@ -536,7 +536,12 @@ function createApp(options={}){
     ...options.webPush,
   });
   const pushDispatcher=require('./lib/push-dispatcher.cjs').create({transports:{...options.pushTransports,fcm:require('./lib/android-fcm.cjs').create({
-    credentialFile:process.env.PIPI_FCM_SERVICE_ACCOUNT_FILE,...options.fcm,getMeta,setMeta,getState:read,
+    credentialFile:process.env.PIPI_FCM_SERVICE_ACCOUNT_FILE,...options.fcm,getMeta,setMeta,getState:readMeta,
+    getCursor:at=>{
+      if(!messageStore.normalized())return require('./lib/android-notifications.cjs').view(read(),null,at).cursor;
+      const ids=db.prepare("SELECT id FROM messages WHERE created_at=? AND status='sent' AND (sender='assistant' OR (sender='system' AND json_extract(json,'$.meta.kind')='pat' AND json_extract(json,'$.meta.author')=role_id))").all(at).map(r=>r.id);
+      return Buffer.from(JSON.stringify({at,ids}),'utf8').toString('base64url');
+    },
     incomingAfter:messageStore.incomingAfter,
     getMessage:id=>messageStore.byId(id),
     sessionValid:hash=>Boolean(sessionExpiryStmt.get(hash,Date.now())),
@@ -777,7 +782,7 @@ function createApp(options={}){
        fs.existsSync(staging)&&fs.readdirSync(staging).some(name=>name.startsWith('restore-')))return {count:0,bytes:0};
     const outbox=db.prepare("SELECT 1 FROM sqlite_master WHERE name='local_outbox'").get()
       ?db.prepare('SELECT json FROM local_outbox').all().map(row=>JSON.parse(row.json)):[];
-    const removed=Retention.cleanOrphans(dataDir,Retention.mediaReferences(state,memoryMedia(state),outbox),at);
+    const removed=Retention.cleanOrphans(dataDir,messageStore.normalized()?Retention.mediaReferencesFromDb(db,state,memoryMedia(state),outbox):Retention.mediaReferences(state,memoryMedia(state),outbox),at);
     if(removed.count)invalidateStorageUsage();
     return removed;
   }
@@ -798,7 +803,7 @@ function createApp(options={}){
     const enough=()=>{const space=disk();return space.available>=space.reserve+bytes;};
     if(enough())return;
     if(!storageOperation&&!db.isTransaction&&!closed){
-      const at=mediaClock(),state=read();
+      const at=mediaClock(),state=messageStore.normalized()?readMeta():read();
       scanOrphans(state,at);
       if(enough())return;
     }
@@ -844,6 +849,12 @@ function createApp(options={}){
     return item.done;
   }
 
+  function pruneMetadata(at=Date.now()){
+    if(closed||storageOperation||db.isTransaction)return {changed:false,counts:{}};
+    const pruner=require('./lib/state-pruner.cjs');
+    if(!pruner.needsMetadataPrune(readMeta(),at))return {changed:false,counts:{}};
+    return mutate(state=>pruner.pruneAppMetadata(state,at),{messages:false}).value;
+  }
   function runHousekeeping(at=Date.now()){
     if(closed||storageOperation||db.isTransaction)return {prunedRequests:0,prunedSessions:0};
     let prunedRequests=0,prunedSessions=0;
@@ -851,6 +862,9 @@ function createApp(options={}){
       const overflow=overflowRequestStmt.get(requestsRetentionLimit);
       if(overflow)prunedRequests=Number(pruneRequestsStmt.run(overflow.rowid).changes||0);
       prunedSessions=Number(pruneSessionsStmt.run(at).changes||0);
+      const currentEpoch=getMeta('chatEpoch');
+      if(currentEpoch)db.prepare('DELETE FROM draft_receipts WHERE epoch<>?').run(currentEpoch);
+      db.prepare("DELETE FROM chat_generations WHERE status<>'generating' AND rowid NOT IN (SELECT rowid FROM chat_generations WHERE status<>'generating' ORDER BY rowid DESC LIMIT 2000)").run();
       pushDispatcher.prune();
       db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();
       require('./lib/engine/memory-store.cjs').checkpointIfOpen(dataDir,'PASSIVE');
@@ -860,13 +874,25 @@ function createApp(options={}){
   async function periodicMediaCleanup(){
     try{
       if(closed||storageOperation||await updateMaintenance()||closed||storageOperation)return;
-      const state=read(),days=state.settings.mediaRetentionDays,at=mediaClock();
-      const items=Retention.candidates(state,{days,startedAt:retentionStartedAt(),now:at});
-      const next=items.length?mutate(s=>expireMedia(s,items,at)).state:state;
-      if(items.length||at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day){
+      const meta=readMeta(),days=meta.settings.mediaRetentionDays,at=mediaClock();
+      const needExpire=days!=='forever';
+      const needDaily=at-(lastCleanup(cleanupKey)?.at||0)>=Retention.day;
+      let items=[];
+      if(needExpire){
+        if(messageStore.normalized()){
+          const iter=(function*(){for(const row of db.prepare('SELECT json FROM messages ORDER BY seq').iterate())yield JSON.parse(row.json);})();
+          items=Retention.candidatesFromMessages(iter,{days,startedAt:retentionStartedAt(),now:at});
+        }else{
+          items=Retention.candidates(read(),{days,startedAt:retentionStartedAt(),now:at});
+        }
+      }
+      const next=items.length?mutate(s=>expireMedia(s,items,at)).state:meta;
+      if(items.length||needDaily){
         recordCleanup(cleanupKey,items,next,at);
         Media.cleanupAudioCache(dataDir);
+        ModelImages.cleanupCache(dataDir,{now:at});
       }
+      if(needDaily)pruneMetadata(at);
       runHousekeeping(at);
     }catch(error){logger.error('清理聊天媒体失败',error);}
     finally{if(!closed){mediaTimer=setTimeout(periodicMediaCleanup,3600000);mediaTimer.unref();}}
@@ -1030,6 +1056,7 @@ function createApp(options={}){
     }finally{reader.close();}
   }
   async function downloadBackup(res,includeModelKeys=false){
+    res.req?.[requestDeadline]?.('streaming');
     const unlock=storageLock('backup');
     try{return await withBackupSnapshot(includeModelKeys,async(payload,messageRows)=>{
       const refs=Media.backupReferences(payload.state);
@@ -1145,24 +1172,27 @@ function createApp(options={}){
   function revokeOthers(auth){
     db.prepare('DELETE FROM sessions WHERE hash<>?').run(auth.hash);
     pushDispatcher.prune();
-    for(const client of clients)if(client.hash!==auth.hash){client.res.end();clients.delete(client);}
+    for(const client of clients)if(client.hash!==auth.hash){client.res.end();devices.remove(client);}
   }
   function publish(event,data,delta){
     const frame=`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for(const client of clients){
+    for(const client of [...clients]){
       if(!canSend(client)||client.userId!==installationId||client.role==='notify'&&event==='chat_snapshot')continue;
-      client.res.write(client.updates&&delta||frame);
+      try{client.res.write(client.updates&&delta||frame);}
+      catch{try{client.res.destroy();}catch{}devices.remove(client);}
     }
   }
   function eventStream(req,res,auth,heartbeatValue=null,role=null,deviceId=null,updates=false){
     if(deviceId!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(deviceId))S.fail('设备编号无效');
     if(heartbeatValue!==null&&(!/^\d+$/.test(heartbeatValue)||Number(heartbeatValue)<15||Number(heartbeatValue)>60))S.fail('实时心跳间隔应为15到60秒');
+    req[requestDeadline]?.('streaming');
     const heartbeatMs=heartbeatValue===null?20000:Number(heartbeatValue)*1000;
     if(clients.size>=32)throw Object.assign(Error('实时连接过多，请关闭多余页面'),{status:429,code:'RATE_LIMIT',tier:'T3',retryAfter:30});
     req.socket?.setKeepAlive?.(true,30000);
-    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-cache, no-transform','Connection':'keep-alive','X-Accel-Buffering':'no','X-Pipi-Heartbeat-Seconds':String(heartbeatMs/1000)});
     const client={res,id:crypto.randomUUID(),hash:auth.hash,expires:auth.expires,role:role==='notify'?'notify':'ui',
-      updates:updates&&role!=='notify',legacy:!deviceId,deviceId:deviceId||crypto.randomUUID(),userId:auth.user_id??installationId};
+      updates:updates&&role!=='notify',legacy:!deviceId,deviceId:deviceId||crypto.randomUUID(),userId:auth.user_id??installationId,
+      nativeAndroid:/\bPipiPhoneAndroid\/1(?:\.|\b)/.test(req.headers['user-agent']||'')};
     devices.add(client);
     sseLastClosedAt.delete(auth.hash);
     const revision=clientSync.currentRevision(),{cursor}=syncJournal.describe(undefined,revision);
@@ -1253,14 +1283,29 @@ function createApp(options={}){
     }
     const p=u.pathname;
     if(localMode&&localGateSecret&&req.method==='POST'){
-      if(phoneVault&&p==='/__local/phone-status'&&safeEqual(req.headers['x-pipi-local-gate'],localGateSecret)){
+      if(p.startsWith('/__local/')&&!safeEqual(req.headers['x-pipi-local-gate'],localGateSecret)){
+        res.setHeader('Cache-Control','no-store');return json(res,403,{error:'本机访问凭证无效',code:'LOCAL_GATE'});
+      }
+      if(phoneVault&&p==='/__local/phone-status'){
         return json(res,200,phoneSync.status());
       }
-      if(p==='/__local/checkpoint')return json(res,200,{main:db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get(),memory:require('./lib/engine/memory-store.cjs').checkpoint(dataDir)});
+      if(p==='/__local/checkpoint'){
+        const nextWake=await runtime.nextLocalWake();
+        return json(res,200,{main:db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get(),memory:require('./lib/engine/memory-store.cjs').checkpoint(dataDir),busy:runtime.roleBusyCount>0,nextAlarmAt:nextWake.at,exact:nextWake.exact});
+      }
       if(p==='/__local/wake'){
         if(phoneVault)void phoneSync.sync();
-        const woken=await runtime.wake({force:u.searchParams.get('force')==='1'});
-        return json(res,200,{ok:true,woken,at:Date.now()});
+        const waitMs=Math.max(0,Math.min(45000,Number(u.searchParams.get('waitMs'))||0));
+        const woken=await runtime.wake({force:u.searchParams.get('force')==='1',waitMs});
+        const nextWake=await runtime.nextLocalWake();
+        return json(res,200,{ok:true,woken,at:Date.now(),busy:runtime.roleBusyCount>0,nextAlarmAt:nextWake.at,exact:nextWake.exact});
+      }
+      if(p==='/__local/trim'){
+        try{db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get();}catch{}
+        try{db.pragma('shrink_memory');}catch{}
+        try{require('./lib/engine/memory-store.cjs').trim?.(dataDir);}catch{}
+        try{require('./lib/engine/stickers.cjs').clearVectorCache?.();}catch{}
+        return json(res,200,{ok:true,trimmed:true});
       }
       if(p==='/__local/shutdown'){
         res.setHeader('Connection','close');res.once('finish',()=>setImmediate(()=>app.close().catch(error=>logger.error('Local shutdown failed:',error))));
@@ -1523,7 +1568,7 @@ function createApp(options={}){
   const server=http.createServer((req,res)=>ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>{
     let deadline;
     const clearDeadline=()=>clearTimeout(deadline);
-    req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
+    req[requestDeadline]=mode=>{clearDeadline();if(mode!=='streaming'&&!req.readableEnded&&!['GET','HEAD','OPTIONS'].includes(req.method)){deadline=setTimeout(()=>req.destroy(Object.assign(new Error('请求上传超时'),{status:408})),mode==='authenticated'?15*60*1000:60000);deadline.unref();}};
     req[requestDeadline]('anonymous');req.once('end',clearDeadline);req.once('close',clearDeadline);
     const requestId=crypto.randomUUID();res.setHeader('X-Request-Id',requestId);
     require('./lib/log.cjs').withRequest(requestId,()=>route(req,res).catch(e=>{
@@ -1555,8 +1600,8 @@ function createApp(options={}){
   }));
   // Large backups and memory imports can take minutes to upload; headersTimeout still limits slow request headers.
   server.requestTimeout=0;
-  server.headersTimeout=15000;
-  server.keepAliveTimeout=12000;
+  server.headersTimeout=70000;
+  server.keepAliveTimeout=65000;
   runtime=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Runtime.create({localMode,generations,companion:Boolean(phoneVault),getState:read,getMetadata:readMeta,getRevision,readChatContext,readRoleState,targetRows:messageStore.normalized()?messageStore.targetRows:null,readMemoryContext,getPendingMessages,getRoleMessage,getMessageRole,getMessageSource,getRecentRoleMessages,getLastMessage,getActiveChatRoles:at=>db.prepare("SELECT DISTINCT role_id FROM messages WHERE sender='user' AND status<>'demo' AND created_at>? AND created_at<=?").all(at-72*3600000,at).map(row=>row.role_id),getLastUserMessage:roleId=>db.prepare("SELECT id,created_at AS createdAt FROM messages WHERE role_id=? AND sender='user' ORDER BY seq DESC LIMIT 1").get(roleId)||null,mutate,publish,isInitialized:async()=>Boolean(getMeta('password'))&&(!phoneVault||phoneSync.active())&&storageOperation!=='restore'&&!await updateMaintenance()&&storageOperation!=='restore',externalBusy:()=>inFlight-backgroundInFlight,maxConcurrentChats:options.maxConcurrentChats,demoModel:options.demoModel,dataDir}));
   stickerQueue=ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>Stickers.create({getState:readMeta,mutate:fn=>mutate(fn,{messages:false}),dataDir,onUsage:runtime.onUsage}));
   try{if(!phoneVault)ProviderAddressContext.run({localMode,companion:Boolean(phoneVault)},()=>stickerQueue.recover());}catch(error){logger.error('Unable to resume sticker analysis during startup:',error?.stack||String(error));}
@@ -1577,7 +1622,7 @@ function createApp(options={}){
     },{messages:{ids,append:true}}).value;
   });
   const app={
-    server,db,dataDir,runHousekeeping,webPush,async listen(listenPort=port,listenHost=host){
+    server,db,dataDir,runHousekeeping,pruneMetadata,webPush,async listen(listenPort=port,listenHost=host){
       if(phoneVault)await phoneSync.start();
       publicRelease??=localMode?await AndroidAssets.localRelease(options.publicDir||path.join(__dirname,'phone')):await AndroidAssets.release(options.publicDir,{buildDir:options.assetBuildDir});
       return new Promise((resolve,reject)=>{
@@ -1597,13 +1642,17 @@ function createApp(options={}){
       await Promise.allSettled([...transfers].map(item=>item.done));
       await streamingBackup.close();
       await stickerQueue.close();
-      for(const client of clients)client.res.end();clients.clear();
+      for(const client of [...clients]){try{client.res.end();client.res.destroy();}catch{}devices.remove(client);}clients.clear();
       await runtime.close();
       await pushDispatcher.close();
       await androidUpdates.close();
       if(server.listening)await new Promise(resolve=>{
-        server.close(resolve);
-        server.closeIdleConnections();
+        let settled=false;
+        const done=()=>{if(settled)return;settled=true;clearTimeout(forceTimer);resolve();};
+        const forceTimer=setTimeout(()=>{server.closeAllConnections?.();done();},3000);
+        forceTimer.unref();
+        server.close(done);
+        server.closeIdleConnections?.();
       });
       AI.destroyAgents();
       require('./lib/engine/memory-store.cjs').close(dataDir);

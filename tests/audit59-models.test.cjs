@@ -179,23 +179,28 @@ test('25 skipped ranking is visible but never counts as a call or failure, unlik
   const {logs,summary}=Usage.report(s);
   assert.deepEqual([summary.count,summary.failures,logs.failedTotal,logs.items.filter(x=>x.skipped).length],[1,1,1,1]);
 });
-test('26 explicit 彻底 forget requires a unique unlocked target and a live, unrevoked request',t=>{
+test('26 forget_memory requires a unique unlocked target and a live, unrevoked chat message',async t=>{
   const {s,ctx,role}=fixture(t);
-  const run=(text,{locked=false,second=false}={})=>{
+  const run=async(text,{locked=false,second=false,recalled=false,forward=false,status='pending'}={})=>{
     const st=structuredClone(s);
     Store.upsertCard(null,st,role.id,{id:'key',content:'用户把住宅钥匙藏在阳台竹篮里',locked});
     if(second)Store.upsertCard(null,st,role.id,{id:'other',content:'住宅钥匙的备用放在抽屉里'});
-    const msg=text.split('\n').map(value=>S.message(st,st.roles[0],'user',value,'text',{status:'pending'})).at(-1);
-    return Memory.forgetFromChat(st,{...ctx,kind:'chat',targetId:msg.id,mutate:fn=>fn(st)});
+    const msg=text.split('\n').map(value=>S.message(st,st.roles[0],'user',value,'text',{status})).at(-1);
+    if(recalled)msg.meta={kind:'recalled'};
+    if(forward)msg.meta={forwardedFromRole:'other'};
+    return Registry.executeTool('forget_memory',{keyword:'住宅钥匙'},{...ctx,kind:'chat',targetId:msg.id,
+      getState:()=>st,mutate:fn=>({value:fn(st)})});
   };
-  for(const text of ['请彻底忘掉住宅钥匙。','请你把住宅钥匙彻底忘掉。','彻底忘记住宅钥匙','请忘掉住宅钥匙'])assert.equal(run(text)?.forgotten,true,text);
-  for(const text of ['请不要彻底忘掉住宅钥匙','请彻底忘掉住宅钥匙。\n算了','请彻底忘掉这个','他说“请彻底忘掉住宅钥匙”','请彻底忘掉住宅钥匙吗？'])assert.ok(!run(text)?.forgotten,text);
-  assert.ok(!run('请彻底忘掉住宅钥匙。',{second:true})?.forgotten);
-  assert.equal(run('请彻底忘掉住宅钥匙。',{locked:true})?.locked,true);
+  for(const text of ['请彻底忘掉住宅钥匙。','请你把住宅钥匙彻底忘掉。','彻底忘记住宅钥匙','请忘掉住宅钥匙','那把钥匙的位置就不留了吧。'])
+    assert.equal((await run(text)).forgotten,true,text);
+  for(const option of [{second:true},{forward:true},{recalled:true},{status:'sent'}])
+    assert.equal((await run('请彻底忘掉住宅钥匙。',option)).forgotten,false);
+  assert.equal((await run('请彻底忘掉住宅钥匙。',{locked:true})).locked,true);
 });
-test('30 missing, placeholder or premature photo text stays silent, genuine role text survives',()=>{
-  for(const value of [undefined,'','（图片）','已经发给你了。'])assert.equal(Delivery.photoWaitingText(value),'');
+test('30 missing or placeholder photo text stays silent, genuine role text survives verbatim',()=>{
+  for(const value of [undefined,'','（图片）'])assert.equal(Delivery.photoWaitingText(value),'');
   assert.equal(Delivery.photoWaitingText('我去窗边。'),'我去窗边。');
+  assert.equal(Delivery.photoWaitingText('已经发给你了。'),'已经发给你了。');
 });
 
 test('12 to 14 runtime reports the same upstream cause to a failed message and usage, without replaying a paid action',async t=>{

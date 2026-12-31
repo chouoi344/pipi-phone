@@ -122,17 +122,81 @@ test('无容量数字时至多重算一次，再被拒绝可使用独立预算�
   assert.equal(f.requests.length,3);assert.ok(P.estimate(a)>P.estimate(b));assert.equal(c.model,'备用');
   assert.match(JSON.stringify(c),/旧问0/);assert.equal(f.usage.length,3);
 });
-test('工具自动模式仅在服务商明确拒绝后退回纯文本，记住的是当前服务商当前型号',async t=>{
-  const f=await fixture(t,(body,res)=>body.tools&&body.model==='isolated-model'?send(res,{error:{message:'This model does not support tools. sk-fixture'}},400):send(res,ok()));
+test('第 6 站：服务商明确拒绝工具时直接报错，不静默降成纯文字也不停用工具 30 分钟',async t=>{
+  const Providers=require('../lib/providers.cjs');
+  let rejectFirst=true;
+  const f=await fixture(t,(body,res)=>rejectFirst&&body.tools&&body.model==='isolated-model'?send(res,{error:{message:'This model does not support tools. sk-fixture'}},400):send(res,ok()));
   f.model.discovery={toolMode:'auto'};f.add('user','聊天');const before=structuredClone(f.model);
-  await f.run({tools:[tool]});await f.run({tools:[tool]});assert.deepEqual(f.model,before);
-  f.model.model='different';await f.run({tools:[tool]});assert.deepEqual(f.requests.map(b=>!!b.tools),[true,false,false,true]);
-  assert.ok(!f.requests[1].tool_choice);assert.equal(f.usage.length,4);
+  await assert.rejects(f.run({tools:[tool]}),err=>{
+    assert.equal(err.code,'PROVIDER_UNSUPPORTED_PARAMETER');
+    assert.match(err.message,/服务商不支持这个模型调用工具/);
+    assert.equal(Providers.formatDiagnostic(err),err.message);
+    assert.doesNotMatch(err.message,/sk-fixture/);
+    return true;
+  });
+  assert.deepEqual(f.model,before);
+  assert.equal(Models.chatToolSupport(f.s.settings.ai).get('main'),true,'拒绝后不进入 30 分钟工具静默暂停');
+  assert.deepEqual(f.usage.map(r=>r.toolOffer),[{sent:1,reason:'rejected'}]);
+  // Once provider stops rejecting, the very next turn sends tools immediately
+  rejectFirst=false;
+  assert.equal(await f.run({tools:[tool]}),'收到了。');
+  assert.deepEqual(f.requests.map(b=>!!b.tools),[true,true]);
+  assert.deepEqual(f.usage.map(r=>r.toolOffer),[{sent:1,reason:'rejected'},{sent:1,requested:0}]);
+});
+test('第 6 站：服务商拒收工具时跳过纯文字备用、可切换支持工具的备用模型，无支持工具备用则直接报错',async t=>{
+  const f=await fixture(t,(body,res)=>body.model==='isolated-model'&&body.tools?send(res,{error:{message:'This model does not support tools.'}},400):send(res,ok()));
+  f.s.settings.ai.models.push({...f.model,id:'text-only',model:'text-only',capabilities:['text']});
+  f.s.settings.ai.assign.chatFallbacks=['text-only'];
+  f.add('user','今天去看花吗？');
+  await assert.rejects(f.run({tools:[tool]}),{code:'PROVIDER_UNSUPPORTED_PARAMETER'});
+  assert.deepEqual(f.requests.map(b=>b.model),['isolated-model']);
+  f.s.settings.ai.models.push({...f.model,id:'tool-backup',model:'tool-backup',capabilities:['text','tool_use']});
+  f.s.settings.ai.assign.chatFallbacks=['text-only','tool-backup'];
+  assert.equal(await f.run({tools:[tool]}),'收到了。');
+  assert.deepEqual(f.requests.slice(1).map(b=>[b.model,Boolean(b.tools?.length)]),[['isolated-model',true],['tool-backup',true]]);
+});
+test('第 6 站复审回归：上游超限触发工具超窗不静默切纯文备用；停用备用不覆盖主模型拒收错；包装 HTTP 200 拒收保留用量错误',async t=>{
+  // Blocking #1: context refusal -> revised budget triggers toolsTooLarge -> must NOT silently fall back to text-only backup
+  const f1=await fixture(t,(body,res)=>body.model==='isolated-model'?send(res,{error:{message:"This model's maximum context length is 300 tokens. However, you requested 2000 tokens."}},400):send(res,ok()));
+  f1.s.settings.ai.models.push({...f1.model,id:'big-text',model:'big-text',capabilities:['text'],maxContextTokens:128000});
+  f1.s.settings.ai.assign.chatFallbacks=['big-text'];
+  f1.add('user','发个照片');
+  const bigTool={type:'function',function:{name:'big_action',description:'大工具说明'.repeat(400),parameters:{type:'object',properties:{}}}};
+  await assert.rejects(f1.run({tools:[bigTool]}),err=>err.code==='CONTEXT_LIMIT'&&/工具说明超过模型的对话容量/.test(err.message));
+  assert.deepEqual(f1.requests.map(b=>b.model),['isolated-model']);
+
+  // Blocking #2: paused fallback in chatFallbacks must NOT clobber primary's tools refusal error
+  const f2=await fixture(t,(_body,res)=>send(res,{error:{message:'This model does not support tools.'}},400));
+  f2.s.settings.ai.models.push({...f2.model,id:'paused-fb',model:'paused-fb',enabled:false,capabilities:['text']});
+  f2.s.settings.ai.assign.chatFallbacks=['paused-fb'];
+  f2.add('user','查一下');
+  await assert.rejects(f2.run({tools:[tool]}),err=>err.code==='PROVIDER_UNSUPPORTED_PARAMETER'&&/服务商不支持这个模型调用工具/.test(err.message));
+
+  // Minor #1: wrapped HTTP 200 SSE tools refusal preserves error in Usage.displayError
+  const f3=await fixture(t,(_body,res)=>{
+    res.writeHead(200,{'Content-Type':'text/event-stream'});
+    res.end('data: '+JSON.stringify({error:{message:'This model does not support tools.'}})+'\n\n');
+  });
+  f3.add('user','测试流式拒收');
+  await assert.rejects(f3.run({modelApi:streamingModelApi,tools:[tool]}),{code:'PROVIDER_UNSUPPORTED_PARAMETER'});
+  assert.match(Usage.displayError(f3.usage[0].error)||'',/服务商不支持这个模型调用工具/);
+});
+test('请求中未带工具时，模型未启用、没有可用工具、纯文字收尾分别说明，辅助请求不猜测',async t=>{
+  const f=await fixture(t,(_,res)=>send(res,ok()));f.add('user','在吗');
+  f.model.capabilities=['text'];await f.run({tools:[tool]});
+  f.model.capabilities.push('tool_use');await f.run({tools:[]});
+  await f.run({tools:[tool],textOnly:true});
+  await Models.call(f.s,{messages:[{role:'user',content:'测试'}],onUsage:r=>f.usage.push(r)});
+  assert.deepEqual(f.usage.map(r=>r.toolOffer),[
+    {sent:0,reason:'disabled'},{sent:0,reason:'empty'},{sent:0,reason:'finish'},undefined
+  ]);
+  assert.ok(f.requests.every(x=>!x.tools&&!x.toolOffer));
 });
 for(const [status,message]of [[400,'invalid max_tokens value'],[400,'tool arguments schema is invalid'],[401,'context_length_exceeded'],[403,'prompt too long'],[413,'context_length_exceeded']]){
   test('不把其他错误当容量或工具不支持 HTTP '+status+' '+message,async t=>{
     const f=await fixture(t,(_,res)=>send(res,{error:{message}},status));f.model.discovery={toolMode:'auto'};f.add('user','原话');
     await assert.rejects(f.run({tools:[tool]}),err=>err.upstreamStatus===status&&err.code!=='CONTEXT_LIMIT');assert.equal(f.requests.length,1);
+    assert.deepEqual(f.usage[0].toolOffer,{sent:1});
   });
 }
 test('明确的输出上限只缩短请求额度，保留历史，不能被思考模型的最小建议值覆盖',async t=>{
@@ -141,30 +205,35 @@ test('明确的输出上限只缩短请求额度，保留历史，不能被思�
   assert.deepEqual(f.requests.map(b=>b.max_completion_tokens),[4096,1200]);assert.equal(f.model.maxTokens,4096);
   assert.deepEqual(f.requests[0].messages,f.requests[1].messages);
 });
-test('工具定义单独超窗时自动、手选、旧设置均只在本轮移除工具，不挤掉正文或切换备用',async t=>{
+test('第 6 站：工具定义超窗时不静默拔掉工具，无大容量工具备用则直接报错，有大容量工具备用则完整带工具切换',async t=>{
   const f=await fixture(t,(_,res)=>send(res,ok()),{value:1100,source:'metadata'});
   f.model.discovery={toolMode:'auto'};f.add('user','今天过得好吗');
   const tools=R.tools(f.s,f.role,f.model);assert.ok(P.estimate({messages:[],tools})>1100);
-  await f.run({tools});assert.equal(f.requests.length,1);assert.equal(f.requests[0].tools,undefined);
-  f.model.discovery={manualCapabilities:true,capabilityOverrides:{tool_use:true}};
-  await f.run({tools});assert.equal(f.requests[1].tools,undefined);
-  delete f.model.discovery;
-  f.s.settings.ai.models.push({...f.model,id:'other',model:'备用',maxContextTokens:32000});f.s.settings.ai.assign.chatFallbacks=['other'];
-  await f.run({tools});assert.equal(f.requests.length,3);assert.equal(f.requests[2].model,'isolated-model');assert.equal(f.requests[2].tools,undefined);
-  assert.ok((await Models.resolveChat(f.s)).capabilities.includes('tool_use'));
+  await assert.rejects(f.run({tools}),err=>err.code==='CONTEXT_LIMIT'&&/工具说明超过模型的对话容量/.test(err.message));
+  assert.equal(f.requests.length,0);
+  // Text-only fallback must NOT silently drop tools either
+  f.s.settings.ai.models.push({...f.model,id:'text-big',model:'纯文大窗',capabilities:['text'],maxContextTokens:32000});
+  f.s.settings.ai.assign.chatFallbacks=['text-big'];
+  await assert.rejects(f.run({tools}),{code:'CONTEXT_LIMIT'});
+  assert.equal(f.requests.length,0);
+  // Larger tool-capable fallback succeeds WITH tools intact
+  f.s.settings.ai.models.push({...f.model,id:'other',model:'备用',capabilities:['text','tool_use'],maxContextTokens:32000});
+  f.s.settings.ai.assign.chatFallbacks=['text-big','other'];
+  await f.run({tools});assert.equal(f.requests.length,1);assert.equal(f.requests[0].model,'备用');assert.equal(f.requests[0].tools.length,tools.length);
+  assert.deepEqual(f.usage.at(-1).toolOffer,{sent:tools.length,requested:0});
+  f.model.maxContextTokens=32000;await f.run({tools});
+  assert.equal(f.requests[1].model,'isolated-model');assert.deepEqual(f.usage.at(-1).toolOffer,{sent:tools.length,requested:0});
 });
-test('手选三项能力时不凭空附带媒体，明确拒绝工具只移除一次且不污染其他密钥',async t=>{
+test('手选三项能力时不凭空附带媒体，明确拒绝工具直接报错且不修改保存配置',async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{error:{param:'tools',code:'unsupported_parameter'}},422):send(res,ok()));
   f.model.capabilities=['text','image','audio','tool_use'];
   f.model.discovery={manualCapabilities:true,capabilityOverrides:{tool_use:true,image:true,audio:true}};
   const before=structuredClone(f.model);f.add('user','晚安');
-  await f.run({tools:[tool]});await f.run({tools:[tool]});
-  f.source.key='new-group';await f.run({tools:[tool]});
-  assert.deepEqual(f.requests.map(b=>!!b.tools),[true,false,false,true]);
-  assert.equal(f.requests[1].tool_choice,undefined);
+  await assert.rejects(f.run({tools:[tool]}),{code:'PROVIDER_UNSUPPORTED_PARAMETER'});
+  await f.run({tools:[tool]});
+  assert.deepEqual(f.requests.map(b=>!!b.tools),[true,true]);
   assert.ok(f.requests.every(b=>b.messages.every(m=>typeof m.content==='string')));
-  assert.deepEqual(f.requests[0].messages,f.requests[1].messages);
-  assert.deepEqual(f.model,before);assert.deepEqual(f.retries,['retry']);
+  assert.deepEqual(f.model,before);assert.deepEqual(f.retries,[]);
 });
 test('历史图片被明确拒收后保留普通文字，转述较长也允许重建，原始记录不变',async t=>{
   const f=await fixture(t,(_,res,n)=>n===1?send(res,{error:{message:'This model does not support image input.'}},400):send(res,ok()));
@@ -208,7 +277,7 @@ test('混合语音与文字连发后，实际发出的合并消息仍计入文�
   const voice=f.add('user','[语音]');voice.type='voice';voice.meta={transcript:'一起去吗'};
   f.add('user','后续内容'.repeat(250));
   await f.run();const last=f.requests.at(-1).messages.at(-1);
-  assert.match(last.content,/<turn_context>[\s\S]*<\/turn_context>\n一起去吗（语音）\n后续内容/);
+  assert.match(last.content,/<turn_context>[\s\S]*<\/turn_context>\n一起去吗（语音）\n<message_time>[^<]+<\/message_time>\n后续内容/);
   assert.equal(P.estimate(last),P.estimate(last.content));
 });
 test('服务商输入上限首次拒绝后单独生效，之后的模型请求不再超限',async t=>{
@@ -313,6 +382,9 @@ for(const [message,size]of [['This model does not support tools.',50],['Maximum 
     if(unknown)await assert.rejects(run,{resultUnknown:true});
     else if(backup)assert.equal(await run,'收到了。');else await assert.rejects(run,e=>/工具|回执/.test(e.message));
     assert.equal(count,1);assert.deepEqual(f.requests.map(b=>b.model),backup&&!unknown?['isolated-model','isolated-model','other']:['isolated-model','isolated-model']);
+    assert.deepEqual(f.usage[0].toolOffer,{sent:1,requested:1});
+    assert.deepEqual(f.usage[1].toolOffer,message.includes('support tools')?{sent:1,reason:'rejected'}:{sent:1});
+    if(backup&&!unknown)assert.deepEqual(f.usage[2].toolOffer,{sent:1,requested:0});
     for(const body of f.requests.slice(1)){
       assert.deepEqual(body.tools,tools);assert.deepEqual(body.messages.find(m=>m.tool_calls).tool_calls,[call]);
       const receipt=body.messages.find(m=>m.role==='tool');assert.equal(receipt.tool_call_id,'once');assert.match(receipt.content,/ORIGINAL_RESULT_5pm/);
@@ -334,6 +406,7 @@ for(const disobeyAgain of [false,true]){
     else assert.equal(await result,'没有更多记录。');
     assert.equal(count,1);assert.equal(f.requests.length,2);
     const [,final]=f.requests;
+    assert.deepEqual(f.usage.map(r=>r.toolOffer),[{sent:1,requested:1},{sent:0,reason:'finish'}]);
     assert.equal(final.tools,undefined);assert.equal(final.tool_choice,undefined);assert.equal(final.parallel_tool_calls,undefined);
     assert.equal(final.messages.at(-1).role,'tool');
     assert.equal(final.messages.at(-1).tool_call_id,'request-1');assert.doesNotMatch(JSON.stringify(final.messages),/误报成功/);
@@ -389,7 +462,7 @@ for(const delta of [{content:'半句'},{reasoning_content:'思考'},{tool_calls:
   assert.equal(f.requests.length,1);assert.deepEqual(f.retries,[]);
 });
 
-test('模型配置原页按策略切换裁剪参数，默认 70 轮，摘要提示尽量保留 16 轮',()=>{
+test('模型配置原页按策略切换裁剪参数，默认 50 轮，摘要提示尽量保留 16 轮',()=>{
   const window={Pipi:{icons:{chevron:''},esc:value=>String(value)}};
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../public/model-settings.js'),'utf8'),{window});
   const modules=R.list(),settings={compression:{},caption:{prompt:''}},ai={models:[],sources:[],assign:{}};
@@ -397,7 +470,7 @@ test('模型配置原页按策略切换裁剪参数，默认 70 轮，摘要提�
   assert.deepEqual(field.showWhen,{key:'strategy',value:'truncate'});
   const render=()=>window.PipiModels.renderPreferences({ai,modules,settings});
   const initial=render();
-  assert.match(initial,/整理旧聊天时，尽量保留最近 16 轮/);assert.match(initial,/70 轮/);
+  assert.match(initial,/整理旧聊天时，尽量保留最近 16 轮/);assert.match(initial,/50 轮/);
   assert.doesNotMatch(initial,/每次裁剪轮数|data-model-pref="dropTurns"/);
   settings.compression.strategy='truncate';
   assert.match(render(),/每次裁剪轮数/);assert.doesNotMatch(render(),/整理旧聊天时，尽量保留最近 16 轮/);

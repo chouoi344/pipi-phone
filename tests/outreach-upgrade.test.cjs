@@ -249,6 +249,7 @@ test('P1-3 等忙完按生效的历史条数决定是否引用原话，最终请
   O.saveRoleSettings(s,id,{mode:'custom',historyCount},at);
   S.message(s,s.roles[0],'user','去买海盐榛果糖，等我忙完','text',{status:'pending',createdAt:at});
   O.hooks.afterReceive({...context(s,at),roleId:id});s.messages.at(-1).status='sent';
+  await R.executeTool('pause_outreach',{reason:'去买海盐榛果糖，等我忙完'},{...context(s,at),roleId:id,now:()=>at,liveChat:true});
   if(forget)s.engine.data.memory.forgetMarkers={[id]:{a:{active:true,term:'海盐榛果糖',content:'用户喜欢海盐榛果糖'}}};
   const calls=await runModel(t,s,at+60*MIN);
   assert.equal(calls.length,1);assert.equal(calls[0].includes('海盐榛果糖'),!!historyCount&&!forget);
@@ -327,7 +328,10 @@ test('P2-7 刚结束和当前穿搭分开，关闭日程感知后最终模型请
   for(const word of ['逛花市','南门花街','雀跃','蓝格风衣','outdoor','读诗集','阁楼','放松','白色家居服']){
    assert.equal(calls[0].includes(word),injectIntoChat,word);
   }
-  if(injectIntoChat)assert.match(calls[0],/刚结束.*蓝格风衣.*当前.*白色家居服/);
+  if(injectIntoChat){
+   assert.match(calls[0],/当前穿着：白色家居服/);
+   assert.match(calls[0],/刚结束的活动.*蓝格风衣/);
+  }
   rec.nextDueAt=at;assert.equal(await tick(s,at+12*60*MIN),undefined);
  }
 });

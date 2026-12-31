@@ -33,7 +33,7 @@ test('020 4-layer keyboard engine: Android API 30+ insets, OEM display-frame fal
   assert.match(appJs, /wasKeyboardOpen/);
   assert.match(appJs, /window\.scrollTo\(0,0\)/);
   assert.match(appJs, /setTimeout\(resetScroll,320\)/);
-  assert.match(appJs, /drafts\.delete\(r\.id\);composerHistories\.delete\(r\.id\);window\.PipiPageState\?\.schedule\(\);/);
+  assert.match(appJs, /drafts\.delete\(r\.id\);composerHistories\.delete\(r\.id\);\s*window\.PipiPageState\?\.schedule\(\{immediate:Boolean\(original\|\|reference\)\}\);/);
 });
 
 test('020 Waterdrop iOS 26 Liquid Crystal pipeline: ambient radial mesh, sakura webp, active crystal glass with 4-way optical rim, voice HUD glass, zero scroll-card blur, dark-first 3-tone wallpaper adaptation', () => {
@@ -94,5 +94,5 @@ test('020 runtime stability & resource limits: bounded wallpaper cache, passive 
   assert.match(androidPageJs, /uiWritesInFlight === 0/);
 
   const imageProcessorCjs = read('lib/image-processor.cjs');
-  assert.match(imageProcessorCjs, /sharp\.cache\(\{memory:16,files:5,items:24\}\)/);
+  assert.match(imageProcessorCjs, /sharp\.cache\(\{memory:16,files:0,items:24\}\)/);
 });

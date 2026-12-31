@@ -40,7 +40,7 @@ test('E1 旧库字段仅保留在原数据，保存、读档、备份恢复都�
   R.apply(s,'actions',{allowMoments:true,dailyRedpacketLimit:5});
   assert.deepEqual(tools().sort(),[...actions].sort());
 });
-test('E1 设定影响模型判断，不按关键词拦截，四项工具都明确提示遵守设定',async t=>{
+test('第 4 站：设定影响模型判断，不按关键词拦截，工具说明不再重复拼接说教尾巴',async t=>{
   for(const prompt of ['身处异世，金钱无法跨界。','不发红包，也绝不会转账。']){
     const f=chat(t,()=>({message:{role:'assistant',content:'这里的钱带不过去。'}}));
     f.role.prompt=prompt;f.role.actionPermissions=modes('deny');
@@ -48,8 +48,8 @@ test('E1 设定影响模型判断，不按关键词拦截，四项工具都明�
     await f.run({targetId:msg.id,tools:R.tools});
     const req=f.requests[0],specs=req.tools.map(t=>t.function).filter(t=>actions.includes(t.name));
     assert.deepEqual(specs.map(t=>t.name).sort(),[...actions].sort());
-    for(const spec of specs)assert.match(spec.description,/工具可用不代表.*遵守角色设定.*不重复操作/);
-    assert.ok(req.messages[0].content.includes(prompt));assert.match(req.messages[0].content,/工具可用不代表角色必须或愿意做/);
+    for(const spec of specs)assert.doesNotMatch(spec.description,/工具可用不代表|不重复操作/);
+    assert.ok(req.messages[0].content.includes(prompt));assert.match(req.messages[0].content,/是否调用按角色设定决定/);
     assert.equal(f.s.wallet.transactions.length,0);
   }
 });
@@ -61,15 +61,15 @@ test('E1 日程保留故事、同伴和否定语义，不能凭空完成应用�
     assert.ok(Core.containsForbidden('已经通过本应用给你打电话',[],profile));
   }
 });
-test('E1 实际发送的聊天提示保留语言、动作、世界、线上渠道和能力边界',async t=>{
+test('第 4 站：实际发送的聊天提示保留语言、动作、世界、线上渠道和不露馅底线，去掉硬说话禁令',async t=>{
   for(const prompt of ['与用户同住一个院子。（挥手）','异世夜班，文言长信。','只在线上认识，冷淡寡言。','']){
     const f=chat(t,()=>({message:{role:'assistant',content:'（挥手）\n归矣。'}}));
     f.role.prompt=prompt;const m=f.add('user','晚上好');m.status='pending';
     await f.run({targetId:m.id});
     const first=f.requests[0].messages[0].content;
     assert.ok(first.includes(prompt||f.role.name));
-    assert.match(first,/通过手机线上交流/);assert.match(first,/现实操作/);
-    assert.doesNotMatch(first,/纯线上关系|不加动作|不用 Markdown|无需解释工具本身/);
+    assert.match(first,/通过手机线上交流/);assert.match(first,/实际结果以工具返回为准/);assert.match(first,/只输出角色对话/);
+    assert.doesNotMatch(first,/纯线上关系|不加动作|不用 Markdown|无需解释工具本身|未成功时不声称|不得谎称|不重演或拼接/);
   }
 });
 
@@ -269,9 +269,10 @@ test('E1 旧语音外壳与纯文字动作在生成、存储、引用、转发�
   assert.equal(copies[1].meta.quote.content,'花开了');
   const msg=S.message(s,role,'user','今天天气');await A.execute('reply_quote',{messageId:msg.id,text:'【语音】[轻笑]雨停了[耳语]'},ctx);
   assert.equal(s.messages.at(-1).content,'雨停了');
-  await assert.rejects(A.execute('post_moment',{text:'[冷笑]雨停了'},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
+  const weather=await A.execute('post_moment',{text:'[冷笑]雨停了'},ctx);
+  assert.equal(s.moments.find(m=>m.id===weather.momentId).content,'雨停了');
   const posted=await A.execute('post_moment',{text},ctx);await A.execute('comment_moment',{momentId:posted.momentId,text:legacy},ctx);
-  const visible=S.publicState(s).moments[0];assert.equal(visible.content,'花开了');assert.equal(visible.comments[0].content,'花开了');
+  const visible=S.publicState(s).moments.find(m=>m.id===posted.momentId);assert.equal(visible.content,'花开了');assert.equal(visible.comments[0].content,'花开了');
 });
 
 test('E1 图片内部状态只在投影时排除，近似文本和用户同文继续发送',async t=>{
@@ -318,19 +319,28 @@ test('E1 同一批可发两笔，后续换编号、改备注重试不会再扣�
     assert.equal(new Set(f.s.wallet.transactions.map(t=>t.requestId)).size,2);
   }
 });
-test('E1 长文不在两千字截断，超过存储上限或出现私人资料时拒发，配图失败保留合规正文',async t=>{
+test('E1 长文不在两千字截断，超过存储上限或出现私人资料时拒发，配图失败不静默发纯文字',async t=>{
   const {s,role,ctx}=publicFixture(),long='[轻笑]\n'+('岛上月亮升起来了。\n'.repeat(255))+'（合上书）';
-  const image='data:image/png;base64,aW1hZ2U=';
-  const spy=t.mock.method(R.get('selfie'),'generateRolePhoto',async()=>{throw Error('配图生成失败');});
+  s.settings.ai.sources.push({id:'img-src',name:'img',baseUrl:'https://isolated.invalid/v1',key:'k'});
+  s.settings.ai.models.push({id:'img-m',sourceId:'img-src',kind:'image',model:'img',capabilities:[]});
+  s.settings.ai.assign.image='img-m';
+  let failPhoto=true;
+  const spy=t.mock.method(R.get('selfie'),'generateRolePhoto',async()=>{
+    if(failPhoto)throw Error('配图生成失败');
+    return [{id:'p1',image:'/api/media/'+'a'.repeat(64)+'.png',prompt:'无人海滩'}];
+  });
   t.mock.method(R.get('selfie'),'canAttachMomentsPhoto',()=>true);
   const send=text=>Life.publishManualMoment({...ctx,modelApi:{call:async()=>({message:{content:JSON.stringify({skip:false,text,imagePrompt:'无人海滩',kind:'scene'})}})}});
-  await send(long);assert.equal(spy.mock.callCount(),1);assert.equal(s.moments[0].content,long.replace('[轻笑]\n',''));assert.deepEqual(s.moments[0].images,[]);
+  await assert.rejects(send(long),/配图生成失败/);
+  assert.equal(spy.mock.callCount(),1);assert.equal(s.moments.length,0);
+  failPhoto=false;
+  await send(long);assert.equal(spy.mock.callCount(),2);assert.equal(s.moments[0].content,long.replace('[轻笑]\n',''));assert.equal(s.moments[0].images.length,1);
   await assert.rejects(send('风'.repeat(10001)),err=>err.manualRetry===true);
-  await assert.rejects(A.execute('post_moment',{text:'我的手机号是私人内容'},ctx),/隐私/);
+  await assert.rejects(A.execute('post_moment',{text:'我的手机号是 13812345678'},ctx),/隐私/);
   assert.equal(s.moments.length,1);assert.equal(s.moments[0].authorId,role.id);
 });
 
-test('E1 询问余额与无关问候的真实请求体、权限撤销与人设约束',async t=>{
+test('第 5 站：普通聊天默认可见零钱余额与最近五条可见朋友圈，权限撤销仍生效',async t=>{
   const f=chat(t,()=>({message:{role:'assistant',content:'傍晚了。'}}));
   f.role.prompt='不爱说话但会转账，不主动给人发红包。';
   f.role.actionPermissions=modes('request');
@@ -340,8 +350,8 @@ test('E1 询问余额与无关问候的真实请求体、权限撤销与人设�
     await f.run({targetId:msg.id,tools:R.tools});msg.status='sent';
     const body=f.requests[i],prompt=JSON.stringify(body.messages);
     assert.deepEqual(body.tools.map(t=>t.function.name).filter(k=>actions.includes(k)),['comment_moment','like_moment','send_redpacket','send_transfer']);
-    assert.equal(prompt.includes('你的虚拟零钱余额'),i>0);
-    assert.equal(prompt.includes('旧日烟花'),i===3);
+    assert.ok(prompt.includes('你的虚拟零钱余额'));
+    assert.ok(prompt.includes('旧日烟花'));
     assert.ok(prompt.includes('今晨海边'));
     f.add('assistant','傍晚了。');
   }

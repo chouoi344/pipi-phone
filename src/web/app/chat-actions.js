@@ -231,16 +231,19 @@
     const rows=paging.rows(roleId),anchor=rows.findIndex(row=>row.id===firstId);
     if(anchor<0)return;
     const end=Math.min(rows.length,Math.max(chatHistoryPageSize,anchor+chatHistoryPageSize/2));
-    chatHistoryWindows.set(roleId,{limit:chatHistoryPageSize,endId:end<rows.length?rows[end-1].id:paging.info(roleId).endId||''});
+    chatHistoryWindows.set(roleId,{limit:chatHistoryPageSize,endId:end<rows.length?rows[end-1].id:paging.info(roleId).endId||'',
+      context:chatHistoryWindows.get(roleId)?.context});
   }
   function focusChatMessage(roleId,messageId){
     if(deps.route.name!=='chat'||deps.route.arg!==roleId)return;
+    chatHistoryWindows.set(roleId,{limit:chatHistoryPageSize,endId:'',...chatHistoryWindows.get(roleId),context:true});
     if(deps.view.querySelector('[data-message="'+CSS.escape(messageId)+'"]'))scrollChat(messageId);
     else{deps.forceBottomRole='';deps.focusMessageId=messageId;refresh();}
   }
   async function loadChatReading(paging,roleId,reading){
     let next=await paging.enter(roleId);
     if(paging.rows(roleId).some(row=>row.id===reading.anchor))return next;
+    if(paging.contextPages)return paging.around(roleId,reading.anchor);
     // A before-page ends at the requested ID. Fetch through the far edge of the saved viewport.
     const previous=reading.messages||[],savedIndex=previous.findIndex(row=>row.id===reading.anchor);
     const endId=reading.afterAnchor||(savedIndex>=0?previous[Math.min(previous.length-1,savedIndex+12)].id:reading.anchor);
@@ -251,27 +254,55 @@
   }
   function requestChatPage(kind,roleId,messageId='',reading=null){
     const client=window.PipiStateSync.client,paging=client.paging;
-    if(!sessionWritable()&&kind!=='enter'&&kind!=='around'){
+    if(!sessionWritable()&&kind!=='enter'&&kind!=='around'&&kind!=='followLatest'){
       toast('这段聊天记录请联网后查看。');return Promise.resolve(deps.state);
     }
     if(deps.chatPageTask?.client===client&&deps.chatPageTask.roleId===roleId&&deps.chatPageTask.kind===kind&&deps.chatPageTask.messageId===messageId&&!deps.chatPageTask.error)return deps.chatPageTask.promise;
     const task={kind,roleId,messageId,reading,error:false,epoch:deps.authEpoch,client};
+    const current=()=>task.epoch===deps.authEpoch&&client===window.PipiStateSync.client&&deps.chatPageTask===task&&deps.route.name==='chat'&&deps.route.arg===roleId;
+    const interrupted=error=>error.stale||error.name==='AbortError';
+    const samePage=()=>current()&&sessionWritable()&&(kind==='enter'||kind==='around'||
+      kind==='newer'&&paging.info(roleId).endId===messageId&&chatHistoryWindows.get(roleId)?.endId===messageId||
+      kind==='older'&&paging.info(roleId).firstId===messageId&&deps.view.querySelector('#chat-messages [data-message]')?.dataset.message===messageId);
     deps.chatPageTask=task;
-    if(deps.route.name==='chat'&&deps.view.dataset.chatRole===roleId)refresh();
+    if(kind!=='followLatest'&&deps.route.name==='chat'&&deps.view.dataset.chatRole===roleId)refresh();
     task.promise=(async()=>{
       try{
-        const next=kind==='restore'?await loadChatReading(paging,roleId,reading):kind==='around'?await paging.around(roleId,messageId):await paging[kind](roleId);
-        if(task.epoch!==deps.authEpoch||task.client!==window.PipiStateSync.client||deps.chatPageTask!==task||deps.route.name!=='chat'||deps.route.arg!==roleId)return;
+        let next;
+        try{
+          next=kind==='restore'?await loadChatReading(paging,roleId,reading):kind==='around'?await paging.around(roleId,messageId,current):
+            await paging[kind](roleId,kind==='newer'||kind==='older'&&chatHistoryWindows.get(roleId)?.context?samePage:undefined);
+        }catch(error){
+          // A notification can start an IndexedDB read just before a wake sync
+          // invalidates it. The sync can finish first and join this very task.
+          // Resume that read once, keeping the original chat and scroll anchor.
+          if(!interrupted(error)||!samePage())throw error;
+          next=kind==='around'?await paging.around(roleId,messageId,samePage):await paging[kind](roleId,samePage);
+        }
+        if(!current())return;
         if((kind==='around'||kind==='restore')&&!paging.rows(roleId).some(row=>row.id===messageId))throw new Error('原消息已删除或不可用');
         deps.chatPageTask=null;setState(next);
         if(kind==='restore')deferredReadings.delete(roleId);
-        if(kind==='older')shiftPagedWindow(paging,roleId,messageId);
-        if(kind==='around'||kind==='restore'){chatHistoryWindows.set(roleId,{limit:chatHistoryPageSize,endId:paging.info(roleId).endId||''});deps.forceBottomRole='';}
+        if(kind==='older'||kind==='newer')shiftPagedWindow(paging,roleId,messageId);
+        if(kind==='around'||kind==='restore'){
+          const endId=paging.info(roleId).endId||'';
+          chatHistoryWindows.set(roleId,{limit:chatHistoryPageSize,endId,context:kind==='around'||!!endId||!!reading?.endId});
+          deps.forceBottomRole='';
+        }
         if(kind==='restore')shiftPagedWindow(paging,roleId,messageId);
-        if(kind==='latest'){chatScrolls.delete(roleId);chatHistoryWindows.delete(roleId);newChatMessageIds.clear();deps.forceBottomRole=roleId;}
+        if(kind==='latest'||kind==='followLatest'){
+          deferredReadings.delete(roleId);chatScrolls.delete(roleId);chatHistoryWindows.delete(roleId);
+          newChatMessageIds.clear();deps.forceBottomRole=roleId;
+        }
         refresh();if(kind==='around')focusChatMessage(roleId,messageId);if(kind==='restore')restoreAndroidAnchor(reading);
       }catch(error){
-        if(task.epoch!==deps.authEpoch||task.client!==window.PipiStateSync.client||deps.chatPageTask!==task||deps.route.name!=='chat'||deps.route.arg!==roleId||error.stale||error.name==='AbortError')return;
+        if(!current())return;
+        if(interrupted(error)){
+          if(kind==='enter'&&sessionWritable()&&!paging.info(roleId).loaded)task.error=true;
+          else deps.chatPageTask=null;
+          refresh();
+          return;
+        }
         if(kind==='restore'&&error.code==='MESSAGE_NOT_FOUND'){deferredReadings.delete(roleId);androidReadings.delete(roleId);}
         task.error=true;refresh();toast(error.message);
       }finally{
@@ -284,7 +315,8 @@
     if(!roleById(roleId)||!messageId)return;
     if(deps.route.name!=='chat'||deps.route.arg!==roleId){deps.chatJump={roleId,messageId};showView('chat',roleId);return deps.chatPageTask?.promise;}
     const paging=window.PipiStateSync?.client?.paging;
-    if(paging&&(!paging.info(roleId).loaded||!paging.rows(roleId).some(row=>row.id===messageId)))return requestChatPage('around',roleId,messageId);
+    if(paging&&(sessionWritable()&&paging.needsContext?paging.needsContext(roleId,messageId):
+      !paging.info(roleId).loaded||!paging.rows(roleId).some(row=>row.id===messageId)))return requestChatPage('around',roleId,messageId);
     focusChatMessage(roleId,messageId);
   }
   function chatPageNeedsLoad(paging,roleId){return !paging.info(roleId).loaded||sessionWritable()&&paging.needsInitialPage?.(roleId);}
@@ -293,8 +325,14 @@
     if(deps.chatPageTask&&deps.chatPageTask.roleId!==roleId)deps.chatPageTask=null;
     paging?.setActive(roleId);
     if(!roleId)return;
+    // An explicit search or quote selection supersedes a saved scroll position
+    // for this chat. Leave the other friends' saved positions intact.
+    if(deps.chatJump?.roleId===roleId){
+      const target=deps.chatJump.messageId;deps.chatJump=null;
+      deferredReadings.delete(roleId);
+      return jumpToMessage(roleId,target);
+    }
     if(sessionWritable()&&deferredReadings.has(roleId)){const reading=deferredReadings.get(roleId);return requestChatPage('restore',roleId,reading.anchor,reading);}
-    if(deps.chatJump?.roleId===roleId){const target=deps.chatJump.messageId;deps.chatJump=null;return jumpToMessage(roleId,target);}
     if(!paging)return;
     if(chatPageNeedsLoad(paging,roleId))return requestChatPage('enter',roleId);
     if(!sessionWritable()){refresh();return;}
@@ -320,6 +358,16 @@
       chatScrolls.set(roleId,nextList.scrollTop);
       resetChatViewportBaseline(nextList);
     });
+  }
+  function showNewerChatMessages(){
+    const roleId=deps.route.arg,paging=window.PipiStateSync?.client?.paging;
+    const last=chatHistoryWindows.get(roleId)?.endId;
+    if(!paging||!last||deps.chatPageTask&&!deps.chatPageTask.error)return;
+    if(paging.info(roleId).endId===last){
+      if(paging.contextPages)requestChatPage('newer',roleId,last);
+      return;
+    }
+    shiftPagedWindow(paging,roleId,last);refresh();
   }
   function showLatestChatMessages(){
     const roleId=deps.route.arg;
@@ -542,7 +590,7 @@
     for(const button of root.querySelectorAll('[data-failed-send]'))button.onclick=()=>deps.openFailedSend(button.dataset.failedSend);
     const older=root.querySelector('[data-chat-older]');if(older)older.onclick=showOlderChatMessages;
     const retry=root.querySelector('[data-chat-page-retry]');if(retry)retry.onclick=()=>{const task=deps.chatPageTask;if(task)requestChatPage(task.kind,task.roleId,task.messageId,task.reading);};
-    const newer=root.querySelector('[data-chat-newer]');if(newer)newer.onclick=()=>{const page=window.PipiStateSync.client.paging,rows=page.rows(deps.route.arg),last=chatHistoryWindows.get(deps.route.arg)?.endId;const next=rows.findIndex(row=>row.id===last)+1+chatHistoryPageSize/2;chatHistoryWindows.set(deps.route.arg,{limit:chatHistoryPageSize,endId:next<rows.length?rows[next-1].id:''});refresh();};
+    const newer=root.querySelector('[data-chat-newer]');if(newer)newer.onclick=showNewerChatMessages;
     const latest=root.querySelector('[data-chat-latest]');if(latest)latest.onclick=showLatestChatMessages;
     const cancelReply=root.querySelector('[data-chat-cancel]');if(cancelReply)cancelReply.onclick=()=>cancelChatReply(cancelReply);
     for(const button of root.querySelectorAll('[data-message-speech]')){
@@ -572,17 +620,25 @@
           if(!chatList._vp)resetChatViewportBaseline(chatList);
           if(Math.abs(chatList.clientHeight-chatList._vp.height)>1)syncChatViewportHeight(chatList);
           else{
-            const vp=chatList._vp,endId=chatHistoryWindows.get(deps.route.arg)?.endId;
+            const vp=chatList._vp,reading=chatHistoryWindows.get(deps.route.arg),endId=reading?.endId;
+            const movement=chatList.scrollTop-vp.top;
             if(endId||chatList.scrollTop<vp.top-2&&!chatNearBottom(chatList)){chatList.dataset.pinned='false';vp.kbShift=0;vp.quoteTargetId='';}
             else if(chatNearBottom(chatList))chatList.dataset.pinned='true';
             vp.top=chatList.scrollTop;
+            // Continue in the direction the reader moved. Initial positioning
+            // and keyboard changes reset the baseline without requesting pages.
+            if(reading?.context&&movement&&!deps.chatPageTask&&sessionWritable()&&window.PipiStateSync?.client?.paging?.contextPages){
+              const margin=Math.min(180,chatList.clientHeight/3);
+              if(movement<0&&chatList.scrollTop<=margin&&chatList.querySelector('[data-chat-older]'))showOlderChatMessages();
+              else if(movement>0&&chatList.scrollHeight-chatList.clientHeight-chatList.scrollTop<=margin&&chatList.querySelector('[data-chat-newer]'))showNewerChatMessages();
+            }
           }
         }
         if(chatList.isConnected&&chatList.dataset.scrollReady==='true'&&newChatMessageIds.size&&!chatHistoryWindows.get(deps.route.arg)?.endId&&chatNearBottom(chatList)){
           newChatMessageIds.clear();
         }
         paintNewChatNotice();
-        rememberChatReading(chatList);
+        if(!chatList._readingFrame)chatList._readingFrame=requestAnimationFrame(()=>{chatList._readingFrame=0;if(chatList.isConnected)rememberChatReading(chatList);});
       },{passive:true});
       newMessageNotice.onclick=()=>{if(chatHistoryWindows.get(deps.route.arg)?.endId){showLatestChatMessages();return;}chatList.dataset.pinned='true';chatList.scrollTop=chatList.scrollHeight;resetChatViewportBaseline(chatList);chatScrolls.delete(deps.route.arg);newChatMessageIds.clear();paintNewChatNotice();};
     }

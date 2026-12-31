@@ -135,39 +135,59 @@
     let unavailable;
     function open(scope){
       if(unavailable)return Promise.reject(unavailable);
-      if(!connections.has(scope))connections.set(scope,new Promise((resolve,reject)=>{
-        let expired=false;
-        const failOpen=()=>{expired=true;clearTimer(timer);unavailable=Object.assign(Error('本机缓存暂时无法打开'),{code:'CACHE_UNAVAILABLE'});reject(unavailable);};
-        const timer=setTimer(failOpen,3000);
-        let request;
-        // An interrupted open is retryable. Don't disable this tab's cache
-        // for the rest of the session when the browser resumes the page.
-        function openError(error){
-          if(expired)return;
-          if(error?.name!=='UnknownError'&&error?.name!=='AbortError'){failOpen();return;}
-          clearTimer(timer);reject(error);
-        }
-        try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch(error){openError(error);return;}
-        request.onblocked=failOpen;
-        request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');
-          for(const key of ['outbox','attachments'])if(!db.objectStoreNames.contains(key))db.createObjectStore(key);};
-        request.onerror=()=>openError(request.error);
-        request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();connections.delete(scope);};resolve(db);};
-      }).catch(error=>{connections.delete(scope);throw error;}));
+      if(!connections.has(scope)){
+        let pending;
+        pending=new Promise((resolve,reject)=>{
+          let expired=false;
+          const failOpen=()=>{expired=true;clearTimer(timer);unavailable=Object.assign(Error('本机缓存暂时无法打开'),{code:'CACHE_UNAVAILABLE'});reject(unavailable);};
+          const timer=setTimer(failOpen,3000);
+          let request;
+          // An interrupted open is retryable. Don't disable this tab's cache
+          // for the rest of the session when the browser resumes the page.
+          function openError(error){
+            if(expired)return;
+            if(error?.name!=='UnknownError'&&error?.name!=='AbortError'){failOpen();return;}
+            clearTimer(timer);reject(error);
+          }
+          try{request=indexedDB.open('pipi-cache-'+scope,dbVersion);}catch(error){openError(error);return;}
+          request.onblocked=failOpen;
+          request.onupgradeneeded=event=>{if(expired){request.transaction.abort();return;}const db=request.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(event.oldVersion===0)request.transaction.objectStore('meta').put([],'ui');const messages=db.objectStoreNames.contains('messages')?request.transaction.objectStore('messages'):db.createObjectStore('messages',{keyPath:'id'});for(const name of ['roleId','byRole'])if(!messages.indexNames.contains(name))messages.createIndex(name,'roleId');if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts');
+            for(const key of ['outbox','attachments'])if(!db.objectStoreNames.contains(key))db.createObjectStore(key);};
+          request.onerror=()=>openError(request.error);
+          request.onsuccess=()=>{clearTimer(timer);const db=request.result;if(expired){db.close();return;}db.onversionchange=()=>{db.close();if(connections.get(scope)===pending)connections.delete(scope);};db.onclose=()=>{if(connections.get(scope)===pending)connections.delete(scope);};resolve(db);};
+        }).catch(error=>{if(connections.get(scope)===pending)connections.delete(scope);throw error;});
+        connections.set(scope,pending);
+      }
       return connections.get(scope);
+    }
+    function isClosedDbError(error){
+      return Boolean(error&&(error.name==='InvalidStateError'||error.name==='UnknownError'||/closing|closed|Load failed/i.test(error.message||'')));
     }
     async function transact(scope,names,mode,work,{write=false,unbound=false}={}){
       if(!available&&(!unbound||!indexedDB))return null;const own=generation,stamp=ticket();
-      if(!unbound&&(peekScope()!==scope||write&&(boundScope!==scope||boundTicket!==stamp)))throw stale();
-      const db=await open(scope);
-      if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope||write&&boundScope!==scope))throw stale();
-      return new Promise((resolve,reject)=>{
-        const tx=db.transaction(names,mode),entry={scope,tx};transactions.add(entry);let result,failure;
-        tx.oncomplete=()=>{transactions.delete(entry);if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope))reject(stale());else resolve(result);};
-        tx.onabort=()=>{transactions.delete(entry);reject(failure||tx.error||stale());};tx.onerror=()=>{};
-        const fail=error=>{failure=error;try{tx.abort();}catch(abortError){if(abortError.name!=='InvalidStateError')throw abortError;reject(error);}};
-        try{result=work(tx,value=>{result=value;},fail);}catch(error){fail(error);}
-      });
+      const canRetry=()=>unbound||own===generation&&stamp===ticket()&&peekScope()===scope&&(!write||boundScope===scope);
+      for(let attempt=0;attempt<2;attempt++){
+        if(!unbound&&(peekScope()!==scope||write&&(boundScope!==scope||boundTicket!==stamp)))throw stale();
+        const db=await open(scope);
+        if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope||write&&boundScope!==scope))throw stale();
+        try{
+          return await new Promise((resolve,reject)=>{
+            let tx;
+            try{tx=db.transaction(names,mode);}catch(error){reject({__pipiTxOpen:true,cause:error});return;}
+            const entry={scope,tx};transactions.add(entry);let result,failure;
+            tx.oncomplete=()=>{transactions.delete(entry);if(!unbound&&(own!==generation||stamp!==ticket()||peekScope()!==scope))reject(stale());else resolve(result);};
+            tx.onabort=()=>{transactions.delete(entry);reject(failure||tx.error||stale());};tx.onerror=()=>{};
+            const fail=error=>{failure=error;try{tx.abort();}catch(abortError){if(abortError.name!=='InvalidStateError')throw abortError;reject(error);}};
+            try{result=work(tx,value=>{result=value;},fail);}catch(error){fail(error);}
+          });
+        }catch(error){
+          if(error?.__pipiTxOpen){
+            if(attempt===0&&canRetry()&&isClosedDbError(error.cause)){close(scope);continue;}
+            throw error.cause;
+          }
+          throw error;
+        }
+      }
     }
     function clearPhysical(scope){
       if(pendingClears.has(scope))return pendingClears.get(scope);
@@ -199,9 +219,64 @@
     function collect(store,keys,done,fail){const result=new Map();if(!keys.length){done(result);return;}let left=keys.length;for(const key of keys){const request=store.get(key);request.onsuccess=()=>{try{result.set(key,request.result);if(!--left)done(result);}catch(error){fail(error);}};}}
     function changed(scope,revision){initial=null;const value={type:'write',scope,revision,id:nonce()};lastSignal=value.id;storage.setItem(signalKey,JSON.stringify(value));channel?.postMessage(value);}
     async function discard(scope){await transact(scope,['meta','messages'],'readwrite',tx=>{const meta=tx.objectStore('meta'),request=meta.get('ui');request.onsuccess=()=>{meta.clear();if(request.result)meta.put(request.result,'ui');};tx.objectStore('messages').clear();});invalidate();applied.clear();}
+    // A reload can end the document before IndexedDB commits. Only journal
+    // the *operation* in this tab while the corresponding write is in flight.
+    // Never copy draft text, message bodies or attachments into sessionStorage.
+    const draftExitKey='pipi.draft-transition.v1';
+    function protectDraft(scope,clean,roleOnly,stamp){
+      const id=clean.route.arg;
+      if(!id||clean.route.name!=='chat'||roleOnly&&id!==roleOnly||uiScope!==scope||uiTicket!==stamp)return;
+      const row=uiDrafts.get(id),before=row?.value,after=clean.drafts.find(d=>d.roleId===id);
+      const quote=after?.quote||'',clearText=!!before?.text&&!after?.text;
+      if(!clearText&&quote===(before?.quote||''))return;
+      if(after?.text&&after.text!==before?.text)return;
+      const onExit=event=>{
+        if(event.persisted||stamp!==ticket()||scope!==peekScope()||uiScope!==scope)return;
+        const change={scope,stamp,id,version:row?.version||0,quote,clearText,at:now()};
+        try{eventTarget.sessionStorage.setItem(draftExitKey,JSON.stringify(change));}catch{}
+      };
+      eventTarget?.addEventListener?.('pagehide',onExit);
+      return ()=>eventTarget?.removeEventListener?.('pagehide',onExit);
+    }
+    function takeDraftChange(scope){
+      try{
+        const tab=eventTarget?.sessionStorage,raw=tab?.getItem(draftExitKey);
+        if(!raw)return;
+        tab.removeItem(draftExitKey);
+        const change=JSON.parse(raw),age=now()-change.at;
+        if(change.scope===scope&&change.stamp===ticket()&&age>=0&&age<=30000&&
+          typeof change.id==='string'&&typeof change.quote==='string'&&change.quote.length<=200&&
+          typeof change.clearText==='boolean'&&Number.isSafeInteger(change.version))return change;
+      }catch{}
+    }
+    function recoverDraft(tx,result,change){
+      const rows=result.uiRecords;
+      if(!Array.isArray(rows)||!result.checkpoint?.state?.roles?.some(r=>r.id===change.id))return;
+      const index=rows.findIndex(r=>r.kind==='draft'&&r.roleId===change.id),prev=rows[index];
+      // A newer write by another window (including a deletion) always wins.
+      if((prev?.version||0)!==change.version)return;
+      const clock=rows.find(r=>r.kind==='clock');
+      if(!clock)return;
+      const draft={text:'',...(!change.clearText&&prev?.value),roleId:change.id,quote:change.quote};
+      const value=draft.text||draft.quote?draft:null;
+      const next={kind:'draft',roleId:change.id,version:++clock.version,value,deleted:!value};
+      if(index<0)rows.push(next);else rows[index]=next;
+      const store=tx.objectStore('drafts');
+      store.put(next,uiRecordKey(next));store.put(clock,'clock');
+      tx.objectStore('meta').put(rows,'ui');
+    }
     async function load(scope){
       if(!available||!scopeValid(scope)||peekScope()!==scope)return null;
-      const data=await transact(scope,['meta'],'readonly',(tx,done)=>{const result={},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),ui=meta.get('ui');request.onsuccess=()=>result.checkpoint=request.result;ui.onsuccess=()=>result.uiRecords=ui.result;return result;});
+      const change=takeDraftChange(scope);
+      const data=await transact(scope,change?['meta','drafts']:['meta'],change?'readwrite':'readonly',(tx,done,fail)=>{
+        const result={},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),ui=meta.get('ui');
+        request.onsuccess=()=>result.checkpoint=request.result;
+        ui.onsuccess=()=>{try{
+          result.uiRecords=ui.result;
+          if(change)recoverDraft(tx,result,change);
+        }catch(error){fail(error);}};
+        return result;
+      });
       if(data.uiRecords===undefined||data.checkpoint&&!Array.isArray(data.checkpoint.heads)){
         const migrated=await transact(scope,['meta','messages','drafts'],'readwrite',(tx,done,fail)=>{
           const result={uiRecords:[]},meta=tx.objectStore('meta'),request=meta.get('checkpoint'),drafts=tx.objectStore('drafts').getAll();
@@ -294,12 +369,30 @@
         if(prepared.has(page.roleId))throw Error('本机缓存好友重复');
         prepared.set(page.roleId,{...page,rows,head,headId:head?.id||'',reference:page.rows});
       }
-      const changes=input.changes&&Number.isSafeInteger(input.changes.fromRevision)?{fromRevision:input.changes.fromRevision,revision:input.changes.revision,upserts:(input.changes.upsertMessages||[]).map(message),deleted:new Set(input.changes.deleteMessageIds||[])}:null;
+      let changes=input.changes&&Number.isSafeInteger(input.changes.fromRevision)?{fromRevision:input.changes.fromRevision,revision:input.changes.revision,upserts:(input.changes.upsertMessages||[]).map(message),deleted:new Set(input.changes.deleteMessageIds||[])}:null;
       const result=await transact(scope,['meta','messages','drafts'],'readwrite',(tx,done,fail)=>{
         const meta=tx.objectStore('meta'),messages=tx.objectStore('messages'),before=meta.get('checkpoint'),revision=meta.get('revision');let read=0;
         before.onsuccess=revision.onsuccess=()=>{if(++read<2)return;try{
           const previous=before.result;
-          if(previous&&(previous.epoch===clean.epoch&&previous.revision>clean.revision||previous.at>clean.at)){done(false);return;}
+          if(previous?.epoch===clean.epoch&&previous.revision>clean.revision){done(false);return;}
+          const late=previous&&previous.at>clean.at;
+          if(late){
+            // Another window committed first. Only fill missing history for
+            // identical server data. Keep its newer metadata and reading state.
+            if(previous.epoch!==clean.epoch||previous.revision!==clean.revision){done(false);return;}
+            const existing=new Map(previous.pages.map(p=>[p.roleId,p]));
+            const latest=new Map((previous.heads||[]).map(m=>[m.roleId,m]));
+            for(const [id,page]of prepared){
+              const known=existing.get(id),head=latest.get(id);
+              if(!page.loaded||page.rows.length<2||!head||head.id!==page.headId||
+                known?.headId!==page.headId||known.count>1){prepared.delete(id);continue;}
+              page.head=head;
+            }
+            if(!prepared.size){done(false);return;}
+            Object.assign(clean,previous);
+            roleIds.clear();for(const role of previous.state.roles)roleIds.add(role.id);
+            changes=null;
+          }
           const covered=previous?.epoch===clean.epoch&&(previous.revision===clean.revision||changes&&changes.fromRevision<=previous.revision&&changes.revision===clean.revision);
           const diskRevision=revision.result||previous?.storageRevision||0,clock=diskRevision+1,oldPages=new Map((covered?previous.pages:[]).map(page=>[page.roleId,page])),pages=new Map(),heads=new Map((covered?previous.heads||[]:[]).map(row=>[row.roleId,row])),work=new Set(),updates=new Map();
           if(cacheRevision!==diskRevision)fingerprints.clear();
@@ -356,7 +449,7 @@
                 const {rows,...record}=clean;record.pages=[...pages.values()];record.heads=[...heads.values()].filter(row=>roleIds.has(row.roleId));record.storageRevision=clock;
                 // Retain already cached receipt metadata when another role is unloaded.
                 const transactions=new Map((covered?previous.state.wallet?.transactions||[]:[]).filter(row=>roleIds.has(row.roleId)||row.roleDeleted===true).map(row=>[row.id,row]));
-                for(const row of input.state.wallet?.transactions||[])if(roleIds.has(row.roleId)||row.roleDeleted===true)transactions.set(row.id,pick(row,transactionFields));
+                if(!late)for(const row of input.state.wallet?.transactions||[])if(roleIds.has(row.roleId)||row.roleDeleted===true)transactions.set(row.id,pick(row,transactionFields));
                 record.state.wallet.transactions=[...transactions.values()];meta.put(record,'checkpoint');meta.put(clock,'revision');
                 const completed={clock,saved,pages:record.pages,removed:[]};
                 if(previous?.state.roles.some(role=>!roleIds.has(role.id))){
@@ -369,17 +462,19 @@
       },{write:true});
       if(result){cacheRevision=result.clock;for(const id of result.removed){uiDrafts.delete(id);uiReadings.delete(id);}for(const [id,value]of result.saved)fingerprints.set(id,value);for(const page of result.pages){const input=prepared.get(page.roleId);if(input)applied.set(page.roleId,{reference:input.reference,version:page.version});}changed(scope,result.clock);emit('pipi-cache-saved',scope,{revision:clean.revision});}return !!result;
     }
-    function saveUi(scope,input){
+    function saveUi(scope,input,roleOnly='',immediate=false){
       const clean=ui(input),own=generation,stamp=ticket();
+      const unprotect=immediate&&protectDraft(scope,clean,roleOnly,stamp);
       const task=uiTail.catch(()=>{}).then(async()=>{
         if(!available)return false;if(own!==generation||stamp!==ticket()||peekScope()!==scope||uiScope===scope&&uiTicket!==stamp)throw stale();
         if(uiScope!==scope)await load(scope);
         const equal=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),patches=[];
         const view={route:clean.route,stack:clean.stack,chatsTop:clean.chatsTop,contactsTop:clean.contactsTop,...(clean.skin?{skin:clean.skin}:{}),...(typeof clean.mediaThumbnails==='boolean'?{mediaThumbnails:clean.mediaThumbnails}:{})};
-        if(!equal(uiView,view))patches.push({kind:'view',key:'view',version:uiViewVersion,value:view});
+        // A bubble shares the account cache, but never owns the main window's route or other drafts.
+        if(!roleOnly&&!equal(uiView,view))patches.push({kind:'view',key:'view',version:uiViewVersion,value:view});
         for(const [kind,values,base]of [['draft',clean.drafts,uiDrafts],['reading',clean.chats,uiReadings]]){
           const next=new Map(values.filter(row=>kind!=='draft'||row.text||row.quote).map(row=>[row.roleId,row]));
-          for(const id of new Set([...base.keys(),...next.keys()])){const previous=base.get(id),value=next.get(id)||null;if(!equal(previous?.value,value))patches.push({kind,roleId:id,key:kind+':'+id,version:previous?.version||0,value});}
+          for(const id of roleOnly?[roleOnly]:new Set([...base.keys(),...next.keys()])){const previous=base.get(id),value=next.get(id)||null;if(!equal(previous?.value,value))patches.push({kind,roleId:id,key:kind+':'+id,version:previous?.version||0,value});}
         }
         const result=await transact(scope,['meta','drafts'],'readwrite',(tx,done,fail)=>{
           const store=tx.objectStore('drafts'),meta=tx.objectStore('meta'),request=meta.get('ui'),checkpoint=meta.get('checkpoint');let read=0;
@@ -396,6 +491,7 @@
         for(const id of result.removed){uiDrafts.delete(id);uiReadings.delete(id);}for(const record of result.accepted){if(record.kind==='view'){uiView=record.value;uiViewVersion=record.version;}else (record.kind==='draft'?uiDrafts:uiReadings).set(record.roleId,{value:record.value,version:record.version});}
         return result.allSaved;
       });
+      if(unprotect)task.then(unprotect,unprotect);
       uiTail=task;return task;
     }
     if(available)for(let index=0;index<storage.length;index++){const key=storage.key(index);if(key?.startsWith(pendingPrefix)&&scopeValid(key.slice(pendingPrefix.length)))clearPhysical(key.slice(pendingPrefix.length)).catch(error=>console.warn('本机缓存清理将于下次启动重试',error));}

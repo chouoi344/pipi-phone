@@ -67,8 +67,9 @@ test('真实压缩请求中的旧图片仍有表情与普通图片标签',async(
   assert.match(JSON.stringify(summary.messages),/（表情包）白猫/);assert.match(JSON.stringify(summary.messages),/（图片）白猫/);
 });
 test('表情工具不装入全库列表，提供语义检索入口',()=>{
-  const A=require('../lib/engine/actions.cjs'),S=require('../lib/state.cjs'),s=sampleState(),r=s.roles[0];
+  const A=require('../lib/engine/actions.cjs'),K=require('../lib/engine/stickers.cjs'),s=sampleState(),r=s.roles[0];
   r.stickers=[{id:'s',name:'image_123',image:'SAME'}];
+  K.ensure(s);Object.assign(K.get(s,'SAME'),{status:'ready',meaning:'开心'});
   const tools=A.definitions(s,r);assert.ok(tools.some(t=>t.function.name==='search_stickers'));
   assert.ok(!tools.find(t=>t.function.name==='send_sticker').function.description.includes('image_123'));
 });

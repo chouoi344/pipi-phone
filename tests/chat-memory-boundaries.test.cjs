@@ -350,7 +350,7 @@ async function chatEndpoint(t,s,first){
     const chunks=[];for await(const chunk of req)chunks.push(chunk);
     requests.push(Buffer.concat(chunks).toString('utf8'));
     res.writeHead(200,{'Content-Type':'application/json'});
-    const message=first&&requests.length===1?first:{role:'assistant',content:'今天去散步吧。'};
+    const message=(typeof first==='function'?first(requests.length):requests.length===1?first:null)||{role:'assistant',content:'今天去散步吧。'};
     res.end(JSON.stringify({choices:[{message}]}));
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -412,7 +412,8 @@ test('助手第二人称复述：聊天遗忘当轮、开关两轮与归档恢�
   const call=(id,name,args)=>({id,type:'function',function:{name,arguments:JSON.stringify(args)}});
   const calls=[call('voice','send_voice',{text}),call('nested','test_action',{label:'回执'}),
     call('safe','test_action',{label:'散步'})];
-  const requests=await chatEndpoint(t,s,{role:'assistant',content:text,tool_calls:calls});
+  const requests=await chatEndpoint(t,s,n=>n===1?{role:'assistant',content:text,tool_calls:calls}:
+    n===3?{role:'assistant',content:null,tool_calls:[call('forget','forget_memory',{keyword:topic})]}:null);
   const tools=['send_voice','test_action'].map(name=>({type:'function',function:{name,parameters:{type:'object'}}}));
   t.mock.method(R.get('voice'),'canSend',()=>true);
   t.mock.method(require('../lib/providers.cjs'),'speak',async()=> 'data:audio/wav;base64,'+
@@ -438,12 +439,15 @@ test('助手第二人称复述：聊天遗忘当轮、开关两轮与归档恢�
   MS.upsertCard(dataDir,s,roleId,{id:'secret',content,origin:'auto'},{sourceMessages:[row]});
   assert.deepEqual(MS.getCard(dataDir,s,roleId,'secret').sourceMessageIds,[row.id]);
   S.message(s,role,'assistant',third);
-  async function send(command,enabled){
+  async function send(command,enabled,forget=false){
     R.apply(s,'memory',{enabled});
     const target=S.message(s,role,'user',command,'text',{status:'pending'}),before=requests.length;
-    const answer=await P.run({...opts,targetId:target.id});
+    const answer=await P.run({...opts,targetId:target.id,
+      tools:forget?[...tools,...R.tools(s,role,{capabilities:['text','tool_use']}).filter(t=>t.function.name==='forget_memory')]:tools,
+      executeTool:R.executeTool});
     target.status='sent';S.message(s,role,'assistant',answer);
-    assert.equal(requests.length,before+1);
+    assert.equal(requests.length,before+(forget?2:1));
+    if(forget)assert.ok(requests[before].includes(command));
     const {messages}=JSON.parse(requests.at(-1));
     const sent=messages.flatMap(m=>m.tool_calls||[]),results=messages.filter(m=>m.role==='tool');
     assert.deepEqual(results.map(r=>r.tool_call_id),sent.map(c=>c.id));
@@ -451,13 +455,18 @@ test('助手第二人称复述：聊天遗忘当轮、开关两轮与归档恢�
       if(m.role==='assistant')assert.ok(m.content||m.tool_calls?.length);
       for(const [j,c] of (m.tool_calls||[]).entries())assert.equal(messages[i+1+j]?.tool_call_id,c.id);
     }
+    if(forget){
+      assert.equal(sent.at(-1).function.name,'forget_memory');
+      assert.deepEqual(JSON.parse(sent.pop().function.arguments),{});
+      assert.equal(JSON.parse(results.pop().content).forgotten,true);
+    }
     assert.deepEqual(sent.at(-1),calls.at(-1));
     assert.deepEqual(JSON.parse(results.at(-1).content),safe);
     assert.ok(messages.some(m=>m.role==='assistant'&&m.content===third));
     assert.deepEqual(s.engine.data.execution.history,stored);
     return {messages,sent,results};
   }
-  const hidden=[await send('忘掉'+topic,true),await send('换个话题',true),await send('换个话题',false)];
+  const hidden=[await send('忘掉'+topic,true,true),await send('换个话题',true),await send('换个话题',false)];
   const marker=()=>s.engine.data.memory.forgetMarkers[roleId][MS.factHash(content)];
   assert.deepEqual(marker(),{active:true,content,term:topic,version:1});
   assert.equal(MS.getCard(dataDir,s,roleId,'secret').status,'forgotten');
@@ -485,12 +494,27 @@ test('助手第二人称复述：聊天遗忘当轮、开关两轮与归档恢�
   }
 });
 
-test('记忆提炼与发圈背景按原说话者过滤助手复述，保留助手自己与第三人的同值事实',async t=>{
+test('朋友圈只核对此好友的记忆，独立库优先于旧副本，旧版独有的敏感值也不能公开',t=>{
+  const {s,roleId,dataDir}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
+  S.apply(s,'role.save',{name:'乙'});
+  const other=s.roles.find(r=>r.id!==roleId);
+  MS.upsertCard(dataDir,s,roleId,{id:'saved',content:'密码是RoseLamp@7',origin:'manual'});
+  MS.upsertCard(dataDir,s,other.id,{id:'another',content:'密码是GreenCloud#3',origin:'manual'});
+  const legacy=[{id:'saved',roleId,content:'密码是StaleSun@3'},{id:'old',roleId,content:'验证码是3812'}];
+  const sparse={...s,memories:legacy,messages:[]};
+  const check=value=>Life.assertNoPrivateQuote(sparse,roleId,value,()=>[],dataDir);
+  for(const value of ['RoseLamp@7','3812'])assert.throws(()=>check(value),{code:'MOMENT_PRIVATE_QUOTE'});
+  for(const value of ['StaleSun@3','GreenCloud#3','今天一起去公园'])assert.doesNotThrow(()=>check(value));
+  assert.equal(MS.getCard(dataDir,s,roleId,'saved').content,'密码是RoseLamp@7');
+  assert.equal(legacy.length,2);
+});
+for(const protectedFact of [false,true])test('记忆提炼按原说话者过滤复述，发圈背景保留其他人的普通事实并排除暗号 '+protectedFact,async t=>{
   const {s,dataDir,roleId,role}=localMemory(t),Life=require('../lib/engine/modules/life-moments.cjs');
-  const own='我的暗号是海边落日。',other='小明的暗号是海边落日。',hidden='你的暗号是海边落日。';
+  const fact=protectedFact?'的暗号是海边落日':'喜欢海边落日';
+  const own='我'+fact+'。',other='小明'+fact+'。',hidden='你'+fact+'。';
   const row=S.message(s,role,'user',own);
   for(const text of [own,other,hidden])S.message(s,role,'assistant',text);
-  MS.upsertCard(dataDir,s,roleId,{id:'secret',content:'用户的暗号是海边落日',origin:'auto'},{sourceMessages:[row]});
+  MS.upsertCard(dataDir,s,roleId,{id:'secret',content:'用户'+fact,origin:'auto'},{sourceMessages:[row]});
   MS.setCardStatus(dataDir,s,roleId,'secret',{status:'forgotten',term:'海边落日'});
   const now=Date.now(),ctx={roleId,dataDir,clock:()=>now,getState:()=>s,mutate:fn=>({value:fn(s),state:s})};
   let input;
@@ -503,7 +527,7 @@ test('记忆提炼与发圈背景按原说话者过滤助手复述，保留助�
   let chat;
   await Life.runNow({...ctx,now,scheduleSnapshot:()=>({day:'2026-12-19',version:'v',phone:'free',currentSlot:{startAt:now,endAt:now+600000,activity:'散步'}}),
     modelApi:{call:async(_,req)=>{chat=JSON.parse(req.messages.at(-1).content).optional.chat;return {parsed:{skip:true}};}}});
-  assert.deepEqual(chat,[own,other].map(text=>({speaker:'assistant',text})));
+  assert.deepEqual(chat,protectedFact?[]:[own,other].map(text=>({speaker:'assistant',text})));
 });
 
 test('发圈决定生成期间遗忘会撤销旧草稿，迟到结果不能发布',async t=>{

@@ -21,6 +21,7 @@ class TrustedOrigin {
     String value="https://sample.invalid",fault="";
     int requests,writes;
     boolean isAppPage(String u){return u.startsWith(value+"/");}
+    boolean isPrivateHost(){return false;}
     HttpURLConnection open(String path) throws IOException {
         if (!path.equals("/api/login")) throw new AssertionError();
         requests++;

@@ -4,7 +4,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),vm=requir
 const {appFunction,linkAppDependencies}=require('./fixtures/app-source.cjs');
 const mediaFunction=name=>appFunction(name,'media-upload');
 const original='/api/media/original.png',thumb='/api/media/thumb.jpg';
-function fixture(){const scope=vm.createContext({authEpoch:1,chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});linkAppDependencies(scope);vm.runInContext(['queueChatThumbnail','drainChatThumbnails','fitChatImage','chatImageMarkup','scheduleChatPreviewWarmup'].map(mediaFunction).join('\n'),scope);return scope;}
+function fixture(){const scope=vm.createContext({authEpoch:1,mediaThumbnails:false,chatImageSizes:new Map(),chatPreviewStatus:new Map(),thumbnailQueue:[],thumbnailWorkers:0,safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:value=>value});linkAppDependencies(scope);vm.runInContext(['queueChatThumbnail','drainChatThumbnails','fitChatImage','chatImageMarkup','scheduleChatPreviewWarmup'].map(mediaFunction).join('\n'),scope);return scope;}
 test('chat preview uses the thumbnail without embedding the original and keeps sticker animation source',()=>{
  const f=fixture(),message={meta:{thumb}};
  const markup=f.chatImageMarkup(message,original,'聊天图片');

@@ -24,9 +24,9 @@
     return prefix+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
   }
   let transientDeviceId;
-  function ensureDeviceId(){
+  function ensureDeviceId({persist=true}={}){
     if(isNativeAndroid&&/^dev_[a-f0-9]{32}$/.test(window.__pipiDeviceId)){
-      try{localStorage.setItem(deviceIdKey,window.__pipiDeviceId);}catch{}
+      if(persist)try{localStorage.setItem(deviceIdKey,window.__pipiDeviceId);}catch{}
       return window.__pipiDeviceId;
     }
     try{
@@ -35,7 +35,7 @@
     }catch{}
     transientDeviceId=transientDeviceId??randomId('dev_',16);
     const id=transientDeviceId;
-    try{localStorage.setItem(deviceIdKey,id);}catch{}
+    if(persist)try{localStorage.setItem(deviceIdKey,id);}catch{}
     return id;
   }
   function base64UrlToUint8Array(value){
@@ -71,7 +71,7 @@
     if(policyKey===key)return;
     const active=worker.controller||((await pushTimeout(worker.ready))?.active);
     if(!current()||!active?.postMessage)return;
-    const message={type:'pipi-notification-privacy',preview:prefs.preview,showName:prefs.showName,scope};
+    const message={type:'pipi-notification-privacy',preview:prefs.preview,showName:prefs.showName,scope,deviceId:ensureDeviceId()};
     if(typeof MessageChannel==='undefined'){active.postMessage(message);return;}
     const channel=new MessageChannel();
     try{
@@ -110,18 +110,18 @@
   function reportVisibility(hidden,{closed=false}={}){
     hidden=hidden||portraitBlocked();
     if(visibilityTimer){clearTimeout(visibilityTimer);visibilityTimer=null;}
-    if(isNativeAndroid||!sessionReadyForPush())return;
+    if(!sessionReadyForPush())return;
     if(!tabId)tabId=randomId('tab_',12);
     if(!hidden&&!closed&&typeof window.setTimeout==='function'){
       visibilityTimer=window.setTimeout(()=>reportVisibility(backgrounded()),30000);
     }
     const focusOnly=hidden&&!closed&&!document.hidden;
-    const payload=JSON.stringify({deviceId:ensureDeviceId(),tabId,hidden:Boolean(hidden),closed:Boolean(closed),...(focusOnly?{focusOnly:true}:{})});
+    const payload=JSON.stringify({deviceId:ensureDeviceId({persist:!isNativeAndroid}),tabId,hidden:Boolean(hidden),closed:Boolean(closed),...(focusOnly?{focusOnly:true}:{})});
     try{
       if(hidden&&typeof navigator.sendBeacon==='function'){
         if(navigator.sendBeacon('/api/push/visibility',new Blob([payload],{type:'text/plain;charset=UTF-8'})))return;
       }
-      fetch('/api/push/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
+      if(typeof fetch==='function')fetch('/api/push/visibility',{method:'POST',credentials:'same-origin',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
     }catch{}
   }
   async function subscribeWebPushServer(subscription,{preview,showName}){
@@ -302,7 +302,7 @@
   function countVisibleUnread(state){
     if(!Array.isArray(state?.roles))return 0;
     return state.roles.reduce((count,item)=>count+(
-      !item.deleted&&!item.muted&&!item.permissions?.blocked&&Number.isSafeInteger(item.unread)&&item.unread>0?item.unread:0
+      !item.deleted&&!item.muted&&!item.manualUnread&&!item.permissions?.blocked&&Number.isSafeInteger(item.unread)&&item.unread>0?item.unread:0
     ),0);
   }
   let lastAppBadge=-1,pendingBadge=null,badgeOpSeq=0,badgeChain=Promise.resolve();
@@ -333,7 +333,7 @@
     if(scope&&Number.isSafeInteger(revision)&&sessionReadyForPush()&&navigator.serviceWorker?.controller){
       if(lastBadgeSnapshot?.scope===scope&&lastBadgeSnapshot.revision>revision)return;
       if(!force&&lastBadgeSnapshot?.scope===scope&&lastBadgeSnapshot.revision===revision&&lastBadgeSnapshot.count===count)return;
-      const unread=state.roles.filter(role=>!role.deleted&&!role.muted&&!role.permissions?.blocked&&role.unread>0).map(role=>role.id);
+      const unread=state.roles.filter(role=>!role.deleted&&!role.muted&&!role.manualUnread&&!role.permissions?.blocked&&role.unread>0).map(role=>role.id);
       lastBadgeSnapshot={type:'pipi-badge',scope,revision,count,unread};
       postNoticeCommand(lastBadgeSnapshot);
     }else if(!scope||sessionReadyForPush()){
@@ -478,7 +478,7 @@
     }
     if(message.type==='text'){
       const clean=copy.replace(/\s+/g,' ').trim();
-      if(!clean)return '收到新消息';
+      if(!clean)return '你收到了一条新消息';
       if(clean.length<=100)return clean;
       // Keep surrogate pairs, flags, and joined emoji intact at the boundary.
       let result='',count=0;
@@ -489,7 +489,7 @@
       }
       return result;
     }
-    return message.type==='image'&&message.meta?.stickerId?'[表情]':({voice:'[语音]',image:'[图片]',transfer:'[转账]',redpacket:'[红包]',forward:'[聊天记录]'})[message.type]||'收到新消息';
+    return message.type==='image'&&message.meta?.stickerId?'[表情]':({sticker:'[表情]',voice:'[语音]',image:'[图片]',transfer:'[转账]',redpacket:'[红包]',forward:'[聊天记录]'})[message.type]||'你收到了一条新消息';
   }
   function claimWebNotification(id,release=false){
     if(!globalThis.indexedDB?.open)return Promise.resolve(true);
@@ -528,7 +528,7 @@
     const current=()=>{const value=webPreferences();return (!waitingForWorker||pendingWeb.get(role.id)===message.id)&&generation===webGeneration&&session===sessionGen&&backgrounded()&&value.enabled&&value.supported&&value.secure&&value.permission==='granted'?value:null;};
     const title=value=>value.showName?String(role.remark||role.name||'').replace(/\s+/g,' ').trim()||'屁屁机':'屁屁机';
     const avatar=typeof role.avatar==='string'&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp|gif)$/.test(role.avatar)?role.avatar:'';
-    const options=value=>({body:value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'收到新消息',lang:'zh-CN',icon:value.showName&&value.preview&&avatar||'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}});
+    const options=value=>({body:value.preview?(count>1?'['+count+'条] ':'')+messagePreview(message,role):'你收到了一条新消息',lang:'zh-CN',icon:value.showName&&value.preview&&avatar||'/icons/pipi-192.png',badge:'/icons/pipi-192.png',tag:'pipi-role-'+role.id,renotify:true,data:{roleId:role.id,messageId:message.id,revision:state.revision,scope:adapter?.sessionScope?.()}});
     const deliver=async()=>{
       let claimed=false,delivered=false,marked=false,previous;
       try{
@@ -625,6 +625,8 @@
   }
   function rebase(state) { clear(); remember(state); }
   function observeState(previous, next, candidates = next.messages) {
+    // The system owns alerts for other conversations while this single chat is open.
+    if (isNativeAndroid && window.__pipiBubbleRole) return;
     if (!previous) { rebase(next); return; }
     if (!seeded) remember(previous);
     const after = latestAt;
@@ -632,7 +634,7 @@
     const silent = backgrounded(), batch = new Map();
     for(const id of desktopCards.keys()){
       const r=roles.get(id);
-      if(!r||r.deleted||r.muted||r.permissions?.blocked||(!r.unread&&!silent))closeDesktop(id);
+      if(!r||r.deleted||r.muted||r.permissions?.blocked||(!r.unread&&(document.hidden||!adapter.visibleChat(id))))closeDesktop(id);
     }
     if (silent && notification) dismiss();
     let changed = pruneBanner(roles, next);
@@ -970,6 +972,7 @@
 })();
 (() => {
   const native = /\bPipiPhoneAndroid\/1(?:\.|\b)/.test(navigator.userAgent);
+  const bubbleRole = native && typeof window.__pipiBubbleRole === 'string' ? window.__pipiBubbleRole : '';
   if (native) document.documentElement.dataset.pipiAndroid = 'true';
   const storageKey = 'pipi.android-page.v1', maxAge = 7 * 86400000;
   const pageNames = new Set(['chats', 'chat', 'contacts', 'discover', 'me']);
@@ -1193,7 +1196,7 @@
     saved = {version:1, scope, at:Date.now(), ...cleanCheckpoint(adapter.capture(saved))};
     if(scheduleIdle&&!idleSave)idleSave=window.requestIdleCallback?window.requestIdleCallback(()=>{idleSave=0;void persistSaved();},{timeout:1500}):setTimeout(()=>{idleSave=0;void persistSaved();},0);
   }
-  async function persistSaved() {
+  async function persistSaved(immediate=false) {
     const captured = saved, originalScope = scope, originalGeneration = generation;
     if(!captured || !originalScope || !window.PipiLocalCache) return false;
     // Message pages and cursor are stored together by StateSync. UI storage only
@@ -1207,7 +1210,7 @@
     }
     uiWritesInFlight++;
     try {
-      if(await window.PipiLocalCache.saveUi(originalScope,ui)===false)throw new Error('当前浏览器未启用本机离线存储');
+      if(await window.PipiLocalCache.saveUi(originalScope,ui,bubbleRole,immediate)===false)throw new Error('当前浏览器未启用本机离线存储');
       if(originalGeneration!==generation||originalScope!==scope)return false;
       lastSavedUiJson = signature; lastSavedUiScope = originalScope;
       localStorage.removeItem(storageKey);
@@ -1223,19 +1226,20 @@
       uiWritesInFlight = Math.max(0, uiWritesInFlight - 1);
     }
   }
-  async function flush() {
+  async function flush(immediate=false) {
     if (idleSave) { if (window.cancelIdleCallback) window.cancelIdleCallback(idleSave); else clearTimeout(idleSave); idleSave = 0; }
     checkpoint(false);
-    return persistSaved();
+    return persistSaved(immediate===true);
   }
   function setFeedHealthy(connected) {
     if(connected===true&&!feedHealthy)window.PipiChatNotice.reportVisibility(document.hidden||typeof document.hasFocus==='function'&&!document.hasFocus());
     feedHealthy = connected === true;
     if(scope)nativeCommand({action:'health',scope,connected:feedHealthy&&!document.hidden});
   }
-  function scheduleCheckpoint() {
+  function scheduleCheckpoint(options) {
     const wasSaved=uiSaved;uiSaved=false;
     if(wasSaved)window.dispatchEvent(new CustomEvent('pipi-ui-dirty',{detail:{scope}}));
+    if(options?.immediate===true){void flush(true);return;}
     clearTimeout(saveTimer); saveTimer = setTimeout(checkpoint, 220);
   }
   function updateReadings(readings,delta){
@@ -1257,7 +1261,15 @@
   }
   function restore() {
     if (restored || !scope) return null;
-    restored = true; return saved ? cleanCheckpoint(saved) : null;
+    restored = true;
+    if (bubbleRole) return cleanCheckpoint({...saved,route:{name:'chat',arg:bubbleRole},stack:[]});
+    return saved ? cleanCheckpoint(saved) : null;
+  }
+  function collapseBubble() {
+    if (!bubbleRole) return false;
+    checkpoint();
+    nativeCommand({action:'collapse-bubble'});
+    return true;
   }
   function leaving() { pendingChat=null; checkpoint(); }
   function endGesture() { window.PipiViewStack?.active()?.back('cancel'); }
@@ -1266,6 +1278,7 @@
   }
   function openChat(roleId,expectedScope) {
     if (typeof roleId !== 'string' || !roleId || roleId.length > 200) return false;
+    if (bubbleRole && roleId !== bubbleRole) return false;
     if(expectedScope&&scope&&expectedScope!==scope)return false;
     const request={roleId,scope:expectedScope||scope,cold:!restored};
     pendingChat=request;
@@ -1368,7 +1381,7 @@
   });
   window.addEventListener('pagehide', () => { setFeedHealthy(false); void flush(); });
   window.addEventListener('pipi-cache-saved', event => { if(scope&&event.detail?.scope===scope)nativeCommand({action:'snapshot',scope}); });
-  const pageState = Object.freeze({hasPendingChat:()=>Boolean(pendingChat),back, checkpoint, flush, foregroundAlert, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), recoverLocalNode, clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
+  const pageState = Object.freeze({bubbleRole,collapseBubble,hasPendingChat:()=>Boolean(pendingChat),back, checkpoint, flush, foregroundAlert, updateNotificationCursor, verifyNativeProtocol:()=>nativeCommand({action:'verify'}), recoverLocalNode, clearPending:()=>Promise.all([clearing,window.PipiLocalCache?.whenCleared?.()]).then(()=>true), schedule:scheduleCheckpoint, uiSaved:()=>uiSaved, hydrate, setFeedHealthy, updateReadings, pickerTarget, receivePickedPhoto, openChat, forgetDeviceCache, clearSession, beginSession, restore, leaving, ready, navigated, observeState:window.PipiChatNotice.observeState, showOffline, connect(value) { adapter = value; window.PipiChatNotice.connect(value); }});
   window.PipiPageState = pageState;
   if(native)window.PipiAndroidPage = pageState;
 })();

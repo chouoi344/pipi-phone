@@ -88,6 +88,7 @@
         syncSkin();
         emit('capabilities', host.capabilities);
       } else if (value.event === 'resume') window.dispatchEvent(new CustomEvent('pipi:native-resume'));
+      else if (value.event === 'network-change') window.dispatchEvent(new CustomEvent('pipi:native-resume', {detail:{reason:'network-change'}}));
       else if (value.event === 'back') { handleBack(value); emit('back', value); }
       else if (value.event === 'insets') applyInsets(value);
       else if (value.event === 'recording-level') recordingLevel = value.level;

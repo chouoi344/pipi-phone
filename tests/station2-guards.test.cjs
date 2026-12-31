@@ -13,6 +13,8 @@ const fixture=()=>{
   const s=S.initial();
   S.apply(s,'role.save',{name:'隔离好友',voiceMode:'on'});R.ensure(s);
   const role=s.roles[0],roleId=role.id;
+  role.stickers=[{id:'stk-fixture',name:'开心',image:png}];
+  s.stickerSemantics={[K.key(png)]:{status:'ready',meaning:'开心',tags:['开心'],usage:'开心',description:'笑脸',visibleText:''}};
   const ai=s.settings.ai;
   for(const kind of ['chat','image','tts']){
     ai.sources.push({id:kind,name:kind,kind,key:'SYNTHETIC',baseUrl:'https://isolated.invalid/v1'});
@@ -53,7 +55,7 @@ for(const protocol of ['openai-compatible','openai-responses','anthropic-native'
       assert.equal(step,2);
     }
     assert.equal(executed,0);assert.deepEqual(s.engine.jobs,[]);assert.equal(JSON.stringify(tools),original);
-    assert.equal((wire.tools[0].functionDeclarations||wire.tools).length,18);
+    assert.equal((wire.tools[0].functionDeclarations||wire.tools).length,21);
     if(protocol==='openai-responses'){
       const fn=wire.tools.find(t=>t.name==='future_task');
       assert.equal(fn.strict,true);assert.deepEqual(fn.parameters.required,Object.keys(fn.parameters.properties));
@@ -95,10 +97,10 @@ test('B02 B03 B10 B19 no upload after revocation, no chat dump or missing identi
   const {s,ctx,role}=fixture(),photo=(args,extra)=>R.executeTool('send_photo',args,{...ctx,...extra});
   role.faceReferences=[png];let child,submitted=0,prompt='';
   t.mock.method(Providers,'request',async()=>{submitted++;throw Error('unexpected request');});
-  await photo({mode:'scene',description:'本人自拍'},{startPhoto:fn=>(child=fn,{pending:true})});
+  await photo({mode:'selfie',description:'本人自拍'},{startPhoto:fn=>(child=fn,{pending:true})});
   s.settings.modules.selfie.enabled=false;
   await assert.rejects(child(ctx),/自拍已关闭/);
-  await assert.rejects(photo({mode:'scene',description:'本人自拍'}),/自拍已关闭/);
+  await assert.rejects(photo({mode:'selfie',description:'本人自拍'}),/自拍已关闭|mode 选项无效/);
   const missing='/api/media/'+'0'.repeat(64)+'.png';
   s.settings.modules.selfie.enabled=true;role.faceReferences=[missing];
   await assert.rejects(photo({mode:'selfie',description:'窗边'}),{code:'IMAGE_REFERENCE_UNAVAILABLE'});
@@ -110,10 +112,12 @@ test('B02 B03 B10 B19 no upload after revocation, no chat dump or missing identi
   assert.match(prompt,/湖边的鸟/);assert.doesNotMatch(prompt,/私聊秘密|录音全文/);
   await assert.rejects(R.executeTool('post_moment',{text:'鸟',images:[made.mediaId]},ctx),/旧图不可用/);
 });
-test('B04 guard short private and lightly rewritten phrases, public origin still requires permission',async()=>{
+test('B04 allow ordinary overlap, guard confidential phrases and respect photo permission',async()=>{
   const {s,role,ctx}=fixture();S.message(s,role,'user','周末去海棠巷');
-  S.message(s,role,'user','今晚把蓝盒子放到小木桥下');
-  for(const text of ['周末去海棠巷','今晚把那个蓝盒子藏到小木桥下'])
+  await R.executeTool('post_moment',{text:'周末去海棠巷'},ctx);
+  assert.equal(s.moments.at(-1).content,'周末去海棠巷');
+  S.message(s,role,'user','请保密，今晚把蓝盒子放到小木桥下');
+  for(const text of ['今晚把蓝盒子放到小木桥下','今晚把那个蓝盒子藏到小木桥下'])
     await assert.rejects(R.executeTool('post_moment',{text},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
   s.engine.data.actions.roleMedia=[{id:'public',roleId:role.id,image:png,publicEligible:true}];
   role.momentsPhotoMode='off';
@@ -226,41 +230,34 @@ test('R1 B05 optional blank fields and surrounding spaces do not change a write 
   ])assert.deepEqual(E.receiptArgs(name,args,s),E.receiptArgs(name,{...args,...extra},s),name);
 });
 
-test('R2 F-71 B03 actual image requests keep defaults and configured axes unless the user overrides them',async t=>{
+test('R2 F-71 B03 actual image requests keep AI description verbatim and presets intact without leaking chat or hijacking ratio',async t=>{
   const {s,ctx}=fixture(),core=app('engine/photo-core'),requests=[];
   t.mock.method(Providers,'request',async(_config,_path,{body})=>{
     requests.push(body);return {data:[{b64_json:png.split(',')[1]}]};
   });
-  const shoot=async(stylePrompt,instruction='给我看你今天的样子')=>{
+  const shoot=async(stylePrompt,instruction='给我看你今天的样子',aspectRatio)=>{
     R.apply(s,'selfie',{stylePrompt,useScheduleOutfit:false});
     const userText='私聊门禁青石七号\n语音转写海棠九号，昨晚看彩色电影\n'+instruction;
-    await R.executeTool('send_photo',{mode:'selfie',description:'坐在窗边，棚拍柔光，电影感光效，美颜磨皮'},
+    await R.executeTool('send_photo',{mode:'selfie',description:'坐在窗边，棚拍柔光，电影感光效，美颜磨皮',...(aspectRatio?{aspectRatio}:{})},
       {...ctx,imageRequest:{userText}});
     const body=requests.at(-1);
     assert.doesNotMatch(JSON.stringify(body),/私聊门禁|青石七号|语音转写|海棠九号/);
-    assert.match(body.prompt,/坐在窗边/);
+    assert.match(body.prompt,/坐在窗边，棚拍柔光，电影感光效，美颜磨皮/);
     return body;
   };
   const plain=await shoot('');
   assert.equal(plain.prompt.split(core.SELFIE_STYLE).length,2);
-  assert.doesNotMatch(plain.prompt,/棚拍柔光|电影感光效/);
   const saved='硬光、黑白、保留毛孔';
   const custom=await shoot(saved);
-  assert.ok(custom.prompt.includes(saved));
-  assert.doesNotMatch(custom.prompt,/棚拍柔光|电影感光效|美颜磨皮/);
-  for(const [instruction,expected,removed] of [
-    ['拍张自然光自拍','黑白、保留毛孔','硬光'],['拍张彩色自拍','硬光、保留毛孔','黑白'],
-    ['拍照用磨皮','硬光、黑白','保留毛孔']
-  ]){
-    const {prompt}=await shoot(saved,instruction);
-    assert.ok(prompt.includes(expected));assert.ok(!prompt.includes(removed));
-    assert.match(prompt,new RegExp(instruction.match(/自然光|彩色|磨皮/)[0]));
-  }
-  const override=await shoot(saved,'给我一张16:9自然光彩色自拍，磨皮');
-  assert.equal(override.size,'2048x1152');
-  assert.doesNotMatch(override.prompt,/硬光|黑白|保留毛孔|棚拍柔光|电影感光效/);
+  assert.ok(custom.prompt.includes('默认画风与拍照质感：'+saved));
+  assert.equal(custom.size,'1536x2048');
+  const ignoreChatRatio=await shoot(saved,'给我一张16:9自然光彩色自拍，磨皮');
+  assert.equal(ignoreChatRatio.size,'1536x2048');
+  assert.ok(ignoreChatRatio.prompt.includes('默认画风与拍照质感：'+saved));
+  const explicitRatio=await shoot(saved,'给我一张自拍','16:9');
+  assert.equal(explicitRatio.size,'2048x1152');
   assert.equal(R.values(s,'selfie').stylePrompt,saved);
-  assert.equal(requests.length,6);
+  assert.equal(requests.length,4);
 });
 
 for(const ratio of ['3:4','1:1'])test('R2 B05 implicit and explicit '+ratio+' share one receipt through restart',async t=>{
@@ -376,10 +373,11 @@ test('B15 B24 proactive emotional voice disabled, sticker negation, cooldown and
     assert.equal(A.matchingSticker(s,role,name)?.id,'test');
   }
   S.message(s,role,'assistant',png,'image',{meta:{stickerId:'test'}});
-  assert.equal(A.matchingSticker(s,role,'生气'),null);
+  // 第 5 站：取消 60 秒冷却后，刚发过的表情仍可再次匹配；损坏文件仍拒发
+  assert.equal(A.matchingSticker(s,role,'生气')?.id,'test');
   const gone='/api/media/'+'0'.repeat(64)+'.png';
   role.stickers[0].image=gone;s.stickerSemantics[K.key(gone)]=s.stickerSemantics[K.key(png)];
-  assert.equal(A.matchingSticker(s,role,'生气',{now:Date.now()+61000}),null);
+  assert.equal(A.matchingSticker(s,role,'生气'),null);
 });
 test('B26 draft lease suppresses outreach before first message, expires and clears on stop',async t=>{
   let at=Date.now();const {ctx,roleId}=fixture(),rt=Runtime.create({...ctx,demoModel:true,now:()=>at});
@@ -442,7 +440,7 @@ test('B02 the retry callback rechecks selfie permission after an explicit reject
   let posts=0;
   t.mock.method(require('node:timers/promises'),'setTimeout',async()=>{s.settings.modules.selfie.enabled=false;});
   t.mock.method(Providers,'request',async()=>{posts++;throw Object.assign(Error('unavailable'),{upstreamStatus:503});});
-  await assert.rejects(R.executeTool('send_photo',{mode:'scene',description:'本人自拍'},ctx),{code:'SELFIE_DISABLED'});
+  await assert.rejects(R.executeTool('send_photo',{mode:'selfie',description:'本人自拍'},ctx),{code:'SELFIE_DISABLED'});
   assert.equal(posts,1);
 });
 test('B10 a broken group subject or edit original blocks image submission even with a cached copy',async t=>{

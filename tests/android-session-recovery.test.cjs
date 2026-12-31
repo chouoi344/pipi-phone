@@ -8,7 +8,8 @@ function runContract(mainClass, expectedOutput) {
  const stubs={
  'android/annotation/TargetApi.java':'package android.annotation;public @interface TargetApi {int value();}',
  'android/content/SharedPreferences.java':`package android.content;public class SharedPreferences {private final java.util.Map<String,Object> values=new java.util.HashMap<>();public boolean contains(String k){return values.containsKey(k);}public String getString(String k,String d){return (String)values.getOrDefault(k,d);}public boolean getBoolean(String k,boolean d){return (Boolean)values.getOrDefault(k,d);}public long getLong(String k,long d){return (Long)values.getOrDefault(k,d);}public Editor edit(){return new Editor();}public final class Editor {public Editor putString(String k,String v){values.put(k,v);return this;}public Editor putBoolean(String k,boolean v){values.put(k,v);return this;}public Editor putLong(String k,long v){values.put(k,v);return this;}public Editor remove(String k){values.remove(k);return this;}public boolean commit(){return true;}public void apply(){}}}`,
- 'com/pipiphone/app/LocalNodeServer.java':'package com.pipiphone.app;final class LocalNodeServer {static String gate(String origin){return null;}static String currentOrigin(){return null;}static TrustedOrigin startBlocking(android.content.Context context,int timeout){return null;}}',
+ 'com/pipiphone/app/LocalNodeServer.java':'package com.pipiphone.app;final class LocalNodeServer {static String gate(String origin){return null;}static String currentOrigin(){return null;}static TrustedOrigin startBlocking(android.content.Context context,int timeout){return null;}static void wake(android.content.Context context){}}',
+ 'com/pipiphone/app/LocalWakeAlarm.java':'package com.pipiphone.app;final class LocalWakeAlarm {static boolean canScheduleExact(android.content.Context context){return true;}static void schedule(android.content.Context context,long at,boolean exact){}static void cancel(android.content.Context context){}}',
  'com/pipiphone/app/ModeSessionCookies.java':'package com.pipiphone.app;final class ModeSessionCookies {static String savedLocalSession(android.content.Context context){return null;}}',
  'com/pipiphone/app/AppMode.java':'package com.pipiphone.app;final class AppMode {static boolean isLocal(android.content.Context context){return false;}}',
  'android/content/Context.java':`package android.content;public class Context {public static final int MODE_PRIVATE=0;public boolean permitted=true,blockStart;public int started,stopped;private final java.util.Map<String,SharedPreferences> prefs=new java.util.HashMap<>();public final android.app.NotificationManager notifications=new android.app.NotificationManager();public final android.app.job.JobScheduler jobs=new android.app.job.JobScheduler();public final android.os.PowerManager power=new android.os.PowerManager();public final android.content.pm.ShortcutManager shortcuts=new android.content.pm.ShortcutManager();public Context getApplicationContext(){return this;}public String getPackageName(){return "com.pipiphone.qa";}public SharedPreferences getSharedPreferences(String name,int mode){return prefs.computeIfAbsent(name,k->new SharedPreferences());}public <T>T getSystemService(Class<T> type){return type.cast(type==android.app.job.JobScheduler.class?jobs:type==android.os.PowerManager.class?power:type==android.content.pm.ShortcutManager.class?shortcuts:notifications);}public int checkSelfPermission(String p){return permitted?0:-1;}public boolean stopService(Intent intent){stopped++;return true;}public ComponentName startForegroundService(Intent intent){if(blockStart)throw new IllegalStateException("blocked by test");started++;return null;}public ComponentName startService(Intent intent){started++;return null;}}`,
@@ -24,13 +25,14 @@ public class Notification {
  public static final int GROUP_ALERT_CHILDREN=2,GROUP_ALERT_SUMMARY=1,VISIBILITY_PRIVATE=0,VISIBILITY_PUBLIC=1,DEFAULT_ALL=1,PRIORITY_HIGH=1;
  public static final String CATEGORY_MESSAGE="message",EXTRA_TITLE="title",EXTRA_TEXT="text";
  public int groupAlertBehavior,visibility;public Notification publicVersion;public boolean onlyAlertOnce,showWhen;public long when,timeout;public int number;
- public final android.os.Bundle extras=new android.os.Bundle();
-
+ public final java.util.List<Action> actions=new java.util.ArrayList<>();
+ public BubbleMetadata bubble;public final android.os.Bundle extras=new android.os.Bundle();
+ public BubbleMetadata getBubbleMetadata(){return bubble;}
  public static class Builder {
   private final Notification value;public Builder(android.content.Context c){value=new Notification();}public Builder(android.content.Context c,String channel){this(c);}
   private Builder(Notification original){value=original;}public static Builder recoverBuilder(android.content.Context c,Notification original){return new Builder(original);}
   public Builder setSmallIcon(int v){return this;}public Builder setColor(int v){return this;}public Builder setStyle(Object v){return this;}
-  public Builder addAction(Action v){return this;}public Builder setShortcutId(String v){return this;}
+  public Builder addAction(Action v){value.actions.add(v);return this;}public Builder setShortcutId(String v){return this;}public Builder setBubbleMetadata(BubbleMetadata v){value.bubble=v;return this;}
   public Builder setGroupAlertBehavior(int v){value.groupAlertBehavior=v;return this;} public Builder setGroupSummary(boolean v){return this;}public Builder setContentTitle(String v){value.extras.putCharSequence(EXTRA_TITLE,v);return this;}
   public Builder setContentText(String v){value.extras.putCharSequence(EXTRA_TEXT,v);return this;}public Builder setGroup(String v){return this;}
   public Builder setNumber(int v){value.number=v;return this;}public Builder setCategory(String v){return this;}public Builder setVisibility(int v){value.visibility=v;return this;}
@@ -45,6 +47,19 @@ public class Notification {
    public Builder setSemanticAction(int v){return this;}public Action build(){return new Action();}}
  }
  public static class InboxStyle {public InboxStyle addLine(CharSequence line){return this;}public InboxStyle setBigContentTitle(CharSequence title){return this;}public InboxStyle setSummaryText(CharSequence text){return this;}}
+ public static class BubbleMetadata {
+  String shortcut;PendingIntent intent,delete;android.graphics.drawable.Icon icon;int height,heightRes;boolean autoExpand,suppressed;
+  public String getShortcutId(){return shortcut;}public PendingIntent getIntent(){return intent;}public PendingIntent getDeleteIntent(){return delete;}
+  public android.graphics.drawable.Icon getIcon(){return icon;}public int getDesiredHeight(){return height;}public int getDesiredHeightResId(){return heightRes;}
+  public boolean getAutoExpandBubble(){return autoExpand;}public boolean isNotificationSuppressed(){return suppressed;}
+  public static class Builder {
+   private final BubbleMetadata value=new BubbleMetadata();public Builder(String shortcut){value.shortcut=shortcut;}
+   public Builder(PendingIntent intent,android.graphics.drawable.Icon icon){value.intent=intent;value.icon=icon;}
+   public Builder setDesiredHeight(int height){value.height=height;return this;}public Builder setDesiredHeightResId(int res){value.heightRes=res;return this;}
+   public Builder setAutoExpandBubble(boolean auto){value.autoExpand=auto;return this;}public Builder setSuppressNotification(boolean suppressed){value.suppressed=suppressed;return this;}
+   public Builder setDeleteIntent(PendingIntent delete){value.delete=delete;return this;}public BubbleMetadata build(){return value;}
+  }
+ }
 }`,
  'android/media/AudioAttributes.java':'package android.media;public class AudioAttributes{public static final int USAGE_NOTIFICATION=5;public static class Builder{public Builder setUsage(int n){return this;}public AudioAttributes build(){return new AudioAttributes();}}}',
  'android/media/RingtoneManager.java':'package android.media;public class RingtoneManager{public static final int TYPE_NOTIFICATION=2;public static Object getDefaultUri(int v){return null;}}',
@@ -66,7 +81,7 @@ public class Notification {
  'com/pipiphone/app/PhoneNotificationActionJob.java':'package com.pipiphone.app;public class PhoneNotificationActionJob {}',
  'com/pipiphone/app/PhoneNotificationsJobService.java':'package com.pipiphone.app;public class PhoneNotificationsJobService {}',
  'com/pipiphone/app/FcmTransport.java':'package com.pipiphone.app;public class FcmTransport {public static boolean enabled,visible;public static int visibilityCalls;public static boolean active(android.content.Context c){return enabled;}public static void disable(android.content.Context c){enabled=false;}public static void setVisible(android.content.Context c,boolean value){visible=value;visibilityCalls++;}}',
- 'com/pipiphone/app/PhoneNotificationAvatar.java':'package com.pipiphone.app;final class PhoneNotificationAvatar {static android.graphics.Bitmap read(android.content.Context c,String origin,String cookie,String path)throws java.io.IOException{return null;}static android.graphics.Bitmap fallback(String name,int color){return null;}static android.graphics.Bitmap anonymous(android.content.Context c,int color){return null;}static android.graphics.Bitmap adaptive(android.graphics.Bitmap avatar){return avatar;}}',
+ 'com/pipiphone/app/PhoneNotificationAvatar.java':'package com.pipiphone.app;final class PhoneNotificationAvatar {static android.graphics.Bitmap read(android.content.Context c,String origin,String cookie,String path)throws java.io.IOException{return null;}static android.graphics.Bitmap fallback(String name,int color){return null;}static android.graphics.Bitmap anonymous(android.content.Context c,int color){return null;}static android.graphics.Bitmap circular(android.graphics.Bitmap avatar){return avatar;}static android.graphics.Bitmap adaptive(android.graphics.Bitmap avatar,int accent){return avatar;}}',
  'com/pipiphone/app/PhoneNotificationStyle.java':'package com.pipiphone.app;final class PhoneNotificationStyle {static final class MessageItem {final String text,id;final long at;MessageItem(String text,long at){this(text,at,\"\");}MessageItem(String text,long at,String id){this.id=id;this.text=text;this.at=at;}}static void apply(android.app.Notification.Builder b,android.app.Notification p,String n,int unread,String text,long at,android.graphics.Bitmap avatar){}static void apply(android.app.Notification.Builder b,android.app.Notification p,String n,int unread,java.util.List<MessageItem> items,android.graphics.Bitmap avatar,boolean lockscreenPublic){b.setContentTitle(n).setContentText(items.get(items.size()-1).text);if(lockscreenPublic)b.setVisibility(android.app.Notification.VISIBILITY_PUBLIC);else b.setPublicVersion(p);}}',
  'com/pipiphone/app/R.java':'package com.pipiphone.app;public class R {public static class drawable {public static final int ic_notification=1;}}',
  'android/app/Person.java':'package android.app;public class Person {public static class Builder {public Builder setKey(String key){return this;}public Builder setName(CharSequence name){return this;}public Builder setIcon(android.graphics.drawable.Icon icon){return this;}public Person build(){return new Person();}}}',
@@ -80,13 +95,13 @@ public class Notification {
  'android/content/BroadcastReceiver.java':'package android.content;public abstract class BroadcastReceiver {public PendingResult pending;public abstract void onReceive(Context context,Intent intent);public PendingResult goAsync(){return pending=new PendingResult();}public static class PendingResult {public final java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);public void finish(){done.countDown();}}}'
  };
  const main=fs.readFileSync(path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app/MainActivity.java'),'utf8');
- const visibilityStart=main.indexOf('    private void setNotificationVisibility('),visibilityEnd=main.indexOf('    @Override protected void onResume()',visibilityStart);
+ const visibilityStart=main.indexOf('    protected boolean isBubbleHost()'),visibilityEnd=main.indexOf('    @Override protected void onResume()',visibilityStart);
  assert.ok(visibilityStart>=0&&visibilityEnd>visibilityStart,'production notification visibility dispatcher');
- stubs['com/pipiphone/app/MainActivity.java']='package com.pipiphone.app;public class MainActivity extends android.app.Activity {private android.content.Intent intent;public android.content.Intent getIntent(){return intent;}private boolean notificationTargetsCurrentSession(android.content.Intent candidate){return candidate!=null&&PhoneNotifications.acceptIntent(this,candidate);}\n'+main.slice(visibilityStart,visibilityEnd)+'}';
+ stubs['com/pipiphone/app/MainActivity.java']='package com.pipiphone.app;public class MainActivity extends android.app.Activity {private String bubbleRoleId;private android.content.Intent intent;public android.content.Intent getIntent(){return intent;}private boolean notificationTargetsCurrentSession(android.content.Intent candidate){return candidate!=null&&PhoneNotifications.acceptIntent(this,candidate);}\n'+main.slice(visibilityStart,visibilityEnd)+'}';
  for(const [name,source]of Object.entries(stubs)){const file=path.join(output,name);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,source);}
  const source=path.resolve(__dirname,'../android/app/src/main/java/com/pipiphone/app');
  try {
-  execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),...['PhoneNotifications.java','PhoneNotificationActionReceiver.java','AlertWindow.java','ServerLogin.java','TrustedOrigin.java','CompatNotificationBinding.java'].map(name=>path.join(source,name)),path.resolve(__dirname,'../android/tests/'+mainClass+'.java')],{encoding:'utf8',windowsHide:true});
+  execFileSync(path.join(jdk,'bin','javac'),['-encoding','UTF-8','-cp',jar,'-d',classes,...Object.keys(stubs).map(name=>path.join(output,name)),...['PhoneNotifications.java','PhoneNotificationActionReceiver.java','ChatBubbleActivity.java','AlertWindow.java','ServerLogin.java','TrustedOrigin.java','CompatNotificationBinding.java'].map(name=>path.join(source,name)),path.resolve(__dirname,'../android/tests/'+mainClass+'.java')],{encoding:'utf8',windowsHide:true});
   const result=execFileSync(path.join(jdk,'bin','java'),['--add-modules','jdk.httpserver','-cp',classes+path.delimiter+jar,'com.pipiphone.app.'+mainClass],{encoding:'utf8',windowsHide:true});
   assert.match(result,expectedOutput);console.log(result.trim());
  } finally {fs.rmSync(output,{recursive:true,force:true});}
@@ -96,4 +111,4 @@ test('native privacy defaults, independent fields, stale requests and shortcut r
 test('P0-3 production Android cookie persistence and notification pause/resume contracts',options,()=>runContract('SessionRecoveryTest',/PASS session recovery: 28 controlled cases/));
 test('P0-04 notification actions stay in their queued session and preserve unread notifications on HTTP failure',options,()=>runContract('NotificationActionReceiverTest',/PASS notification actions: 37 controlled cases/));
 
-test('ordinary chat visibility, scoped cleanup and foreground alert rate limits',options,()=>runContract('BubbleNotificationVisibilityTest',/PASS conversation notification visibility: 11 controlled cases/));
+test('ordinary chat visibility, scoped cleanup and foreground alert rate limits',options,()=>runContract('BubbleNotificationVisibilityTest',/PASS conversation notification visibility: 24 controlled cases/));

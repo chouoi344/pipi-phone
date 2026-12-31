@@ -27,7 +27,11 @@ final class CompanionProfile {
     private static final String ACTIVE = "paired_profile_id";
     private static final String ACCESS = "paired_access";
     private static final String LOCKED = "paired_session_cleared";
-    private static volatile String cachedId, cachedToken;
+    private static final class CachedSession {
+        final String id, token;
+        CachedSession(String id, String token) { this.id = id; this.token = token; }
+    }
+    private static volatile CachedSession cached;
     private final String id, wrappedAccess, wrappedKey;
     private CompanionProfile(String id, String access, String key) {
         this.id=id;wrappedAccess=access;wrappedKey=key;
@@ -43,17 +47,46 @@ final class CompanionProfile {
         return AppMode.isLocal(context) && prefs(context).contains(ACTIVE);
     }
     static void leave(SharedPreferences.Editor editor) {
-        cachedId=null;cachedToken=null;
-        editor.remove(ACTIVE).remove(ACCESS).remove(LOCKED);
+        synchronized(CompanionProfile.class) {
+            cached=null;
+            editor.remove(ACTIVE).remove(ACCESS).remove(LOCKED);
+        }
     }
     static String session(Context context) {
         SharedPreferences p=prefs(context);
-        String id=p.getString(ACTIVE,null),token=cachedToken;
-        return id!=null && id.equals(cachedId) && token!=null && !p.getBoolean(LOCKED,false)
-                ? "pipi_session="+token : null;
+        String id=p.getString(ACTIVE,null);
+        if(id==null || p.getBoolean(LOCKED,false)) return null;
+        CachedSession hit=cached;
+        if(hit!=null && id.equals(hit.id)) return "pipi_session="+hit.token;
+        synchronized(CompanionProfile.class) {
+            if(p.getBoolean(LOCKED,false)) return null;
+            id=p.getString(ACTIVE,null);
+            if(id==null || !id.matches("[a-f0-9]{64}")) return null;
+            hit=cached;
+            if(hit!=null && id.equals(hit.id)) return "pipi_session="+hit.token;
+            String wrapped=p.getString(ACCESS,"");
+            if(wrapped.isEmpty()) return null;
+            try {
+                SecretKey master=master(false);
+                JSONObject profile=new JSONObject(unwrap(master,"access:"+id,wrapped));
+                if(!profile.getString("origin").equals(p.getString("server_origin",""))) return null;
+                String restored=profile.optString("localToken","");
+                if(!restored.matches("[a-f0-9]{64}")) return null;
+                if(p.getBoolean(LOCKED,false) || !id.equals(p.getString(ACTIVE,null))) return null;
+                cached=new CachedSession(id,restored);
+                return "pipi_session="+restored;
+            } catch(Exception error) {
+                android.util.Log.w("PipiCompanion","无法恢复本机配对会话",error);
+                return null;
+            }
+        }
     }
     static void lock(Context context) {
-        prefs(context).edit().putBoolean(LOCKED,true).apply();
+        synchronized(CompanionProfile.class) {
+            cached=null;
+            prefs(context).edit().putBoolean(LOCKED,true).apply();
+        }
+        LocalWakeAlarm.cancel(context);
     }
     private static String hex(byte[] bytes) {
         StringBuilder out=new StringBuilder(64);
@@ -131,9 +164,11 @@ final class CompanionProfile {
         return new CompanionProfile(id,wrap(master,"access:"+id,credentials.toString()),key);
     }
     boolean activate(Context context) {
-        cachedId=null;cachedToken=null;
-        return prefs(context).edit().putString(ACTIVE,id).putString(ACCESS,wrappedAccess)
-            .putString("paired_key_"+id,wrappedKey).remove(LOCKED).putString(AppMode.KEY,"local").commit();
+        synchronized(CompanionProfile.class) {
+            cached=null;
+            return prefs(context).edit().putString(ACTIVE,id).putString(ACCESS,wrappedAccess)
+                .putString("paired_key_"+id,wrappedKey).remove(LOCKED).putString(AppMode.KEY,"local").commit();
+        }
     }
     static void configure(Context context,JSONObject config) throws Exception {
         if(!enabled(context))return;
@@ -145,7 +180,11 @@ final class CompanionProfile {
         if(!profile.getString("origin").equals(p.getString("server_origin","")))throw new IOException("本机记录属于其他服务器");
         profile.put("key",unwrap(master,"data:"+id,p.getString("paired_key_"+id,"")));
         config.put("phoneProfile",profile).put("data",new java.io.File(context.getFilesDir(),"phone-local/"+id).getAbsolutePath());
-        cachedToken=profile.getString("localToken");cachedId=id;
+        synchronized(CompanionProfile.class) {
+            if(!p.getBoolean(LOCKED,false) && id.equals(p.getString(ACTIVE,null))) {
+                cached=new CachedSession(id,profile.getString("localToken"));
+            }
+        }
     }
     static String status(String origin) throws Exception {
         TrustedOrigin local=TrustedOrigin.parse(origin);

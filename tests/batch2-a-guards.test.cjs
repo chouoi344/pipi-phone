@@ -55,9 +55,9 @@ for(const [value,answer=value] of [
   });
   await Actions.execute('send_voice',{text:value},ctx);
   assert.deepEqual(spoken,[answer]);assert.equal(s.messages.at(-1).meta.transcript,answer);
-  // The privacy check must still block reposting a preceding private lesson.
-  // Check the public output independently on a phone with no private history.
-  if(value===answer)await assert.rejects(Actions.execute('post_moment',{text:value},ctx),{code:'MOMENT_PRIVATE_QUOTE'});
+  // Prior dialogue does not veto a public post. Draft filtering still applies.
+  await Actions.execute('post_moment',{text:value},ctx);
+  assert.equal(s.moments.at(-1).content,answer);
   const independent=phone();
   await Actions.execute('post_moment',{text:value},independent.ctx);
   assert.equal(independent.s.moments.at(-1).content,answer);

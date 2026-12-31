@@ -30,23 +30,24 @@ test('身份和标点服从角色卡，保留线上边界、按人设描写动�
   assert.match(sys,/通过手机线上交流/);
   assert.match(sys,/不输出内部推理/);
   assert.doesNotMatch(sys,/默认.*旁白/);assert.match(sys,/动作描写和特殊格式按设定保留/);
-  assert.match(sys,/篇幅和内容范围优先于平时习惯/);
+  assert.doesNotMatch(sys,/篇幅和内容范围优先于平时习惯/);
   assert.doesNotMatch(Scheduler.buildOnlineRules(),/恋爱|网恋|情侣/);
 });
-test('只提示实际提供的能力，拒绝靠文字冒充已完成的操作',()=>{
+test('第 4 站：只提示实际提供的能力与防露馅底线，不再硬塞说话禁令',()=>{
   const {s,r}=create('讲英文。');
   const sys=P.system(s,r).content;
-  assert.doesNotMatch(sys,/红包、转账|照片、语音/);
+  assert.doesNotMatch(sys,/红包、转账|照片、语音|未成功时不声称|不得谎称|不重演或拼接/);
   assert.match(sys,/本轮提供/);
-  assert.match(sys,/未成功/);
-  assert.match(sys,/不复述或模仿/);
+  assert.match(sys,/实际结果以工具返回为准/);
+  assert.match(sys,/不输出到对话里/);
 });
-test('单拍选择可选，普通拍一拍仍可带同轮正文',()=>{
+test('第 4 站：单拍选择可选，拍一拍工具说明不再限制正文内容',()=>{
   const {s,r}=create('前同事');
   const tool=A.definitions(s,r,true).find(t=>t.function.name==='pat_user').function;
   assert.equal(tool.parameters?.properties?.onlyPat?.type,'boolean');
   assert.deepEqual(tool.parameters.required,[]);
-  assert.match(tool.description,/同轮正文/);
+  assert.match(tool.description,/拍一拍对方/);
+  assert.doesNotMatch(tool.description,/正文不复述|有话写在同轮正文中/);
 });
 test('只能重发旧图或关闭自拍时，工具描述与实际可选模式一致',()=>{
   const Photo=require('../lib/engine/photo-actions.cjs'),R=require('../lib/engine/registry.cjs');

@@ -49,7 +49,7 @@ test('losing readiness during image upload keeps a retryable item and sends no c
  assert.equal(f.composeText,'下一条');
 });
 test('chat reserves the measured image shape on first render before any browser decode',()=>{
- const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:()=>true,esc:String});
+ const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:()=>true,esc:String,deps:{mediaThumbnails:false}});
  vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
  const output=scope.chatImageMarkup({meta:{width:500,height:300}},original,'照片');
  assert.match(output,/data-photo-sized/);assert.match(output,/width="150" height="90"/);
@@ -102,7 +102,7 @@ test('draft variants: newer selected image keeps its own derivatives when an old
 test('v2.1 GIF upload keeps the original blob and never creates a frozen derivative',async()=>{const f=fixture({mime:'image/gif'}),result=await f.scope.prepareChatImage({});assert.equal(result.image,original);assert.equal(result.thumb,undefined);assert.equal(result.modelImage,undefined);assert.equal(f.writes.length,1);assert.equal(f.writes[0],f.source);assert.deepEqual(f.variants,[]);assert.equal(f.closed(),0);});
 
 test('chat thumbnails offer 640px at 2x without changing their source, size or loading attributes',()=>{
- const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String});
+ const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String,deps:{mediaThumbnails:false}});
  vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
  for(const prioritize of [false,true]){
   const output=scope.chatImageMarkup({meta:{thumb,width:500,height:300}},original,'照片',false,prioritize);
@@ -117,7 +117,7 @@ test('chat thumbnails offer 640px at 2x without changing their source, size or l
  }
 });
 test('stickers, GIFs, originals and signed or external URLs never get a thumbnail srcset',()=>{
- const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String});
+ const scope=vm.createContext({chatImageSizes:new Map(),chatPreviewStatus:new Map(),safeImage:value=>typeof value==='string'&&value.startsWith('/api/media/'),esc:String,deps:{mediaThumbnails:false}});
  vm.runInContext(mediaPart('  function fitChatImage(','  function scheduleChatPreviewWarmup('),scope);
  for(const [image,meta,sticker] of [
   [original,{thumb},true],[original.replace('.png','.gif'),{thumb}],[original.replace('.png','.GIF')+'?sig=1',{thumb}],

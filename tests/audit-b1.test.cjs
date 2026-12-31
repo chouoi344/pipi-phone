@@ -29,7 +29,7 @@ test('B1 F-27 转写后的语音按模型实际看到的正文、引用和情绪
     const rendered=P.render(state,m,false);
     assert.equal(P.estimate(rendered),P.estimate(rendered.content));
     assert.equal(P.estimate(rendered),Models.estimate(rendered));
-    assert.equal(P.estimate(rendered),P.estimate(P.render(state,row(4,rendered.content),false)));
+    assert.equal(P.estimate(rendered),P.estimate(P.render(state,row(4,rendered.content),false,undefined,undefined,{omitTime:true})));
   }
   const audio={type:'input_audio',input_audio:{data:'SGk=',format:'wav'}};
   for(const cost of [P.estimate,Models.estimate]){
@@ -250,16 +250,18 @@ test('B1 F-60 只有日程回显时不发布，不为本地清理再发请求',a
     assert.equal(attempts,1,kind);
   }
 });
-test('B1 F-67 最终请求只为本轮直接要求加篇幅提示，中英文叙述、引语和否定不加',async()=>{
-  async function prompt(text){
+test('B1 F-67 中英文的直接请求、叙述、引语和否定均由角色阅读，不额外规定回复长度',async()=>{
+  const cases=[
+    '他只说一句话就走了，你怎么看？','She sent just one sentence before leaving.','他说“只说一句”。','“请只说一句。”是她说的。','不要只说一句，多说几句。','我没要求你只说一句。','他说，just one sentence before leaving.',"Don't reply in just one sentence.",'He asked: "Just one sentence."','只说了几句话就挂了。',
+    '请只说一句。','只要一句真话就够了。','想听你讲一句晚安。','Please reply in just one sentence.','Just one sentence, please.','请你只回一句。','请用三句话介绍这本书。',
+  ];
+  for(const text of cases){
     const f=fixture([row(1,text)]);await f.run();
-    return f.sent[0].at(-1).content.split('</turn_context>')[0];
+    const message=f.sent[0].at(-1);
+    assert.equal(message.role,'user');
+    const parts=message.content.split('</turn_context>\n');
+    assert.equal(parts.length,2);
+    assert.equal(parts[1].replace(/\n<message_time>[^<]+<\/message_time>$/,''),text);
+    assert.doesNotMatch(parts[0],/本轮对方明确只要一句|本轮若明确限定|本轮按要求只给对方/,text);
   }
-  for(const s of ['他只说一句话就走了，你怎么看？','She sent just one sentence before leaving.','他说“只说一句”。','“请只说一句。”是她说的。','不要只说一句，多说几句。','我没要求你只说一句。','他说，just one sentence before leaving.',"Don't reply in just one sentence.",'He asked: "Just one sentence."','只说了几句话就挂了。']){
-    assert.doesNotMatch(await prompt(s),/本轮对方明确只要一句|本轮若明确限定|本轮按要求只给对方/,s);
-  }
-  for(const s of ['请只说一句。','只要一句真话就够了。','想听你讲一句晚安。','Please reply in just one sentence.','Just one sentence, please.','请你只回一句。']){
-    assert.match(await prompt(s),/本轮对方明确只要一句/,s);
-  }
-  assert.match(await prompt('请用三句话介绍这本书。'),/本轮若明确限定/);
 });

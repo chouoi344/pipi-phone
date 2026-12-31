@@ -392,31 +392,31 @@ async function summaryFixture(t,count,onSummary){
   };
   return {f,calls,send,tick,runtime,summary:()=>readers.getMetadata().engine.summaries[f.roleId]};
 }
-test('真实发送接口和 SQLite 在第60轮闲时预整理，第71轮才替换原话',async t=>{
-  const {f,calls,send,tick,summary}=await summaryFixture(t,59);
-  await send(60);
+test('真实发送接口和 SQLite 在第42轮闲时预整理，第51轮才替换原话',async t=>{
+  const {f,calls,send,tick,summary}=await summaryFixture(t,41);
+  await send(42);
   assert.deepEqual(calls.map(c=>c.summary),[false]);
   await tick();
   assert.deepEqual(calls.map(c=>c.summary),[false,true]);
   assert.match(calls[1].text,/第12次/);assert.doesNotMatch(calls[1].text,/第13次/);
   const saved=summary();
   assert.equal(saved?.ready,true);assert.ok(saved.coveredSeq>0);
-  for(let i=61;i<=70;i++)await send(i);
+  for(let i=43;i<=50;i++)await send(i);
   assert.match(calls.at(-1).text,/第1次/);assert.doesNotMatch(calls.at(-1).text,/琥珀/);
-  await send(71);
+  await send(51);
   assert.match(calls.at(-1).text,/琥珀/);assert.match(calls.at(-1).text,/第13次/);
   assert.doesNotMatch(calls.at(-1).text,/第12次/);
   assert.equal(calls.filter(c=>c.summary).length,1);
-  assert.equal(f.app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user'").get().n,71);
+  assert.equal(f.app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user'").get().n,51);
 });
 test('真实发送接口在后台整理迟迟未返回时也能完成新消息，原文未变时复用已发出的整理结果',async t=>{
   const gate=Promise.withResolvers();
-  const {calls,send,tick,runtime,summary}=await summaryFixture(t,59,()=>gate.promise);
+  const {calls,send,tick,runtime,summary}=await summaryFixture(t,41,()=>gate.promise);
   try{
-    await send(60);await tick(30001,false);await until(()=>calls.some(c=>c.summary));
-    await send(61);
+    await send(42);await tick(30001,false);await until(()=>calls.some(c=>c.summary));
+    await send(43);
     assert.deepEqual(calls.map(c=>c.summary),[false,true,false]);
-    assert.equal(calls[1].signal.aborted,false);assert.match(calls[2].text,/今天聊61/);
+    assert.equal(calls[1].signal.aborted,false);assert.match(calls[2].text,/今天聊43/);
     assert.equal(summary(),undefined);
   }finally{gate.resolve();}
   await until(()=>!runtime.backgroundBusy);assert.match(summary().text,/湖边捡到一枚琥珀/);
@@ -424,13 +424,13 @@ test('真实发送接口在后台整理迟迟未返回时也能完成新消息�
 });
 test('真实发送接口遇到整理服务故障不当场重试，恢复后从最旧一批接着补',async t=>{
   let unavailable=true;
-  const {f,calls,send,tick,summary}=await summaryFixture(t,105,()=>{
+  const {f,calls,send,tick,summary}=await summaryFixture(t,85,()=>{
     if(unavailable)throw Object.assign(Error('暂时不可用'),{status:503,code:'PROVIDER_RESPONSE'});
   });
   const jobs=()=>calls.filter(c=>c.summary);
-  await send(106);assert.equal(jobs().length,0);
+  await send(86);assert.equal(jobs().length,0);
   await tick();assert.equal(jobs().length,1);assert.equal(summary(),undefined);
-  await send(107);await tick(1799999);assert.equal(jobs().length,1);
+  await send(87);await tick(1799999);assert.equal(jobs().length,1);
   unavailable=false;await tick(1);
   assert.equal(jobs().length,2);assert.ok(summary()?.coveredSeq>0);
   assert.equal(jobs()[0].text,jobs()[1].text);
@@ -442,7 +442,7 @@ test('真实发送接口遇到整理服务故障不当场重试，恢复后从�
   }
   assert.equal(summary().chapters.length,3);
   await tick();assert.equal(jobs().length,5);
-  assert.equal(f.app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user'").get().n,107);
+  assert.equal(f.app.db.prepare("SELECT count(*) AS n FROM messages WHERE sender='user'").get().n,87);
 });
 
 test('A7 同一份正文用于生成预览、最终气泡、SQLite 和下一轮，明确草稿无正文不重发',async t=>{
@@ -495,24 +495,24 @@ test('A7 同一份正文用于生成预览、最终气泡、SQLite 和下一轮�
   assert.match(calls.at(-1),/面试官问我，用户要求退款，我应该怎么回复/);
   assert.doesNotMatch(calls.at(-1),/这句要写得简短一点|只属于协议的思考|不完整的内部内容|隐藏的标记/);
 });
-test('A8 用户要照片，没执行的“发了”不能先在生成预览出现，纠正只发文字',async t=>{
+for(const [claim,first=claim] of [['给你发过去了。'],['照片发过去了，收到没？'],['照片发过去了，你收到了吗？','照片发过去了，你收']])test('第 3 站：生成预览与正式回复均原样保留AI说法，不触发强行文字重说 '+first,async t=>{
   const R=require('../lib/engine/registry.cjs');
   const f=await fixture(t,{},s=>{for(const id of ['memory','schedule','segments'])R.apply(s,id,{enabled:false});});
   const gate=Promise.withResolvers(),requests=[];
   t.mock.method(AI,'request',async(c,url,{body,onStreamEvent})=>{
     requests.push(body);
-    const content=requests.length===1?'给你发过去了。':'我还没发呢。';
-    onStreamEvent({type:'text',text:content});if(requests.length===1)await gate.promise;
-    return {choices:[{finish_reason:'stop',message:{role:'assistant',content}}]};
+    onStreamEvent({type:'text',text:first});await gate.promise;
+    if(first!==claim)onStreamEvent({type:'text',text:claim.slice(first.length)});
+    return {choices:[{finish_reason:'stop',message:{role:'assistant',content:claim}}]};
   });
   const run=await f.send('no_false_photo_8','给我发张照片。');
   try{
     await until(()=>requests.length===1);await delay(530);
-    assert.equal((await f.run(run)).content||'','');
+    assert.equal((await f.run(run)).content||'',first);
   }finally{gate.resolve();}
   const done=await until(async()=>{const r=await f.run(run);return r.status!=='generating'&&r;});
-  assert.equal(done.content,'我还没发呢。');
-  assert.equal(requests.length,2);assert.equal(requests[1].tools,undefined);
+  assert.equal(done.content,claim);
+  assert.equal(requests.length,1);
   const saved=f.app.db.prepare("select json from messages where sender='assistant'").all().map(row=>JSON.parse(row.json).content);
-  assert.deepEqual(saved,['我还没发呢。']);
+  assert.deepEqual(saved,[claim]);
 });

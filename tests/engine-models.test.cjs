@@ -660,9 +660,9 @@ test('v2.1 JSON中转兼容null工具字段，保留签名与用户指定的流�
     assert.equal(upstream.requests.length,1);assert.equal(upstream.requests[0].body.stream,true);assert.deepEqual(upstream.requests[0].body.stream_options,{include_usage:true});assert.equal(upstream.requests[0].headers.accept,'text/event-stream');
   });
 });
-test('v2.1 空工具兼容仍拒绝错误类型，缺失函数名视为空回复',async t=>{
+test('v2.1 空工具兼容仍拒绝错误类型与缺失函数名，不把坏动作误判为空回复',async t=>{
   for(const invalid of [{id:'x',type:'computer',function:{name:'pat_user',arguments:null}},{id:{bad:true},type:'function',function:{name:'pat_user',arguments:'{}'}},{id:'x',function:null},{id:'x',function:{name:null,arguments:'{}'}}])await t.test(JSON.stringify(invalid),async t=>{
     const upstream=await server(t,(_,res)=>res.end(JSON.stringify({choices:[{message:{content:null,tool_calls:[invalid]}}]}))),s=configured(upstream.url,[model('main')]);
-    await assert.rejects(M.call(s,{messages:[{role:'user',content:'测试'}],retry:false}),{code:invalid.function?.name?'PROVIDER_RESPONSE':'PROVIDER_EMPTY'});assert.equal(upstream.requests.length,1);
+    await assert.rejects(M.call(s,{messages:[{role:'user',content:'测试'}],retry:false}),invalid.function?.name?{code:'PROVIDER_RESPONSE'}:{code:'PROVIDER_RESPONSE',manualRetry:true,resultUnknown:true});assert.equal(upstream.requests.length,1);
   });
 });

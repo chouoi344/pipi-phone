@@ -105,6 +105,12 @@ for(const newIds of [false,true])test('转账后拍照和语音尚未完成，�
     assert.equal(shot.result.deliveryStatus,'delivered');
     assert.equal(E.data(s).runs[shot.runId].photoJobs[0].result.deliveryStatus,'delivered');
     assert.equal(actions.find(a=>a.name==='send_transfer').result.deliveryStatus,'delivered');
+    const history=replayFor(s,id).map(m=>JSON.parse(m.content));
+    const reused=history.filter(x=>x.reused);
+    assert.equal(reused.length,2);
+    assert.ok(reused.some(x=>x.amountYuan===3));
+    assert.ok(reused.some(x=>x.count===1&&!x.pending));
+    assert.doesNotMatch(JSON.stringify(history),/photoJobId|replayOf|messageId/);
     // Simulate a later continuation failure on an isolated SQLite snapshot.
     // Both receipts must stay available as long as this target can retry.
     s.messages.find(m=>m.id===id).status='error';
@@ -118,7 +124,7 @@ for(const newIds of [false,true])test('转账后拍照和语音尚未完成，�
   }finally{media.release();}
 });
 
-for(const replay of [false,true])test('语音阻塞时插话，已扣款的卡片不会丢失或假报显示，重复转账='+replay,async t=>{
+for(const replay of [false,true])test('语音阻塞时插话，已扣款的卡片及时显示且不重复扣款，重复转账='+replay,async t=>{
   const media=holdMedia(t);
   const f=await fixture(t,(_,round)=>round===1?{...tools(dinner,voice),content:'给你转过去啦。'}:round===2&&replay?tools(dinner):answer(),withMedia);
   try{
@@ -126,18 +132,19 @@ for(const replay of [false,true])test('语音阻塞时插话，已扣款的卡�
     await until(()=>media.speak.mock.callCount(),'等待语音');
     const mid=f.state(),tx=mid.wallet.transactions[0];
     assert.equal(tx.amountCents,300);
-    assert.equal(mid.messages.filter(m=>m.type==='transfer').length,0);
-    const history=require('../lib/engine/tool-history.cjs').messages(mid,mid.messages.find(m=>m.id===id));
+    assert.equal(mid.messages.filter(m=>m.type==='transfer').length,1);
+    const queuedSnap=structuredClone(mid);
+    const queuedAction=E.data(queuedSnap).actions.find(a=>a.result?.id===tx.id);
+    delete queuedAction.result.deliveryStatus;
+    const queuedNote=E.recoveryNote(queuedSnap,Object.values(E.data(queuedSnap).runs)[0].id);
+    assert.match(queuedNote,/卡片显示情况未确认/);
+    assert.doesNotMatch(queuedNote,/卡片已显示/);
     const next=await f.send('谢谢你啦。');
     media.release();
     const s=await f.finish(next);
     assert.deepEqual(s.messages.filter(m=>m.type==='transfer').map(m=>m.meta.transactionId),[tx.id]);
     assert.equal(E.data(s).actions.find(a=>a.result?.id===tx.id).result.deliveryStatus,'delivered');
     assert.equal(s.wallet.roleBalances[f.roleId],99700);
-    assert.doesNotMatch(JSON.stringify(history),/卡片已显示/);
-    const note=E.recoveryNote(mid,Object.values(E.data(mid).runs)[0].id);
-    assert.match(note,/卡片显示情况未确认/);
-    assert.doesNotMatch(note,/卡片已显示/);
   }finally{media.release();}
 });
 
@@ -204,6 +211,10 @@ test('真实产品路径：同批不同callId、参数键序不同的相同转�
   assert.equal(new Set(state.wallet.transactions.map(row=>row.id)).size,1);
   assert.deepEqual(state.engine.data.execution.actions.map(row=>row.callId),['intent-one']);
   assert.equal(state.wallet.roleBalances[f.roleId],99900);
+  const [original,replay]=receipts(f);
+  assert.equal(original.ok,true);assert.equal(original.reused,undefined);
+  assert.equal(replay.reused,true);assert.equal(replay.amountYuan,1);
+  assert.match(replay.result,/本次未|没有再/);
 });
 
 test('真实产品路径：同批不同callId、相同键序的相同转账只执行一次',async t=>{
@@ -218,7 +229,8 @@ test('真实产品路径：下一轮以新callId和不同键序重复同一转�
   const state=await f.finish(await f.send());
   assert.equal(state.wallet.transactions.length,1);assert.equal(state.wallet.roleBalances[f.roleId],99900);
   const results=f.requests.at(-1).messages.filter(row=>row.role==='tool').map(row=>JSON.parse(row.content));
-  assert.equal(results.length,2);assert.equal(results[0].id,results[1].id);
+  assert.equal(results.length,2);assert.equal(results[0].ok,true);
+  assert.equal(results[1].reused,true);assert.equal(results[1].amountYuan,results[0].amountYuan);
 });
 
 function batch(at,alternate=false,text='看云'){
@@ -306,6 +318,7 @@ for(const [label,first,second,crossStep] of [
   assert.deepEqual(s.moments.map(m=>m.content),[scene]);
   assert.equal(E.data(s).actions.length,1);
   assert.deepEqual(receipts(f).map(r=>r.momentId),[s.moments[0].id,s.moments[0].id]);
+  assert.deepEqual(receipts(f).map(r=>r.reused),[undefined,true]);
 });
 
 test('发帖调用编号相同仍保留两条不同的动态',async t=>{
@@ -374,36 +387,96 @@ const comment=(id,momentId,text='水面好平静。')=>call(id,'comment_moment',
 const quote=(id,target,text='好呀，明天见。')=>call(id,'reply_quote',{...target,text});
 const pat=id=>call(id,'pat_user',{onlyPat:true});
 const posts=s=>{for(const content of ['湖边','江边'])S.apply(s,'moment.create',{content});};
-test('同批评论按真实动态和可见正文去重，保留不同目标和不同评论',async t=>{
-  const f=await fixture(t,(_,n)=>n===1?tools(comment('a',1),comment('b','#1'),comment('c','动态 #1','[轻笑]水面好平静。'),
+test('同批评论按调用编号执行，不合并不同编号的相同正文',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(comment('a',1),comment('a',1),comment('b','#1'),comment('c','动态 #1','[轻笑]水面好平静。'),
     comment('d','2'),comment('e','1','风也停了。')):answer(),posts);
   const s=await f.finish(await f.send('评论一下我的朋友圈。'));
-  assert.deepEqual(s.moments.map(m=>m.comments.map(c=>c.content)),[['水面好平静。','风也停了。'],['水面好平静。']]);
-  assert.equal(E.data(s).actions.length,3);
+  assert.deepEqual(s.moments.map(m=>m.comments.map(c=>c.content)),[['水面好平静。','水面好平静。','水面好平静。','风也停了。'],['水面好平静。']]);
+  assert.equal(E.data(s).actions.length,5);
 });
-test('同批引用按原消息和可见回复去重，保留同文不同目标',async t=>{
-  const f=await fixture(t,(_,n)=>n===1?tools(quote('a',{target:'latest'}),quote('b',{target:'latest'}),
+test('同批引用按调用编号执行，不合并不同编号的相同回复',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(quote('a',{target:'latest'}),quote('a',{target:'latest'}),quote('b',{target:'latest'}),
     quote('c',{targetSnippet:'今天约好了'}),quote('d',{targetSnippet:'上周约好了'})):answer(),
   s=>S.message(s,s.roles[0],'user','上周约好了'));
   const id=await f.send('今天约好了，请引用回复。'),s=await f.finish(id);
-  assert.deepEqual(s.messages.filter(m=>m.meta?.quote).map(m=>m.meta.quote.messageId),[id,s.messages[0].id]);
+  assert.deepEqual(s.messages.filter(m=>m.meta?.quote).map(m=>m.meta.quote.messageId),[id,id,id,s.messages[0].id]);
 });
-for(const [text,expected] of [['只拍一下',1],['请拍我两下',2],['别拍两下，只拍一下',1]])test('同批拍一拍按当前请求次数执行，下一轮可再拍 '+text,async t=>{
-  const f=await fixture(t,(_,n)=>n===1?tools(pat('a'),pat('b'),pat('c')):tools(pat('again')));
-  const count=s=>s.messages.filter(m=>m.meta?.kind==='pat').length;
-  assert.equal(count(await f.finish(await f.send(text))),expected);
-  assert.equal(count(await f.finish(await f.send('再拍一下'))),expected+1);
+const tap=id=>call(id,'pat_user',{});
+const patRows=s=>s.messages.filter(m=>m.meta?.kind==='pat');
+const replayFor=(s,id)=>require('../lib/engine/tool-history.cjs').messages(s,s.messages.find(m=>m.id===id)).filter(m=>m.role==='tool');
+for(const text of ['拍一拍我。','请拍我两下','先拍我，再拍我','别拍两下，只拍一下'])test('拍一拍只看有效调用，不从用户发言推断次数 '+text,async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(pat('a')):tools(pat('a'),pat('b'),pat('b')));
+  assert.equal(patRows(await f.finish(await f.send(text))).length,1);
+  const id=await f.send(text),s=await f.finish(id);
+  assert.equal(patRows(s).length,3);
+  assert.equal(f.requests.length,2,'只拍一拍不另要回复');
+  const spec=f.requests[0].tools.find(t=>t.function.name==='pat_user').function.parameters;
+  assert.deepEqual(Object.keys(spec.properties),['onlyPat']);
+  assert.deepEqual(replayFor(s,id).map(x=>x.tool_call_id),['a','b']);
 });
-test('明确要求评论和引用各两次，等价目标仍按要求保留两份',async t=>{
+test('同批两次拍一拍分别执行，各有一份回执，下一轮历史一致',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(tap('p1'),tap('p2')):answer());
+  const id=await f.send('拍一拍我。'),s=await f.finish(id);
+  assert.equal(patRows(s).length,2);
+  assert.equal(new Set(patRows(s).map(m=>m.id)).size,2);
+  const live=f.requests[1].messages.filter(m=>m.role==='tool');
+  assert.deepEqual(live.map(m=>m.tool_call_id),['p1','p2']);
+  assert.deepEqual(live.map(m=>JSON.parse(m.content).ok),[true,true]);
+  assert.deepEqual(replayFor(s,id),live);
+  assert.doesNotMatch(JSON.stringify(live),/messageId|replayOf|actionId/);
+  await f.finish(await f.send('刚才发生了什么？'));
+  assert.deepEqual(f.requests.at(-1).messages.filter(m=>m.role==='tool'),live);
+});
+test('跨步骤重放同一调用沿用旧结果，换一个独立编号可再拍，历史不改写原结果',async t=>{
+  const f=await fixture(t,(_,n)=>n<=3?tools(tap(n<=2?'first':'second')):answer());
+  const id=await f.send('拍一拍我。'),s=await f.finish(id);
+  assert.equal(patRows(s).length,2);
+  const rows=receipts(f);
+  assert.deepEqual(rows.map(x=>[x.ok,x.reused]),[[true,undefined],[undefined,true],[true,undefined]]);
+  assert.match(rows[1].result,/没有再拍/);
+  assert.deepEqual(replayFor(s,id).map(m=>JSON.parse(m.content)),rows);
+  assert.ok(E.data(s).actions.every(a=>!a.result.reused));
+  const copy=S.validateBackup({format:'pipi-phone',version:1,state:S.backupState(s)},s);
+  assert.deepEqual(replayFor(copy,id),replayFor(s,id));
+  const invalid=S.backupState(s);
+  invalid.engine.data.execution.history[id].blocks[1].results[0].replayOf={};
+  assert.throws(()=>S.validateBackup({format:'pipi-phone',version:1,state:invalid},s),/工具历史结果无效/);
+});
+test('同一批拍一拍仍受原有八次工具上限约束，不能靠额外参数放大动作',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(...Array.from({length:8},(_,i)=>pat('pat-'+i))):answer());
+  const id=await f.send('跟我打个招呼。'),s=await f.finish(id);
+  assert.equal(patRows(s).length,8);
+  assert.equal(replayFor(s,id).length,8);
+  assert.equal(f.requests.length,1);
+});
+test('次数参数不可用，错误调用不会影响同批有效调用',async t=>{
+  const f=await fixture(t,(_,n)=>n===1?tools(call('bad','pat_user',{count:4}),tap('a'),tap('a')):answer());
+  const id=await f.send('请拍四下。'),s=await f.finish(id);
+  assert.equal(patRows(s).length,1);
+  assert.deepEqual(receipts(f).map(r=>[r.ok,r.code]),[[false,'TOOL_ARGUMENT_INVALID'],[true,undefined]]);
+});
+test('拍完续答被拒，手动重试换编号仍然不重复拍，历史区分原结果与复用',async t=>{
+  const f=await fixture(t,(_,n,res)=>{
+    if(n===2){res.writeHead(400);res.end('{}');return;}
+    return n===1||n===3?tools(tap('pat-'+n),tap('next-'+n)):answer();
+  });
+  const id=await f.send('先拍我，再拍我。');
+  assert.equal(patRows(await f.finish(id,'failed')).length,2);
+  await f.request('/api/chat/retry',{messageId:id});
+  const s=await f.finish(id);assert.equal(patRows(s).length,2);
+  assert.deepEqual(receipts(f).slice(-2).map(x=>x.reused),[true,true]);
+  assert.deepEqual(replayFor(s,id).map(m=>!!JSON.parse(m.content).reused),[false,false,true,true]);
+});
+test('原话中的次数不覆盖模型实际发出的评论和引用调用',async t=>{
   const f=await fixture(t,(_,n)=>n===1?tools(comment('a',1),comment('b','#1'),comment('c',1),
     quote('d',{target:'latest'}),quote('e',{target:'latest'}),quote('f',{target:'latest'})):answer(),posts);
   const s=await f.finish(await f.send('请评论两次朋友圈，再引用回复两次。'));
-  assert.equal(s.moments[0].comments.length,2);
-  assert.equal(s.messages.filter(m=>m.meta?.quote).length,2);
+  assert.equal(s.moments[0].comments.length,3);
+  assert.equal(s.messages.filter(m=>m.meta?.quote).length,3);
 });
 
-test('明确要求两次评论，分两步执行并重放也只有两条',async t=>{
-  const f=await fixture(t,(_,n)=>n<=3?tools(comment('step'+n,n===1?1:'#1')):answer(),posts);
+test('两次独立评论后同一编号重放，仍然只有两条',async t=>{
+  const f=await fixture(t,(_,n)=>n<=3?tools(comment('step'+Math.min(n,2),n===1?1:'#1')):answer(),posts);
   const s=await f.finish(await f.send('请在第一条朋友圈发两条评论。'));
   assert.equal(s.moments[0].comments.length,2);
   assert.equal(E.data(s).actions.length,2);

@@ -493,7 +493,7 @@ test('长合照保留完整尾行，缺首脸，四图上游只保留重排后�
   }).png().toBuffer())));
   const role={faceReferences:[f.missing,a,b],bodyReferences:[body]};
   const [shot]=require('../lib/engine/photo-core.cjs').buildShotPrompts({
-    role,userImage,userText:'一起拍合照'.padEnd(7999,'好'),rawPrompt:'一起拍合照'
+    role,userImage,rawPrompt:'一起拍合照'.padEnd(7999,'好')
   });
   assert.equal(shot.prompt.length,8000);
   assert.match(shot.prompt,/身份复核：角色对照参考图1，另一人对照参考图5，各自应能单独认出。$/);

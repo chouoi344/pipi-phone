@@ -292,7 +292,7 @@
       <p class="small-note">${settings.localMode?'保持后台运行，接收新消息和定时提醒。':'离开应用或锁屏后，也能及时收到好友发来的新消息。'}</p></section>`:'';
     const diagnostics=settings.supportsNotificationTest===true?`<p class="small-note" data-keepalive-access>系统通知 ${permission} · 新消息提醒 ${channelState}</p><p class="small-note">上次检查成功 ${esc(checkedAt(settings.lastNotificationCheck))}</p>`:'';
     const guide=`${settings.notificationsStatus?`<p class="small-note" data-keepalive-status>${esc(settings.notificationsStatus)}</p>`:''}${diagnostics}
-      <p class="small-note">${esc(settings.brand)} · 请允许自启动，并将屁屁机加入电池优化白名单（不限制后台运行）。</p>
+      <p class="small-note">${esc(settings.brand)} · 请允许自启动、不限制后台耗电，并${hasChannel?'点上方「横幅与锁屏」':'在系统通知设置中'}确认悬浮横幅和锁屏显示已打开${settings.localMode&&settings.exactAlarmAllowed===false?'；本机定时提醒建议在应用信息中允许「闹钟和提醒」':''}。</p>
       ${settings.steps.map(step=>`<div class="keepalive-step"><div><strong>${esc(step.title)}</strong><p class="small-note">${esc(step.detail)}</p></div><button type="button" class="keepalive-action-btn" data-keepalive-step="${esc(step.id)}">${step.id==='battery'&&settings.batteryExempt?'查看设置':'去设置'}</button></div>`).join('')}`;
     const foreground=settings.foregroundAlerts===true&&typeof settings.foregroundSound==='boolean'&&typeof settings.foregroundVibration==='boolean'?
       `<section class="android-keepalive-card"><h3>打开应用时</h3>${[['foregroundSound','新消息提示音'],['foregroundVibration','振动']].map(([key,title])=>
@@ -619,7 +619,7 @@
       <div class="about-logo">
         <div class="auth-logo">${icons.chat}</div>
         <h3>屁屁机</h3>
-        <p>v${esc(globalThis.__pipiVersion||'0.16.5')}</p>
+        <p>v${esc(globalThis.__pipiVersion||'0.16.6')}</p>
       </div>
       <div class="about-intro">
         <p>一个独立账号，一部专属的屁屁机。</p>

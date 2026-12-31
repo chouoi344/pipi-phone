@@ -25,8 +25,8 @@ test('167 ms left after candidate assembly skips rerank and keeps vector order w
   let now=0,calls=0;
   t.mock.method(performance,'now',()=>now);
   const original=Store.getCard;
-  t.mock.method(Store,'getCard',(...args)=>{if(now)now=3333;return original(...args);});
-  const modelApi={embed:async()=>{now=1700;return [1,0];},rerank:async()=>{calls++;return []; }};
+  t.mock.method(Store,'getCard',(...args)=>{if(now)now=6333;return original(...args);});
+  const modelApi={embed:async()=>{now=4700;return [1,0];},rerank:async()=>{calls++;return []; }};
   const result=await Memory.recallForPrompt(state,role,'测试',{modelApi,onUsage});
   assert.equal(result.cards[0].id,'card4');
   assert.equal(calls,0);
@@ -41,7 +41,7 @@ test('a shared deadline keeps vectors, an outer abort stops recall, and the prov
   process.env.ALLOW_PRIVATE_PROVIDERS='1';
   t.after(()=>{if(old===undefined)delete process.env.ALLOW_PRIVATE_PROVIDERS;else process.env.ALLOW_PRIVATE_PROVIDERS=old;});
   let deadline,outer,mode;
-  t.mock.method(AbortSignal,'timeout',ms=>{assert.equal(ms,3500);deadline=new AbortController();return deadline.signal;});
+  t.mock.method(AbortSignal,'timeout',ms=>{assert.equal(ms,6500);deadline=new AbortController();return deadline.signal;});
   const server=http.createServer((req,res)=>{
     req.resume();
     req.once('end',()=>{

@@ -89,10 +89,10 @@ test('joinContent puts turn_context before merged user text and keeps system rec
   const userMsgs=sent.filter(m=>m.role==='user');
   assert.equal(userMsgs.length,2,'system record must not merge with user dialogue');
   assert.ok(userMsgs[0].content.startsWith('[系统记录]'));
-  assert.match(userMsgs[1].content,/^<turn_context>[\s\S]*<\/turn_context>\n干嘛拍我\n今天调bug气死了$/);
+  assert.match(userMsgs[1].content,/^<turn_context>[\s\S]*<\/turn_context>\n干嘛拍我\n<message_time>[^<]+<\/message_time>\n今天调bug气死了\n<message_time>[^<]+<\/message_time>$/);
 });
 
-test('on-demand turn_context stays slim for ordinary chat, strips legacy face-lock boilerplate on visual turns, and preserves pure-online boundary',async()=>{
+test('第 5 站：普通聊天默认带零钱、最近五条可见朋友圈与近期相册，剥离旧锁脸样板并保留纯线上与开关边界',async()=>{
   const {state,role,roleId}=makeState();
   const at=Date.parse('2026-12-09T10:00:00Z');
   state.wallet.roleBalances[roleId]=88800;
@@ -120,20 +120,41 @@ test('on-demand turn_context stays slim for ordinary chat, strips legacy face-lo
   const plainTurn=plain.at(-1).content;
   assert.match(plainTurn,/<character_life>/);
   assert.match(plainTurn,/你自己的生活背景，非用户状态/);
-  assert.doesNotMatch(plainTurn,/<life_rules>|三天前的旧朋友圈|med-1|严格保持参考图|ph-1|888.00元/);
+  assert.match(plainTurn,/三天前的旧朋友圈/);
+  assert.match(plainTurn,/888.00元/);
+  assert.match(plainTurn,/med-1/);
+  assert.match(plainTurn,/阳台晒太阳喝咖啡/);
+  assert.match(plainTurn,/ph-1/);
+  assert.doesNotMatch(plainTurn,/<life_rules>|严格保持参考图/);
 
-  const visual=await capture('再发一次刚才那张照片看看');
-  const visualTurn=visual.at(-1).content;
-  assert.match(visualTurn,/med-1/);
-  assert.match(visualTurn,/阳台晒太阳喝咖啡/);
-  assert.doesNotMatch(visualTurn,/严格保持参考图/);
-  assert.match(visualTurn,/ph-1/);
+  // Switches still strictly hide disabled capabilities
+  R.apply(state,'actions',{allowMoments:false,allowPayments:false,allowImages:false,allowProfile:false});
+  const closedTurn=(await capture('今天调代码好累啊')).at(-1).content;
+  assert.doesNotMatch(closedTurn,/三天前的旧朋友圈|888.00元|med-1|ph-1/);
 
-  const momentChat=await capture('你之前发的朋友圈还在吗');
-  assert.match(momentChat.at(-1).content,/三天前的旧朋友圈/);
-
-  const moneyChat=await capture('发个红包给我');
-  assert.match(moneyChat.at(-1).content,/888.00元/);
+  // Tight-budget compact mode via real P.run drops moments, roleMedia, sticker themes and selfie slot while keeping life & wallet
+  R.apply(state,'actions',{allowMoments:true,allowPayments:true,allowImages:true,allowProfile:true});
+  const Stickers=require('../lib/engine/stickers.cjs');
+  const stkImg='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
+  role.stickers=[{id:'stk-c',name:'笑',image:stkImg}];
+  state.stickerSemantics={[Stickers.key(stkImg)]:{status:'ready',meaning:'大笑',tags:['大笑'],usage:'开心',description:'',visibleText:''}};
+  R.apply(state,'compression',{strategy:'summary'});
+  state.settings.ai.models[0].maxContextTokens=1200;
+  const historyMsgs=[];
+  for(let i=0;i<6;i++){
+    historyMsgs.push(S.message(state,role,'user','旧消息'+i+'甲'.repeat(80),'text',{createdAt:at-(12-i)*60000}));
+    historyMsgs.push(S.message(state,role,'assistant','旧回复'+i+'乙'.repeat(80),'text',{createdAt:at-(12-i)*60000+1000}));
+  }
+  state.messages=[...historyMsgs,S.message(state,role,'user','今天调代码好累啊','text',{createdAt:at})];
+  let compactMsgs;
+  await P.run({
+    getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId,now:()=>at,onSummaryDue:()=>{},
+    modelApi:{resolve:()=>state.settings.ai.models[0],call:async(_s,req)=>{compactMsgs=await req.prepareMessages(state.settings.ai.models[0],req.messages);return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:'嗯呢'}};}}
+  });
+  const compactCtx=compactMsgs.at(-1).content;
+  assert.match(compactCtx,/<character_life>/);
+  assert.match(compactCtx,/888.00元/);
+  assert.doesNotMatch(compactCtx,/三天前的旧朋友圈|med-1|ph-1|可用表情主题/);
 });
 
 test('AstrBot-aligned CoT defense strips explicit thought tags/fields only, avoids false kills on plain text, and never silently retries',async()=>{
@@ -412,7 +433,7 @@ test('C1: mega-tools split cleanly, post_moment/comment_moment descriptions do n
   const at=Date.parse('2026-12-09T11:00:00Z');
   const tools=R.tools(state,role,state.settings.ai.models[0]);
   const names=tools.map(t=>t.function.name);
-  for(const retired of ['life_action','wallet_action','memory_action','send_sticker'])assert.ok(!names.includes(retired),retired);
+  for(const retired of ['life_action','wallet_action','memory_action'])assert.ok(!names.includes(retired),retired);
   const postDesc=tools.find(t=>t.function.name==='post_moment').function.parameters.properties.text.description;
   const commentDesc=tools.find(t=>t.function.name==='comment_moment').function.parameters.properties.text.description;
   assert.notEqual(postDesc,commentDesc);
@@ -494,20 +515,20 @@ test('C2: send_photo hides hollow button, trims schema, and guarantees waitText 
   }finally{await runtime.close();}
 });
 
-test('C3: inline [[表情:主题]] delivers text + max 1 sticker in 1 LLM call, respects quotes/gates/TTS/Moments; pat_user+text finishes in 1 call',async()=>{
+test('C3 第 5 站：search_stickers + send_sticker 走正规工具（可先查后发、多张连发、防开关绕过），误写行内括号仍清理不露馅；pat_user+text 仍 1 轮完成',async()=>{
   const Stickers=require('../lib/engine/stickers.cjs');
   const {state,role,roleId}=makeState();
   const img='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
   role.stickers=[{id:'stk-happy',name:'开心',image:img}];
-  state.stickerSemantics={[Stickers.key(img)]:{status:'ready',meaning:'开心大笑',tags:['开心','哈哈'],usage:'逗乐'}};
+  state.stickerSemantics={[Stickers.key(img)]:{status:'ready',meaning:'开心大笑',tags:['开心','哈哈'],usage:'逗乐',description:'小猫大笑',visibleText:'哈哈哈哈'}};
 
-  // Quote preservation & stripping checks
+  // Quote preservation & stripping safety net
   assert.deepEqual(Stickers.extractInlineStickers('“[[表情:开心]]”是格式，开心吧 [[表情:开心]] [[表情:哈哈]]'),{text:'“[[表情:开心]]”是格式，开心吧',queries:['开心']});
   assert.equal(Voice.cleanSpeechText('早安呀 [[表情:开心]]'),'早安呀');
   const post=await Actions.execute('post_moment',{text:'今天很开心 [[表情:开心]]'},{getState:()=>state,mutate:fn=>({value:fn(state),state}),roleId});
   assert.equal(state.moments.find(m=>m.id===post.momentId).content,'今天很开心');
 
-  // 1 LLM call delivers text + 1 sticker
+  // Search -> send exact stickerId + stray tag stripped cleanly; pat_user+text still 1 call
   let calls=0,sentPrompt='';
   const runtime=Runtime.create({
     getState:()=>state,mutate:fn=>({value:fn(state),state}),
@@ -516,9 +537,18 @@ test('C3: inline [[表情:主题]] delivers text + max 1 sticker in 1 LLM call, 
       call:async(_s,req)=>{
         calls++;
         const msgs=await req.prepareMessages(state.settings.ai.models[0],req.messages);
-        sentPrompt=msgs.at(-1).content;
-        assert.equal(req.tools.some(t=>t.function.name==='send_sticker'),false);
-        if(calls===1)return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:'笑死我了 [[表情:开心]] [[表情:哈哈]]'}};
+        if(calls===1){
+          sentPrompt=msgs.at(-1).content;
+          assert.equal(req.tools.some(t=>t.function.name==='search_stickers'),true);
+          assert.equal(req.tools.some(t=>t.function.name==='send_sticker'),true);
+          return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:null,tool_calls:[{id:'s1',type:'function',function:{name:'search_stickers',arguments:JSON.stringify({query:'逗乐'})}}]}};
+        }
+        if(calls===2){
+          const found=JSON.parse(msgs.at(-1).content);
+          assert.equal(found.stickers[0].stickerId,'stk-happy');
+          assert.equal(found.stickers[0].visibleText,'哈哈哈哈');
+          return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:'笑死我了 [[表情:开心]]',tool_calls:[{id:'send1',type:'function',function:{name:'send_sticker',arguments:JSON.stringify({stickerId:'stk-happy'})}}]}};
+        }
         return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:'好啦不闹了',tool_calls:[{id:'pat1',type:'function',function:{name:'pat_user',arguments:'{}'}}]}};
       }
     }
@@ -528,8 +558,9 @@ test('C3: inline [[表情:主题]] delivers text + max 1 sticker in 1 LLM call, 
     runtime.enqueue(roleId,m1.id);
     let deadline=Date.now()+3000;
     while(runtime.isBusy(roleId)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
-    assert.equal(calls,1,'text + inline sticker must complete in 1 LLM call');
-    assert.match(sentPrompt,/可用表情主题/);
+    assert.equal(calls,2);
+    assert.match(sentPrompt,/可用表情主题参考/);
+    assert.doesNotMatch(sentPrompt,/\[\[表情:/);
     const after1=state.messages.filter(m=>m.sender==='assistant');
     assert.equal(after1.length,2);
     assert.equal(after1[0].content,'笑死我了');
@@ -540,22 +571,22 @@ test('C3: inline [[表情:主题]] delivers text + max 1 sticker in 1 LLM call, 
     runtime.enqueue(roleId,m2.id);
     deadline=Date.now()+3000;
     while(runtime.isBusy(roleId)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
-    assert.equal(calls,2,'pat_user + text must complete in 1 LLM call');
+    assert.equal(calls,3,'pat_user + text must complete in 1 LLM call');
     assert.ok(state.messages.some(m=>m.content==='好啦不闹了'));
     assert.ok(state.messages.some(m=>m.meta?.kind==='pat'));
   }finally{await runtime.close();}
 
-  // allowStickers:false hides themes and strips tags without sending sticker
+  // allowStickers:false hides tools & themes and strips stray tags without sending sticker
   R.apply(state,'actions',{allowStickers:false});
   const m3=S.message(state,role,'user','再发个表情','text',{status:'pending'});
-  let promptNoSticker='';
+  let promptNoSticker='',toolsNoSticker=[];
   const runtime2=Runtime.create({
     getState:()=>state,mutate:fn=>({value:fn(state),state}),
     modelApi:{
       resolve:()=>state.settings.ai.models[0],
       call:async(_s,req)=>{
         const msgs=await req.prepareMessages(state.settings.ai.models[0],req.messages);
-        promptNoSticker=msgs.at(-1).content;
+        promptNoSticker=msgs.at(-1).content;toolsNoSticker=req.tools.map(t=>t.function.name);
         return {model:state.settings.ai.models[0],modelId:'chat',message:{role:'assistant',content:'好的 [[表情:开心]]'}};
       }
     }
@@ -566,6 +597,8 @@ test('C3: inline [[表情:主题]] delivers text + max 1 sticker in 1 LLM call, 
     const deadline=Date.now()+3000;
     while(runtime2.isBusy(roleId)&&Date.now()<deadline)await new Promise(r=>setTimeout(r,10));
     assert.doesNotMatch(promptNoSticker,/可用表情主题/);
+    assert.ok(!toolsNoSticker.includes('send_sticker'));
+    assert.ok(!toolsNoSticker.includes('search_stickers'));
     assert.equal(state.messages.filter(m=>m.meta?.stickerId).length,stickersBefore);
     assert.equal(state.messages.at(-1).content,'好的');
   }finally{await runtime2.close();}

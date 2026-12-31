@@ -33,24 +33,24 @@ final class KeepaliveSettings {
         String brand=brandName(manufacturer);
         if(brand.equals("小米 / HyperOS"))return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "打开「自启动管理」，找到屁屁机并允许自启动。",
-                "在应用省电设置里选择「无限制」；也可在最近任务中长按屁屁机并锁定。"};
+                "打开「自启动管理」，找到屁屁机并允许自启动；如果使用本机模式，也可在应用信息中允许「闹钟和提醒」。",
+                "在应用省电设置里选择「无限制」，在通知设置里开启悬浮通知和锁屏通知，并在最近任务中长按屁屁机并锁定。"};
         if(brand.equals("华为 / HarmonyOS")||brand.equals("荣耀"))return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "打开「应用启动管理」，找到屁屁机，关闭自动管理后允许自启动、关联启动和后台活动。",
-                "在最近任务中下拉或长按屁屁机卡片并锁定，清理时保留它。"};
+                "打开「应用启动管理」，关闭自动管理后允许自启动、关联启动和后台活动；本机模式可同时允许「闹钟和提醒」。",
+                "在通知设置里开启横幅与锁屏显示，再在最近任务中下拉或长按屁屁机卡片并锁定，清理时保留它。"};
         if(brand.equals("OPPO / 一加"))return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "在「应用管理 → 自启动」中允许屁屁机；部分系统把它放在手机管家里。",
-                "在「应用耗电管理」中允许后台活动，再在最近任务中锁定屁屁机。"};
+                "在「应用管理 → 自启动」中允许屁屁机（部分系统在手机管家里）；本机模式可同时允许「闹钟和提醒」。",
+                "在「应用耗电管理」中允许后台活动，开启横幅与锁屏通知，并在最近任务中锁定屁屁机。"};
         if(brand.equals("vivo / iQOO"))return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "在 i管家「应用管理 → 权限管理 → 自启动」中允许屁屁机。",
-                "在「后台耗电管理」中允许后台高耗电，再在最近任务中锁定屁屁机。"};
+                "在 i管家「应用管理 → 权限管理 → 自启动」中允许屁屁机；本机模式可同时允许「闹钟和提醒」。",
+                "在「后台耗电管理」中允许后台高耗电，开启悬浮和锁屏通知，并在最近任务中锁定屁屁机。"};
         return new String[]{
                 "在电池优化中允许屁屁机，减少锁屏后被暂停。",
-                "会打开应用信息；如果系统或手机管家有独立的「自动启动」开关，请允许屁屁机。没有这一项可以直接跳过。",
-                "会打开应用信息，请点进「电池」，选择「不受限制」或「允许后台运行」；最近任务有锁定功能时可一并锁定。"};
+                "会打开应用信息；如果系统或手机管家有独立的「自动启动」开关，请允许屁屁机。没有这一项可以直接跳过。本机模式可同时允许「闹钟和提醒」。",
+                "会打开应用信息，请点进「电池」，选择「不受限制」或「允许后台运行」；也请在通知里打开横幅与锁屏显示，最近任务有锁定功能时可一并锁定。"};
     }
 
     static String handle(MainActivity activity,String raw) {
@@ -129,7 +129,8 @@ final class KeepaliveSettings {
                 .put("lastNotificationTest",PhoneNotifications.lastTest(context))
                 .put("supportsNotificationTest",true)
                 .put("notificationsStatus",PhoneNotifications.status(context))
-                .put("localMode",AppMode.isLocal(context));
+                .put("localMode",AppMode.isLocal(context))
+                .put("exactAlarmAllowed",LocalWakeAlarm.canScheduleExact(context));
     }
 
     private static String open(MainActivity activity,String step) {

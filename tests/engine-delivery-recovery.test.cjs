@@ -66,14 +66,39 @@ test('本轮按用户要求调用忘掉后，可以发确认，下一次模型�
   f.api.call=async(s,req)=>{
     calls++;
     const sent=await req.prepareMessages(f.config,req.messages);
-    if(calls===1){assert.doesNotMatch(sent.at(-1).content,/橙色藏书票/);assert.match(sent.at(-1).content,/已按对方要求忘掉/);return {message:{content:null,tool_calls:[{id:'forget',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};
+    if(calls===1){
+      assert.match(sent.at(-1).content,/把之前的藏书票忘掉/);
+      assert.doesNotMatch(sent.at(-1).content,/已按对方要求忘掉/);
+      assert.equal(store.getCard(null,f.state(),f.roleId,card.id).status,'active');
+      return {message:{content:null,reasoning_content:'橙色藏书票',tool_calls:[{id:'forget',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};
     }
     assert.ok(!JSON.stringify(sent).includes('橙色藏书票'));
+    assert.equal(store.getCard(null,f.state(),f.roleId,card.id).status,'forgotten');
+    assert.equal(JSON.parse(sent.at(-1).content).forgotten,true);
     return {message:{content:'嗯，已经忘掉了。'},model:f.config,modelId:'isolated'};
   };
   f.send('把之前的藏书票忘掉');await until(()=>!f.runtime.isBusy(f.roleId));
   assert.equal(calls,2);
   assert.equal(f.state().messages.at(-1).content,'嗯，已经忘掉了。');
+});
+
+for(const locked of [false,true])test('遗忘后切到纯文字备用模型，明确传递实际结果 '+(locked?'锁定':'成功'),async t=>{
+  const store=require('../lib/engine/memory-store.cjs'),f=fixture({capabilities:['text','tool_use']});t.after(()=>f.runtime.close());
+  const card=f.mutate(s=>store.upsertCard(null,s,f.roleId,{content:'橙色藏书票',locked})).value;
+  const sent=[];
+  f.api.call=async(s,req)=>{
+    const config=sent.length?{...f.config,capabilities:['text']}:f.config;
+    sent.push(await req.prepareMessages(config,req.messages));req.beforeRequest?.();
+    if(sent.length===1)return {message:{content:null,tool_calls:[{id:'action',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:config,modelId:'isolated'};
+    return {message:{content:'我知道了。'},model:config,modelId:'isolated'};
+  };
+  f.send('那张藏书票的事情不用再留着了。');await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.equal(sent.length,2);
+  assert.ok(!sent[1].some(m=>m.tool_calls||m.role==='tool'));
+  assert.match(JSON.stringify(sent[1]),locked?/锁定保护/:/已遗忘指定记忆/);
+  if(!locked)assert.doesNotMatch(JSON.stringify(sent[1]),/橙色藏书票/);
+  assert.equal(store.getCard(null,f.state(),f.roleId,card.id).status,locked?'active':'forgotten');
+  assert.equal(f.state().messages.at(-1).content,'我知道了。');
 });
 
 test('分段和排队语音在重启前后遇到归档，都保留已发内容并丢弃未发内容',async t=>{
@@ -228,35 +253,37 @@ test('自拍失败后回复夹带显式思考标签时，剥离标签并保留�
     const sent=replies(f).filter(s=>typeof s==='string');
     assert.ok(sent.some(s=>s.includes('按快门那一下正好闪黑了')),JSON.stringify(sent));
     assert.ok(!sent.some(s=>/不对，她|不要再次拍摄|<think>/.test(s)),JSON.stringify(sent));
-    assert.equal(sent.at(-1),'图片生成失败');assert.equal(chatCalls,2);
+    assert.equal(sent.at(-1),'刚才阅读角这盏灯接触不太稳，按快门那一下正好闪黑了。');assert.equal(chatCalls,2);
   }finally{await f.runtime.close();}
 });
 
 test('连拍保留成功照片，汇总实际数量后由角色说明剩余失败',async t=>{
   const f=fixture({capabilities:['text','tool_use']});
   f.state().settings.ai.assign.image='test-image';
-  let photos=0,chatCalls=0;
+  let photos=0,chatCalls=0,feedback,beforeFeedback;
   t.mock.method(require('../lib/providers.cjs'),'generateImage',async()=>{
     if(++photos===2)throw new Error('upstream diagnostic text');
     return testPhoto;
   });
   f.api.call=async(_,request)=>{
     if(++chatCalls===1)return {message:selfieCall({count:2}),model:f.config,modelId:'isolated'};
-    assert.deepEqual(request.tools,[]);
-    assert.equal(request.allowEmptyResponse,false);
-    assert.match(request.messages.at(-1).content,/按你自己的人设/);
-    assert.doesNotMatch(request.messages.at(-1).content,/upstream diagnostic text/);
-    assert.match(request.messages.at(-1).content,/计划2张，实际发出1张/);
-    assert.deepEqual(replies(f),['这就拍给你看。','image']);
+    feedback=request;beforeFeedback=replies(f);
     return {message:{content:'只发出一张，另一张没发成。'},model:f.config,modelId:'isolated'};
   };
   try{
     const message=f.send('请连拍两张');
     await until(()=>!f.runtime.isBusy(f.roleId)&&!f.runtime.backgroundBusy);
     assert.equal(S.find(f.state().messages,message.id).status,'sent');
+    assert.deepEqual(beforeFeedback,['这就拍给你看。','image']);
+    assert.deepEqual(feedback.tools,[]);
+    assert.equal(feedback.allowEmptyResponse,true);
+    const note=feedback.messages.at(-1).content;
+    assert.match(note,/人设.*是否接话.*留空/);
+    assert.doesNotMatch(note,/upstream diagnostic text/);
+    assert.match(note,/计划2张，实际发出1张/);
     assert.deepEqual(replies(f),['这就拍给你看。','image','只发出一张，另一张没发成。']);
     const action=E.data(f.state()).actions.find(a=>a.name==='send_photo');
-    assert.equal(action.status,'failed');
+    assert.equal(action.status,'failed');assert.equal(photos,2);
     assert.equal(chatCalls,2);
   }finally{await f.runtime.close();}
 });
@@ -274,11 +301,16 @@ test('v2.1 recall_memory召回的新卡纳入读取戳，外部归档会拦截�
  };
  const user=f.send('常用称呼是什么');await until(()=>finish);f.mutate(s=>store.setCardStatus(null,s,f.roleId,card.id,{status:'archived'}));finish({message:{content:'这是迟到的旧答案'},model:f.config,modelId:'isolated'});await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,2);assert.equal(f.state().messages.filter(m=>m.sender==='assistant').length,0);assert.match(f.state().messages.find(m=>m.id===user.id).error,/共同记忆已变更/);
 });
-test('主动遗忘先于独立记忆工具，重复遗忘不泄露参数且正常确认',async t=>{
+test('先查卡再遗忘，成功后回执与回放不泄露已遗忘的内容和参数',async t=>{
  const {f,card,secret}=toolOnlyMemoryFixture(t);let calls=0;
  f.api.call=async(s,req)=>{const sent=await req.prepareMessages(f.config,req.messages);req.beforeRequest?.();calls++;
   if(calls===1)return {message:{content:null,tool_calls:[{id:'recall-before-forget',type:'function',function:{name:'recall_memory',arguments:JSON.stringify({query:'紫色雪松盒'})}}]},model:f.config,modelId:'isolated'};
-  if(calls===2){assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));assert.ok(!JSON.parse(sent.at(-1).content).memories.some(item=>item.id===card.id));return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};}
+  if(calls===2){
+    assert.match(JSON.stringify(sent),new RegExp(secret));
+    assert.ok(JSON.parse(sent.at(-1).content).memories.some(item=>item.id===card.id));
+    return {message:{content:null,tool_calls:[{id:'forget-recalled-card',type:'function',function:{name:'forget_memory',arguments:JSON.stringify({memoryId:card.id})}}]},model:f.config,modelId:'isolated'};
+  }
+  assert.equal(JSON.parse(sent.at(-1).content).forgotten,true);
   assert.doesNotMatch(JSON.stringify(sent),new RegExp(secret));const callsSent=sent.flatMap(m=>m.tool_calls||[]);assert.deepEqual(callsSent.map(c=>c.function.name),['recall_memory','forget_memory']);assert.deepEqual(callsSent.map(c=>JSON.parse(c.function.arguments)),[{},{}]);return {message:{content:'好，已经忘掉。'},model:f.config,modelId:'isolated'};
  };
  f.send('请忘掉雪松盒');await until(()=>!f.runtime.isBusy(f.roleId));assert.equal(calls,3);assert.equal(f.state().messages.at(-1).content,'好，已经忘掉。');assert.doesNotMatch(JSON.stringify(f.state().messages.filter(m=>m.sender==='assistant')),new RegExp(secret));

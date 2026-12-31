@@ -44,6 +44,21 @@ test('a reminder wakes at its exact deadline without an intervening write and de
   f.setClock(at+2500);await f.runtime.tick();assert.equal(f.state().messages.at(-1).content,'精确到期的隔离提醒');
   await f.runtime.tick();assert.equal(f.state().messages.length,1);
 });
+test('an AI reminder wakes the idle app on schedule inside quiet hours without extra polling',async t=>{
+  const f=fixture(t,{at:Date.parse('2032-03-16T05:59:57.500Z')}),at=f.clock(),calls=[];
+  t.mock.method(R,'runJobs',async()=>{});
+  R.apply(f.state(),'outreach',{quietHoursEnabled:true,quietStart:'22:00',quietEnd:'07:00'});
+  R.apply(f.state(),'segments',{enabled:false});
+  f.api.call=async()=>{calls.push(f.clock());return {message:{content:'赶上车了吗？'},model:f.config,modelId:f.config.id};};
+  const job=J.add(f.state(),f.roleId,{note:'问问早班车',userRequested:false,schedule:{type:'once',at:at+2500}},at);
+  await f.runtime.tick();const reads=f.reads();
+  for(const delta of [1000,2000,2499]){f.setClock(at+delta);await f.runtime.tick();}
+  assert.equal(f.reads(),reads);assert.equal(calls.length,0);
+  f.setClock(at+2500);await f.runtime.tick();await until(()=>!f.runtime.isBusy(f.roleId));
+  assert.deepEqual(calls,[at+2500]);assert.equal(f.state().messages.at(-1).content,'赶上车了吗？');
+  assert.equal(f.state().engine.jobs.find(j=>j.id===job.id).status,'completed');
+  f.setClock(at+2500+3600000);await f.runtime.tick();assert.deepEqual(calls,[at+2500]);
+});
 test('pending payments still refund at their deadline while the revision is unchanged',async t=>{
   const f=fixture(t),at=f.clock();R.apply(f.state(),'actions',{refundHours:1});
   S.apply(f.state(),'wallet.transfer',{roleId:f.roleId,amountCents:100,type:'transfer',requestId:'idle-refund'});

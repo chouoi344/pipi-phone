@@ -48,7 +48,7 @@ COPY --chown=node:node scripts/migrate-messages.cjs scripts/build-assets.cjs ./s
 COPY --chown=node:node public ./public
 COPY --chown=node:node src/web ./src/web
 COPY --from=web-build --chown=node:node /app/build/web-assets ./build/web-assets
-RUN install -d /etc/caddy && install -d -o node -g node /app/data /data /data/caddy
+RUN install -d /etc/caddy && install -d -o node -g node /app/data /app/cache /data /data/caddy
 USER node
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8000 DATA_DIR=/app/data
 ENV NODE_OPTIONS="--max-old-space-size=768" MALLOC_ARENA_MAX=2 MALLOC_TRIM_THRESHOLD_=131072

@@ -40,6 +40,38 @@ for(const streaming of [false,true]){
     await assert.rejects(f.run({tools:[{type:'function',function:{name:'pat_user'}}],executeTool}),error);
     assert.equal(executeTool.mock.callCount(),0);assert.equal(f.requests.length,1);
   });
+  test('第 3 站：重复推送同一动作编号时去重只执行一次，且保留同一步好友文字：'+streaming,async t=>{
+    const f=chat(t,(_body,n)=>completion(n===1?{role:'assistant',content:'给你拍拍肩～',tool_calls:[
+      call('call_dup','pat_user','{}'),call('call_dup','pat_user','{}')
+    ]}:{role:'assistant',content:'拍好啦。'},streaming));
+    const target=f.add('user','拍拍我'),executed=[],stepTexts=[];
+    const tools=[{type:'function',function:{name:'pat_user'}}];
+    assert.equal(await f.run({tools,targetId:target.id,executionId:'dup-keep-text',onStepText:async text=>{stepTexts.push(text);return Boolean(text);},executeTool:async(_name,_args,ctx)=>{executed.push(ctx.callId);return {ok:true};}}),'拍好啦。');
+    assert.deepEqual(executed,['call_dup']);
+    assert.deepEqual(stepTexts,['给你拍拍肩～']);
+    assert.equal(f.s.engine.data.execution.history[target.id].blocks[0].assistant.content,'给你拍拍肩～');
+  });
+  test('第 3 站：混入无名畸形动作时仍清空同一步未确认正文，仅保留合法动作：'+streaming,async t=>{
+    const f=chat(t,(_body,n)=>completion(n===1?{role:'assistant',content:'给你拍拍肩～',tool_calls:[
+      call('call_ok','pat_user','{}'),call('unnamed','')
+    ]}:{role:'assistant',content:'好了。'},streaming));
+    const target=f.add('user','拍拍我'),executed=[],stepTexts=[];
+    const tools=[{type:'function',function:{name:'pat_user'}}];
+    assert.equal(await f.run({tools,targetId:target.id,executionId:'drop-bad-wipe-text',onStepText:async text=>{stepTexts.push(text);return Boolean(text);},executeTool:async(_name,_args,ctx)=>{executed.push(ctx.callId);return {ok:true};}}),'好了。');
+    assert.deepEqual(executed,['call_ok']);
+    assert.deepEqual(stepTexts,['']);
+  });
+  test('第 3 站：续调步骤只返回无名动作或草稿+无名动作时必须拒绝，不静默返回空回复：'+streaming,async t=>{
+    for(const badStep of [
+      {role:'assistant',content:null,tool_calls:[call('unnamed','')]},
+      {role:'assistant',content:'已发送',tool_calls:[call('draft_v','send_voice',JSON.stringify({text:'<think>草稿</think>'})),call('unnamed','')]}
+    ]){
+      const f=chat(t,(_body,n)=>completion(n===1?{role:'assistant',content:null,tool_calls:[call('step1')]}:badStep,streaming));
+      const target=f.add('user','拍一下');
+      const tools=[{type:'function',function:{name:'pat_user'}},{type:'function',function:{name:'send_voice'}}];
+      await assert.rejects(f.run({tools,targetId:target.id,executionId:'reject-bad-cont-'+Math.random(),allowToolOnly:true,executeTool:async()=>({ok:true})}),{manualRetry:true});
+    }
+  });
 }
 test('旧历史中参数解析失败的动作不再发给模型',t=>{
   const f=chat(t),target=f.add('user','拍一下');

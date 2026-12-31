@@ -51,50 +51,70 @@ test('自动发圈开启记忆时只参考有聊天来源的自动记忆，排�
  }
 });
 test('模型可跳过，日程版本变更阻止发布',async()=>{const a=setup();a.ctx.modelApi.call=async()=>({message:'{"skip":true}'});assert.equal((await M.runNow(a.ctx)).status,'skipped');assert.equal(a.s.moments.length,0);const b=setup();b.ctx.modelApi.call=async()=>{b.cur.version='v2';return {message:'{"skip":false,"text":"散步"}'};};await assert.rejects(M.runNow(b.ctx),/失效/);assert.equal(b.s.moments.length,0);});
-test('识图失败终止本次机会，不重复生图或转述',async()=>{
-  const {s,ctx}=setup();
+test('生图失败终止本次机会不重复提交，且配置识图模型时不再额外转述改写',async()=>{
   const models=require('../lib/engine/models.cjs');
-  const ai=models.sanitize(s.settings.ai);
-  models.save(s,{
-    sources:[...ai.sources,{id:'fixture-image',name:'模拟生图',kind:'image',baseUrl:'https://image.invalid/v1',key:'ISOLATED_IMAGE_TEST_KEY'},{id:'fixture-caption',name:'模拟图片转述',baseUrl:'https://isolated.invalid/v1',key:'ISOLATED_CAPTION_TEST_KEY'}],
-    models:[
-      {id:'fixture-caption',sourceId:'fixture-caption',kind:'chat',model:'fixture-caption',capabilities:['text','image']},
-      {id:'fixture-image',sourceId:'fixture-image',kind:'image',model:'fixture-image',capabilities:[]}
-    ],
-    assign:{...ai.assign,chat:'fixture-caption',caption:'fixture-caption',image:'fixture-image'}
-  });
-  assert.equal(M.hasReadyImageModel(s),true);
   const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWOo3N0EAANnAbeYQuZCAAAAAElFTkSuQmCC';
-  const calls=[];
-  let failCaption=true;
-  ctx.clock=()=>ctx.now;
-  ctx.generateRolePhoto=async(_s,_role,options)=>{
-    calls.push('image');
-    assert.equal(options.prompt,'公园树木');
-    return [{image}];
+  const configure=s=>{
+    const ai=models.sanitize(s.settings.ai);
+    models.save(s,{
+      sources:[...ai.sources,{id:'fixture-image',name:'模拟生图',kind:'image',baseUrl:'https://image.invalid/v1',key:'ISOLATED_IMAGE_TEST_KEY'},{id:'fixture-caption',name:'模拟图片转述',baseUrl:'https://isolated.invalid/v1',key:'ISOLATED_CAPTION_TEST_KEY'}],
+      models:[
+        {id:'fixture-caption',sourceId:'fixture-caption',kind:'chat',model:'fixture-caption',capabilities:['text','image']},
+        {id:'fixture-image',sourceId:'fixture-image',kind:'image',model:'fixture-image',capabilities:[]}
+      ],
+      assign:{...ai.assign,chat:'fixture-caption',caption:'fixture-caption',image:'fixture-image'}
+    });
+    assert.equal(M.hasReadyImageModel(s),true);
   };
-  ctx.modelApi.call=async(state,req)=>{
-    calls.push(req.purpose);
-    assert.equal(models.resolve(state,req.purpose,req).id,'fixture-caption');
-    if(req.purpose==='chat')return {message:'{"skip":false,"text":"散步","imagePrompt":"公园树木"}'};
-    assert.equal(req.purpose,'caption');
-    const parts=req.messages.flatMap(m=>m.content);
-    assert.equal(parts.find(p=>p.type==='image_url')?.image_url.url,image);
-    if(failCaption){failCaption=false;throw Error('识图失败');}
-    return {message:'{"skip":false,"text":"树荫下走走。"}'};
-  };
-  await assert.rejects(M.runNow(ctx),/识图失败/);
-  assert.deepEqual(calls,['chat','image','caption']);
-  assert.equal(s.moments.length,0);
-  assert.equal(s.engine.data.selfie?.photos?.r?.length||0,0);
-  const [draft]=Object.values(s.engine.data.lifeMoments.records.r);
-  assert.equal(draft.image,image);
-  assert.equal(draft.retryAt,undefined);
-  ctx.now+=600000;
-  assert.equal((await M.runNow(ctx)).status,'failed');
-  assert.deepEqual(calls,['chat','image','caption']);
-  assert.equal(s.moments.length,0);
-  assert.equal(s.messages.length,0);
+  {
+    const {s,ctx}=setup();
+    configure(s);
+    const calls=[];
+    ctx.clock=()=>ctx.now;
+    ctx.generateRolePhoto=async(_s,_role,options)=>{
+      calls.push('image');
+      assert.equal(options.prompt,'公园树木');
+      throw Error('生图失败');
+    };
+    ctx.modelApi.call=async(state,req)=>{
+      calls.push(req.purpose);
+      assert.equal(models.resolve(state,req.purpose,req).id,'fixture-caption');
+      return {message:'{"skip":false,"text":"散步","imagePrompt":"公园树木"}'};
+    };
+    await assert.rejects(M.runNow(ctx),/生图失败/);
+    assert.deepEqual(calls,['chat','image']);
+    assert.equal(s.moments.length,0);
+    assert.equal(s.engine.data.selfie?.photos?.r?.length||0,0);
+    const [draft]=Object.values(s.engine.data.lifeMoments.records.r);
+    assert.equal(draft.retryAt,undefined);
+    ctx.now+=600000;
+    assert.equal((await M.runNow(ctx)).status,'failed');
+    assert.deepEqual(calls,['chat','image']);
+    assert.equal(s.moments.length,0);
+    assert.equal(s.messages.length,0);
+  }
+  {
+    const {s,ctx}=setup();
+    configure(s);
+    const calls=[];
+    ctx.clock=()=>ctx.now;
+    ctx.generateRolePhoto=async(_s,_role,options)=>{
+      calls.push('image');
+      assert.equal(options.prompt,'公园树木');
+      return [{image}];
+    };
+    ctx.modelApi.call=async(state,req)=>{
+      calls.push(req.purpose);
+      assert.equal(req.purpose,'chat');
+      assert.equal(models.resolve(state,req.purpose,req).id,'fixture-caption');
+      return {message:'{"skip":false,"text":"散步","imagePrompt":"公园树木"}'};
+    };
+    assert.equal((await M.runNow(ctx)).status,'published');
+    assert.deepEqual(calls,['chat','image']);
+    assert.equal(s.moments.length,1);
+    assert.equal(s.moments[0].content,'散步');
+    assert.deepEqual(s.moments[0].images,[image]);
+  }
 });
 test('同一次分享机会终止后重启不重复，下一机会独立',async()=>{
   const {s,ctx}=setup();

@@ -28,23 +28,24 @@ test('canonical photo definition has all five modes and the module advertises on
   state.settings.modules.actions.allowImages=false;assert.equal(Photo.tools[0].definitions(state,role).length,0);
 });
 
-test('私聊只说来一张全身照时，角色未重复景别也能按主脸出图且不转发私聊',async t=>{
+test('私聊拍照按好友选定的画面与比例出图，不转发私聊也不受闲聊词干扰',async t=>{
   const calls=[];
   t.mock.method(Providers,'generateImage',async(_s,prompt,options)=>{options.beforeRequest();calls.push({prompt,...options});return image;});
   const f=fixture();
-  await run(f,{mode:'selfie',description:'窗边端着咖啡'},{imageRequest:{userText:'今天提到的秘密。来一张全身照'}});
+  await run(f,{mode:'selfie',description:'窗边端着咖啡，全身照，逆光暖色调，复古胶片质感，轻轻回眸',aspectRatio:'3:4'},{imageRequest:{userText:'今天提到的秘密。昨天看了同学的16:9壁纸。来一张自拍'}});
   assert.equal(calls.length,1);
   assert.deepEqual(calls[0].references,faces);
+  assert.equal(calls[0].size,'1536x2048');
   assert.match(calls[0].prompt,/严格保持参考图1对应人物的长相/);
-  assert.match(calls[0].prompt,/"framing":"全身"/);
-  assert.doesNotMatch(calls[0].prompt,/今天提到的秘密|来一张全身照/);
+  assert.match(calls[0].prompt,/窗边端着咖啡，全身照，逆光暖色调，复古胶片质感，轻轻回眸/);
+  assert.doesNotMatch(calls[0].prompt,/今天提到的秘密|16:9|同学/);
 });
 
-test('selfie/outfit preserve three-view identity, multi-shot continuity, explicit user instructions and aspect ratio',async t=>{
+test('selfie/outfit preserve three-view identity, multi-shot continuity, AI instructions and aspect ratio',async t=>{
   const calls=[];t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{options.beforeRequest();calls.push({prompt,...options});return image;});
   for(const mode of ['selfie','outfit']){
-    const f=fixture(),userText='拍两张3:4的照片，别微笑，第二张全身';
-    const result=await run(f,{mode,description:'窗边生活照片',count:2,mood:'平静',aspectRatio:'3:4'},{imageRequest:{userText}});
+    const f=fixture(),userText='私聊暗号蓝莓。拍两张16:9的照片，别微笑，第二张全身';
+    const result=await run(f,{mode,description:'窗边生活照片，自然平静不微笑',count:2,mood:'平静',aspectRatio:'3:4',shotPlan:[{framing:'半身',expression:'平静不微笑'},{framing:'全身',expression:'平静不微笑'}]},{imageRequest:{userText}});
     assert.equal(result.count,2);assert.equal(result.sentToChat,true);
     const recent=calls.splice(0);
     assert.equal(recent.length,2);
@@ -53,119 +54,100 @@ test('selfie/outfit preserve three-view identity, multi-shot continuity, explici
     assert.match(recent[1].prompt,/最后一张.*首张成片.*衣服.*环境/);
     for(const [index,{prompt,size}] of recent.entries()){
       assertIdentity(prompt);
-      assert.ok(!prompt.includes(userText));
-      assert.match(prompt,/窗边生活照片/);
+      assert.ok(!prompt.includes('私聊暗号蓝莓'));
+      assert.match(prompt,/窗边生活照片，自然平静不微笑/);
       assert.equal(size,'1536x2048');
       const plan=prompt.match(/^本张具体拍摄方案：(.+)$/m);
       assert.ok(plan,'each photo must carry its own shot plan');
       const shot=JSON.parse(plan[1]);
-      assert.match(shot.expression,/不微笑/);
+      assert.equal(shot.expression,'平静不微笑');
       if(index===1)assert.equal(shot.framing,'全身');
-      else assert.notEqual(shot.framing,'全身');
+      else assert.equal(shot.framing,'半身');
     }
     const state=f.getState();assert.equal(state.messages.filter(m=>m.type==='image').length,2);assert.equal(state.engine.data.selfie.photos[f.roleId].length,2);assert.equal(state.engine.data.actions.roleMedia.length,2);
   }
 });
 
-test('scene has no private identity references for objects, food, strangers or a no-person request; mistaken own portrait still locks faces',async t=>{
-  const seen=[];t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{options.beforeRequest();seen.push({prompt,references:options.references});return image;});
-  for(const description of ['画一只猫','一碗牛肉面','画一位陌生人的肖像','不要人物，拍窗边的花','照片角色，画你喜欢的猫','照片角色坐在窗边的本人照片']){
-    const f=fixture();await run(f,{mode:'scene',description});
-    const own=description.includes('本人照片'),{references,prompt}=seen.at(-1);
-    assert.deepEqual(references,own?faces:[]);
-    if(own)assertIdentity(prompt);
-    else assert.doesNotMatch(prompt,/黑短发|本机测试|人物固定外貌|角色身份|参考图\d|身份复核/);
+test('scene 始终走纯文生图不附私人参考，不受闲聊自拍词或比例词改写',async t=>{
+  const seen=[];t.mock.method(Providers,'generateImage',async(state,prompt,options)=>{options.beforeRequest();seen.push({prompt,references:options.references,size:options.size});return image;});
+  for(const [description,userText,aspectRatio,expectedSize] of [
+    ['画一只猫','昨天看了同学的自拍，给我画一只猫',undefined,'1536x2048'],
+    ['一碗红烧肉，色泽红亮、热气腾腾，油光明显','拍张午餐',undefined,'1536x2048'],
+    ['盛开着玫瑰花的花园','我以前的照片都是16:9。给我画一张花园。','1:1','2048x2048'],
+    ['河畔垂柳，水边有石头','我自拍总拍糊。给我看看河边的树吧。',undefined,'1536x2048'],
+    ['照片角色坐在窗边的本人照片','普通画图测试',undefined,'1536x2048']
+  ]){
+    const f=fixture();await run(f,{mode:'scene',description,...(aspectRatio?{aspectRatio}:{})},{imageRequest:{userText}});
+    const {references,prompt,size}=seen.at(-1);
+    assert.deepEqual(references,[],description);
+    assert.equal(size,expectedSize,description);
+    assert.ok(prompt.includes(description),description);
+    assert.doesNotMatch(prompt,/黑短发|本机测试|人物固定外貌|角色身份|参考图\d|身份复核|原本的色泽|微微冒热气/);
   }
 });
 
-test('私聊自拍、发圈和现拍发圈共用出镜判断，旁人不入镜仍保留本人',async t=>{
-  const life=require('../lib/engine/modules/life-moments.cjs'),seen=[];
+test('selfie/outfit 始终保留本人锁脸与今日穿搭图，不被闲聊转述、路人或衣物词剥离',async t=>{
+  const seen=[];
   t.mock.method(Providers,'generateImage',async(_,prompt,opts)=>{seen.push({prompt,...opts});return image;});
-  for(const [kind,description,expectRole] of [
-    ['scene','窗前穿深绿毛衣的我端着白色马克杯，头微微偏向左边。',true],
-    ['scene','我端着咖啡靠在窗边，穿深绿色毛衣，清晨客厅的自然光',true],
-    ['scene','A photo of me holding coffee in my kitchen.',true],
-    ['selfie','我在窗前手拿咖啡，只有我一个人，其他人不要入镜',true],
-    ['selfie','一个人的照片，路人别入镜',true],
-    ['selfie','只有我，别让其他人入镜',true],
-    ['selfie','窗边自拍，旁人不要入镜，别拍路人',true],
-    ['outfit','本人倚在摩托车旁，身后是荒无人烟的公路，正面全身照。',true],
-    ['scene','我站在无人的街道上，手拿咖啡。',true],
-    ['outfit','本人骑车到无人区，靠在摩托车旁，全身照。',true],
-    ['selfie','本人站在窗前，窗外没有人。',true],
-    ['selfie','我站在路边，身后有一辆无人驾驶汽车。',true],
-    ['selfie','本人自拍，背景里没有人。',true],
-    ['selfie','我站在无人区的公路上，背景不要人。',true],
-    ['selfie','我站在天台，背景里不要任何人。',true],
-    ['selfie','本人在窗边，背景是没有人经过的街道。',true],
-    ['selfie','只有我一个人，拍一张自拍，身后不要有人。',true],
-    ['selfie','我站在无人的天台上，周围一个人都没有。',true],
-    ['selfie','只拍无人的公路',false],
-    ['selfie','不要自拍，拍一张无人的街道',false],
-    ['selfie','不要自拍，拍一张荒无人烟的荒野',false],
-    ['outfit','无人区的公路，画面里一个人都没有。',false],
-    ['outfit','我不入镜，只拍无人区里的朋友。',false],
-    ['scene','荒无人烟的公路，空镜。',false],
-    ['scene','我和朋友同框，身后有路人',true],
-    ['scene','公园里远处一名陌生男生在拍照，树下有一只猫',false],
-    ['scene','我在楼下拍下穿着蓝衣服的路人',false],
-    ['scene','小猫趴在落地镜旁边睡着了',false],
-    ['scene','桌上的穿搭杂志和一朵花',false],
-    ['scene','只拍衣服，我的新穿搭摆放在桌上',false],
-    ['selfie','只拍同事的正脸，穿着西装，站在窗前',false],
-    ['selfie','我不入镜，拍一位陌生人的肖像',false],
-    ['scene','我拍下的街边小猫',false],
-    ['selfie','窗外的树和无人空镜',false]
+  const outfitImg='data:image/png;base64,'+Buffer.concat([base,Buffer.from([9])]).toString('base64');
+  for(const [mode,description,userText] of [
+    ['selfie','公园长椅旁微笑站着，远处有个路人经过','拍一张你在公园里散步的照片'],
+    ['selfie','我站在河边，柳树旁边微笑。','同学上次说“只拍猫”，但我想看你的自拍。'],
+    ['selfie','我站在河边，柳树旁边微笑。','上一张只拍风景。这回记得把你拍进去。'],
+    ['outfit','穿着今天的白衬衫坐在咖啡馆，45度轻轻回眸，开心地笑着','暗号海盐。拍张今天穿搭给我看']
   ]){
-    const f=fixture(),role=f.getState().roles[0];
+    const f=fixture(),s=f.getState();
+    s.settings.timezone='UTC';
+    s.settings.modules.schedule={enabled:true};
+    s.settings.modules.selfie.useScheduleOutfit=true;
+    s.engine.data.schedule={days:{[f.roleId]:{day:new Date().toISOString().slice(0,10),outfits:{outdoor:{description:'白衬衫和牛仔裤',image:outfitImg}},slots:[{start:'00:00',end:'23:59',restType:'none',activity:'喝咖啡',scene:'咖啡馆',mood:'轻松',outfitType:'outdoor'}]}}};
+    await run(f,{mode,description},{imageRequest:{userText}});
+    const shot=seen.pop();
+    assert.deepEqual(shot.references,[...faces,outfitImg],description);
+    assertIdentity(shot.prompt);
+    assert.ok(shot.prompt.includes(description),description);
+    assert.doesNotMatch(shot.prompt,/暗号海盐|只拍猫|不夸张咧嘴或露齿/);
+  }
+});
+
+test('第 8 站：发圈出镜类型完全按好友选定执行，不再按画面词强行改判',async t=>{
+  const life=require('../lib/engine/modules/life-moments.cjs');
+  const f=fixture(),role=f.getState().roles[0];
+  for(const [kind,description,expected] of [
+    ['scene','窗前穿深绿毛衣的我端着白色马克杯，头微微偏向左边。','scene'],
+    ['scene','我端着咖啡靠在窗边，穿深绿色毛衣，清晨客厅的自然光','scene'],
+    ['food','我捧着刚出炉的可颂笑得很开心','food'],
+    ['selfie','我在窗前手拿咖啡，只有我一个人，其他人不要入镜','selfie'],
+    ['outfit','本人倚在摩托车旁，身后是荒无人烟的公路，正面全身照。','outfit'],
+    ['outfit','今天拍的公园空镜，没有人物','outfit'],
+    ['selfie','只拍无人的公路','selfie'],
+    [undefined,'荒无人烟的公路，空镜。','scene']
+  ]){
     const auto=life.resolveMomentPhotoKind({kind,imagePrompt:description},role);
-    assert.equal(['selfie','outfit'].includes(auto),expectRole,description);
-    await run(f,{mode:kind,description});
-    await Photo.generateRolePhoto(f.getState(),role,{kind:auto,prompt:description});
-    await Photo.generateRolePhoto(f.getState(),role,{kind,prompt:description,source:'chat-moment'});
-    for(const shot of seen.splice(0)){
-      assert.deepEqual(shot.references,expectRole?faces:[],description);
-      if(expectRole){
-        assertIdentity(shot.prompt);
-        assert.doesNotMatch(shot.prompt,/人物不入镜。/);
-        assert.match(shot.prompt,/脸部轮廓、下巴形状、双眼间距和口鼻位置/);
-        assert.deepEqual(shot.requiredReferences,faces);
-      }else assert.doesNotMatch(shot.prompt,/人物固定外貌|参考图\d|身份复核/);
-    }
+    assert.equal(auto,expected,description);
   }
 });
 
-test('私聊对背景的要求不覆盖本人出镜，空镜和只拍他人的要求仍优先',async t=>{
-  const calls=[];
-  t.mock.method(Providers,'generateImage',async(_,prompt,opts)=>{calls.push({prompt,refs:opts.references});return image;});
-  for(const [userText,expected] of [
-    ['发一张你的自拍，背景不要有人',true],
-    ['拍你站在无人的公路边的全身照',true],
-    ['你站在没有人的小巷里，背景不要有人',true],
-    ['不要自拍，拍一张无人的街道',false],
-    ['只拍无人的公路',false],
-    ['不要人物，只拍背景',false],
-    ['背景没有人，只拍朋友，你不要入镜',false],
-    ['你站在荒无人烟的公路上这张不要了，改拍空镜',false]
+test('重发旧照不因闲聊里出现“不要第一张”而拦截好友选中的第二张',async t=>{
+  t.mock.method(Providers,'generateImage',()=>assert.fail('reuse must not generate'));
+  const f=fixture(),s=f.getState();
+  const img1='data:image/png;base64,'+Buffer.concat([base,Buffer.from([11])]).toString('base64');
+  const img2='data:image/png;base64,'+Buffer.concat([base,Buffer.from([12])]).toString('base64');
+  s.engine.data.selfie.photos[f.roleId]=[
+    {id:'photo-1',image:img1,groupId:'group-a',photoIndex:1,groupCount:2},
+    {id:'photo-2',image:img2,groupId:'group-a',photoIndex:2,groupCount:2}
+  ];
+  const userText='刚才那组照片里，不要第一张，把第二张再发给我吧。';
+  for(const args of [
+    {mode:'album_reuse',groupId:'group-a',photoIndex:2},
+    {mode:'album_reuse',photoIndex:2},
+    {mode:'album_reuse',sourceMediaId:'photo-2'}
   ]){
-    await run(fixture(),{mode:'outfit',description:'本人靠在摩托车旁，背景里没有人。'},
-      {imageRequest:{userText:'暗号海盐。'+userText}});
-    const sent=calls.pop();
-    assert.deepEqual(sent.refs,expected?faces:[],userText);
-    assert.doesNotMatch(sent.prompt,/暗号海盐/);
-    if(expected)assertIdentity(sent.prompt);
+    const result=await run(f,args,{imageRequest:{userText}});
+    assert.equal(result.resent,true);
+    assert.equal(result.photoId,'photo-2');
+    assert.equal(f.getState().messages.at(-1).content,img2);
   }
-});
-
-test('每张独立判断是否出镜，不把同组首张陌生人照片当作本人的连续照',async t=>{
-  const f=fixture(),seen=[];
-  t.mock.method(Providers,'generateImage',async(_,prompt,opts)=>{seen.push({prompt,refs:opts.references});return image;});
-  await Photo.generateRolePhoto(f.getState(),f.getState().roles[0],{source:'chat',count:3,kind:'selfie',
-    userText:'第一张只拍路人，第二张你自己，其他人不要入镜，第三张空镜',prompt:'傍晚的公园'});
-  assert.deepEqual(seen.map(item=>item.refs),[[],faces,[]]);
-  assert.doesNotMatch(seen[0].prompt,/人物不入镜|人物固定外貌/);
-  assert.doesNotMatch(seen[1].prompt,/组照衔接/);
-  assert.match(seen[2].prompt,/人物不入镜/);
 });
 
 test('主脸文件缺失时不以身材图、头像或其他脸图替代，也不发无参考请求',async t=>{
@@ -173,7 +155,7 @@ test('主脸文件缺失时不以身材图、头像或其他脸图替代，也�
   role.avatar=image;role.faceReferences=['/api/media/'+'a'.repeat(64)+'.png',faces[1]];role.bodyReferences=[faces[2]];
   let delivered=0,calls=0;
   t.mock.method(Providers,'request',async()=>{calls++;throw new Error('unexpected provider request');});
-  await assert.rejects(Photo.generateRolePhoto(f.getState(),role,{kind:'scene',prompt:'我的照片，窗边喝咖啡',onPhoto:()=>delivered++}),{code:'IMAGE_REFERENCE_UNAVAILABLE'});
+  await assert.rejects(Photo.generateRolePhoto(f.getState(),role,{kind:'selfie',prompt:'我的照片，窗边喝咖啡',onPhoto:()=>delivered++}),{code:'IMAGE_REFERENCE_UNAVAILABLE'});
   assert.equal(delivered,0);assert.equal(calls,0);
   role.faceReferences=[];
   const [shot]=Photo.buildPhotoPlan(f.getState(),role,{kind:'selfie',prompt:'近景'}).shots;

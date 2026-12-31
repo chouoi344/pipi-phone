@@ -40,6 +40,31 @@ body #view[data-route="chat"] .chat-retry-status > span,
 body .view-stack-layer[data-route="chat"] .chat-retry-status > span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 body #view[data-route="chat"] .chat-retry-status button,
 body .view-stack-layer[data-route="chat"] .chat-retry-status button{flex:none}
+/* Use the same centered title column in every skin, even with an unread badge. */
+body #view[data-route="chat"] .topbar.chat-progress-head h2,
+body .view-stack-layer[data-route="chat"] .topbar.chat-progress-head h2{
+  height:44px;overflow:visible;transition-property:none
+}
+body #view[data-route="chat"] .chat-progress-head h2 [data-chat-title],
+body .view-stack-layer[data-route="chat"] .chat-progress-head h2 [data-chat-title]{
+  line-height:22px;transition-property:none
+}
+.chat-progress-head .chat-retry-status:not([hidden]){
+  height:16px;line-height:16px;white-space:nowrap
+}
+/* The label sits on the lower line. Its 44px tap target stays within the
+   centered title area instead of adding a full button row to the header. */
+.chat-progress-head .chat-retry-status [data-chat-cancel]:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;position:relative;
+  height:44px;max-width:100%;margin:-25px 0 -3px;padding:22px 1px 0;
+  line-height:16px;font-weight:600;white-space:nowrap
+}
+.chat-progress-head [data-chat-cancel]::before{
+  content:"";flex:none;width:7px;height:7px;margin-right:5px;border-radius:2px;background:currentColor
+}
+.chat-progress-head [data-chat-elapsed]{
+  color:var(--chat-timer-ink,#535f69);font-weight:500;white-space:pre;font-variant-numeric:tabular-nums
+}
 body #view[data-route="chat"] .chat-back-count,
 body .view-stack-layer[data-route="chat"] .chat-back-count{min-width:20px;min-height:21px;margin-left:0;padding:0 6px;border-radius:999px;background:#d5d7da;color:#191919;font-size:12px;line-height:1.5;font-weight:600}
 body #view[data-route="chat"] > .chat-messages,
@@ -145,7 +170,7 @@ body #view[data-route="chat"] .classic-voice-field,
 body .view-stack-layer[data-route="chat"] .compose-field,
 body .view-stack-layer[data-route="chat"] .classic-voice-field{position:relative;display:flex;align-items:center;flex:1;min-width:0;min-height:42px;margin-bottom:1px;border:.5px solid #e2e4e8;border-radius:6px;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transition:border-color .16s ease}
 body #view[data-route="chat"] .compose-field .compose-input,
-body .view-stack-layer[data-route="chat"] .compose-field .compose-input{display:block;width:100%;min-width:0;min-height:max(40px, calc(1.375em + 18px));max-height:112px;padding:9px 2px 9px 11px;border:0;border-radius:0;background:transparent;color:#191919;font-size:16px;--editable-font-size:16px;line-height:1.375;font-weight:400;letter-spacing:normal;outline:none;box-shadow:none;overflow-wrap:anywhere;white-space:pre-wrap;overflow:auto;align-self:stretch}
+body .view-stack-layer[data-route="chat"] .compose-field .compose-input{display:block;width:100%;min-width:0;min-height:max(40px, calc(1.375em + 18px));max-height:112px;padding:9px 11px;border:0;border-radius:0;background:transparent;color:#191919;font-size:16px;--editable-font-size:16px;line-height:1.375;font-weight:400;letter-spacing:normal;outline:none;box-shadow:none;overflow-wrap:anywhere;white-space:pre-wrap;overflow:auto;align-self:stretch}
 body #view[data-route="chat"] .compose-field.compose-multiline,
 body .view-stack-layer[data-route="chat"] .compose-field.compose-multiline{border-radius:8px}
 body #view[data-route="chat"] .compose-input:empty::before,

@@ -1180,13 +1180,13 @@
     rerank:{label:'重排序模型',kind:'rerank'}
   };
   const CONTEXT_PRESETS=[
-    {id:'light',title:'省流模式',sub:'更省额度',strategy:'summary',triggerRatio:0.55,keepRecentRatio:0.25},
-    {id:'balanced',title:'均衡推荐',sub:'默认推荐',strategy:'summary',triggerRatio:0.70,keepRecentRatio:0.30},
-    {id:'long',title:'长记忆',sub:'留更多原话',strategy:'summary',triggerRatio:0.85,keepRecentRatio:0.40}
+    {id:'light',title:'省流模式',sub:'更省额度',strategy:'summary',triggerRatio:0.35,keepRecentRatio:0.25},
+    {id:'balanced',title:'均衡推荐',sub:'默认推荐',strategy:'summary',triggerRatio:0.50,keepRecentRatio:0.30},
+    {id:'long',title:'长记忆',sub:'留更多原话',strategy:'summary',triggerRatio:0.75,keepRecentRatio:0.40}
   ];
   const contextPresetId=settings=>{
     if((settings.strategy||'summary')==='truncate')return '';
-    const tr=Math.round((settings.triggerRatio??0.7)*100),kr=Math.round((settings.keepRecentRatio??0.3)*100);
+    const tr=Math.round((settings.triggerRatio??0.5)*100),kr=Math.round((settings.keepRecentRatio??0.3)*100);
     const hit=CONTEXT_PRESETS.find(p=>Math.round(p.triggerRatio*100)===tr&&Math.round(p.keepRecentRatio*100)===kr);
     return hit?hit.id:'';
   };
@@ -1417,7 +1417,7 @@
     };
   }
   function editRelay(){
-    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision])),allowUnverified=false,completed=false;
+    let expectedKeyRevisions=Object.fromEntries(groups.map(({id})=>[id,sourceFor(id)?.keyRevision])),allowUnverified=false,completed=false,verifiedChatId='';
     const purposeNames={chat:'对话主模型',tts:'发语音模型',image:'拍照与生图',stt:'语音转文字',voiceUnderstanding:'语音条理解',embedding:'嵌入模型',rerank:'重排序模型'};
     const paintProbe=results=>{
       for(const {id} of groups){
@@ -1454,7 +1454,11 @@
       return `<div class="relay-key-group"><div class="relay-group-head"><span class="relay-group-badge">${esc(group.label)}</span>${stateBadge}</div>${group.id==='pipi-auxiliary'?'<small class="repo-aux">语音转文字 · 嵌入 · 重排序</small>':''}${input('API Key',group.id,'',source.keySet?'已保存，留空保留':'填写该分组 API Key','password')}<p class="relay-probe-status" data-relay-probe="${group.id}" role="status" hidden></p><div class="relay-purpose-list" data-relay-purposes="${group.id}" hidden></div></div>`;
     }).join('');
     sheet('屁屁自己的站',`<p class="relay-intro">请填写 choupi.tech 对应分组的密钥。仅免费读取模型列表验证，不会产生模型调用费用。仅自动绑定列表中检测到的型号，未检测到的用途不会盲绑，已有选择会原样保留。</p><p class="relay-result-banner" data-relay-summary role="status" hidden></p><div class="form-block relay-form-block">${fields}</div><button type="button" class="primary-btn modal-submit" data-relay-save-unverified hidden>仍要保存</button>`,async form=>{
-      if(completed){P().closePage(false);return;}
+      if(completed){
+        P().closePage(false);
+        if(verifiedChatId)P().finishChatModelGuide?.(verifiedChatId);
+        return;
+      }
       const keys=Object.fromEntries(groups.map(({id})=>[id,form.elements[id].value.trim()]));
       for(const {id} of groups)if(keys[id])checkKeySavingAvailable(sourceFor(id));
       let result;
@@ -1513,8 +1517,9 @@
         setTimeout(()=>{if(completed&&button.isConnected)button.textContent='完成';},0);
         updateGroup();
         if(result.autoChatId&&chatStatus().ready&&result.autoChatId===ai().assign.chat){
+          // The result sheet remains open for review until the user taps Done.
+          verifiedChatId=result.autoChatId;
           P().toast('已帮你选好 '+chatStatus().model.model+extra);
-          P().finishChatModelGuide?.();
         }else if(keys.pipi&&!ai().assign.chat){
           P().continueChatModelGuide?.();
           P().toast('密钥已保存。请到「发现 → 模型配置」选择聊天主模型。'+extra);
@@ -1545,7 +1550,7 @@
       showWarning(false);allowUnverified=true;root.querySelector('form').requestSubmit();
     };
     root.oninput=()=>{
-      allowUnverified=false;completed=false;button.textContent='一键配置';showWarning(false);paintProbe([]);paintPurposes([]);
+      allowUnverified=false;completed=false;verifiedChatId='';button.textContent='一键配置';showWarning(false);paintProbe([]);paintPurposes([]);
       const summary=root.querySelector?.('[data-relay-summary]');if(summary)summary.hidden=true;
     };
     button.id='relay-auto';

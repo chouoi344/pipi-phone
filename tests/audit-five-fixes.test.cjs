@@ -90,6 +90,31 @@ test('语音条两种用途均不可用时不调用服务，也不擅自选择�
   }
 });
 
+test('全分组完成后等弹窗真正关闭，只返回仍有效的原聊天',async()=>{
+  for(const change of ['正常','换好友','换页面','模型改变','好友消失','弹出新窗口','还有未保存修改']){
+    const {s,ai,role}=fixture();ai.assign.chat='chat';
+    const ctx=browser(s),frames=[],origin={name:'chat',arg:role.id};
+    let release,backs=0;
+    const closed=new Promise(resolve=>{release=resolve;});
+    Object.assign(ctx,{route:{name:'providers'},guideOrigin:origin,navStack:[origin],
+      roleById:id=>id===role.id&&change!=='好友消失'&&role,
+      afterOverlayBack:()=>closed,modalOpen:false,modalSaveInProgress:true,
+      hasPageDraft:()=>change==='还有未保存修改',requestAnimationFrame:fn=>frames.push(fn),
+      goBack:()=>backs++});
+    vm.runInContext(appFunction('finishChatModelGuide','app'),ctx);
+    ctx.finishChatModelGuide('chat');
+    const completed=frames.shift()();
+    assert.equal(backs,0);
+    ctx.modalSaveInProgress=false;
+    if(change==='换好友')ctx.guideOrigin={name:'chat',arg:'another'};
+    if(change==='换页面')ctx.route={name:'providers'};
+    if(change==='模型改变')ctx.state.settings.ai.assign.chat='';
+    if(change==='弹出新窗口')ctx.modalOpen=true;
+    release();await completed;
+    assert.equal(backs,change==='正常'?1:0,change);
+  }
+});
+
 for(const available of [true,false])test('从聊天配置主模型 · '+(available?'已有可用模型':'先入库再选择'),async()=>{
   const {s,ai,role}=fixture();ai.models[0].enabled=available;
   const ctx=browser(s),history=[],frames=[],origin={name:'chat',arg:role.id};

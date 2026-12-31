@@ -11,7 +11,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     config:null, configRevision:null, readOnEntry:false, loading:null, sourceId:'pipi', moduleDrafts:{},
     typing:new Set(), activity:new Map(), events:null, started:false, syncing:false, resync:false,connected:false,lastEventAt:0,syncFailed:false,
     memTab:'cards', memStatus:'active', memQuery:'', memCache:new Map(), memLoading:new Map(), memExpanded:new Set(),
-    memRecallResults:new Map(), lifeMemoryViews:new Map(), lifeStickerEditing:new Set(), importState:null, scheduleSaving:false, voiceSaving:false, outreachSaving:false
+    memRecallResults:new Map(), lifeMemoryViews:new Map(), lifeStickerEditing:new Set(), importState:null, importWrites:new Map(), importInputs:new WeakMap(), scheduleSaving:false, voiceSaving:false, outreachSaving:false
   };
   const names = new Set(['engine-home','providers','engine-usage','engine-functions','engine-module','role-stickers','role-reminders','role-references','role-schedule','memories']);
   const moduleDraft=id=>({...ui.moduleDrafts[id]});
@@ -550,7 +550,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       <fieldset ${ui.outreachSaving?'disabled':''}>
         <h3 class="section-title fn-group-title">夜间免打扰</h3>
         <section class="section fn-card">
-          ${toggle('开启免打扰时段','睡觉时段暂停主动发消息，不打扰休息','quietHoursEnabled')}
+          ${toggle('开启免打扰时段','暂停普通主动消息和回访，定时提醒照常执行','quietHoursEnabled')}
           ${time('开始时间','quietStart')}
           ${time('结束时间','quietEnd')}
         </section>
@@ -894,7 +894,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       const result=ui.memRecallResults.get(roleId);
       body=`${note('输入一句话，看看 TA 会想起哪些共同记忆。')}<form id="lm-recall-form" class="form-section">${field('测试语句','query',result?.query||'','text','例如：还记得我喜欢喝什么吗？')}<button type="submit" class="primary-btn weui-btn weui-btn_primary">测试回忆</button></form><div data-recall-results aria-live="polite">${recallCards(result?.cards)}</div>`;
     }else{
-      const imp=ui.importState?.roleId===roleId?ui.importState:null;
+      const imp=memoryImport(roleId);
       let previewHtml='';
       if(imp?.preview){
         const p=imp.preview;
@@ -1466,68 +1466,127 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     });
     const recForm=root.querySelector('#lm-recall-form');
     if(recForm)bindRecall(roleId,root,recForm);
-    const fileInput=root.querySelector('#lm-import-file');
-    const pickImport=root.querySelector('[data-engine-action="lm-pick-import"]');
-    const submitImport=root.querySelector('#lm-import-exec-form button[type="submit"]');
-    // Keep progress on the active control. A toast can obscure the next step
-    // after the preview has already finished on a short screen.
-    async function importRequest(button,label,send){
-      const previous=button.textContent;
-      const controls=[pickImport,submitImport].filter(Boolean);
-      const enabled=controls.filter(el=>!el.disabled);
-      enabled.forEach(el=>{el.disabled=true;});
-      button.setAttribute('aria-busy','true');
-      button.textContent=label;
-      try{return await send();}
-      finally{
-        button.textContent=previous;
-        button.removeAttribute('aria-busy');
-        enabled.forEach(el=>{el.disabled=false;});
-      }
+    bindMemoryImport(roleId,root);
+  }
+
+  // A sync may replace the entire form while a file is being read or written.
+  // Keep the selection in this session, never in the persistent memory data.
+  function memoryImport(roleId){
+    return ui.importWrites.get(roleId)||(ui.importState?.roleId===roleId?ui.importState:null);
+  }
+  function bindMemoryImport(roleId,root){
+    let fileInput=root.querySelector('#lm-import-file');
+    const pick=root.querySelector('[data-engine-action="lm-pick-import"]');
+    if(!fileInput||!pick)return;
+    // The OS sends a picker result to the input that opened it. A sync can
+    // rebuild the form while the chooser is still open. Rebind that same
+    // input only within this view and this friend's import panel.
+    const view=fileInput.closest('#view');
+    const previous=ui.importInputs.get(view);
+    if(previous?.dataset.importRole===roleId&&!previous.isConnected){
+      fileInput.replaceWith(previous);
+      fileInput=previous;
     }
-    if(fileInput)fileInput.onchange=async()=>{
-      const showError=message=>{
-        if(!fileInput.isConnected)return;
-        const notice=document.createElement('p');
-        notice.className='lm-import-error';
-        notice.setAttribute('role','alert');
-        notice.textContent=message;
-        pickImport.after(notice);
-        notice.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-      };
-      if(!pickImport||pickImport.disabled)return;
-      const file=fileInput.files?.[0];fileInput.value='';if(!file)return;
-      root.querySelector('.lm-import-error')?.remove();
-      if(file.size>128*1024*1024)return showError('导入文件不能超过 128 MB');
-      const format=file.name.toLowerCase().endsWith('.csv')?'csv':'json';
-      let res;
-      try{
-        res=await importRequest(pickImport,'正在解析文件…',()=>
-          P().apiRaw(`/api/engine/memory/import?mode=preview&format=${format}`,file,'application/octet-stream'));
-      }catch(error){return showError(error.message||'文件读取失败，请重新选择');}
-      if(!fileInput.isConnected)return;
-      ui.importState={roleId,file,fileName:file.name,format,preview:res.preview};
-      P().refresh();
+    fileInput.dataset.importRole=roleId;
+    if(view)ui.importInputs.set(view,fileInput);
+    const currentInput=()=>{
+      const input=document.querySelector('#view #lm-import-file');
+      return input?.dataset.importRole===roleId&&!input.parentElement.closest('[hidden]')?input:null;
     };
-    const impForm=root.querySelector('#lm-import-exec-form');
-    if(impForm)impForm.onsubmit=event=>{event.preventDefault();task(async()=>{
-      if(ui.importState?.roleId!==roleId)throw new Error('请先选择导入文件');
-      const groups=ui.importState.preview?.groups||[];
-      const scopes=new Set([...impForm.querySelectorAll('[name=importScope]:checked')].map(el=>el.value));
-      const includeArchived=Boolean(impForm.elements.includeArchived?.checked);
+    const form=root.querySelector('#lm-import-exec-form');
+    const submit=form?.querySelector('button[type="submit"]');
+    const selected=memoryImport(roleId);
+    const boxes=form?.querySelectorAll('[name=importScope]')||[];
+    // Restore both the choices and the busy state on each redraw.
+    if(form&&selected?.preview){
+      for(const box of boxes)box.checked=!selected.excluded.has(box.value);
+      form.elements.includeArchived.checked=selected.includeArchived;
+      form.onchange=({target})=>{
+        if(selected!==memoryImport(roleId)||ui.importWrites.has(roleId))return;
+        if(target.name==='includeArchived')selected.includeArchived=target.checked;
+        if(target.name==='importScope'){
+          if(target.checked)selected.excluded.delete(target.value);
+          else selected.excluded.add(target.value);
+        }
+      };
+    }
+    if(selected?.error){
+      const notice=document.createElement('p');
+      notice.className='lm-import-error';
+      notice.setAttribute('role','alert');
+      notice.textContent=selected.error;
+      pick.after(notice);
+    }
+    function lock(writing){
+      pick.disabled=true;
+      if(submit)submit.disabled=true;
+      if(writing)for(const input of form.querySelectorAll('input'))input.disabled=true;
+      const button=writing?submit:pick;
+      button.setAttribute('aria-busy','true');
+      button.textContent=writing?'正在写入记忆库…':'正在解析文件…';
+    }
+    if(selected?.reading)lock(false);
+    else if(submit&&ui.importWrites.has(roleId))lock(true);
+
+    fileInput.onchange=async()=>{
+      if(pick.disabled||fileInput!==currentInput()||ui.importWrites.has(roleId))return;
+      const file=fileInput.files?.[0];fileInput.value='';if(!file)return;
+      // Cancelling the picker leaves the existing selection intact. A new file
+      // replaces it before validation, even if the new file cannot be parsed.
+      const selection={roleId,reading:true};
+      ui.importState=selection;
+      if(form){
+        const title=form.previousElementSibling;
+        if(title?.matches('.section-title'))title.remove();
+        form.remove();
+      }
+      root.querySelector('.lm-import-error')?.remove();
+      lock(false);
+      const format=file.name.toLowerCase().endsWith('.csv')?'csv':'json';
+      try{
+        if(file.size>128*1024*1024)throw new Error('导入文件不能超过 128 MB');
+        const res=await P().apiRaw('/api/engine/memory/import?mode=preview&format='+format,file,'application/octet-stream');
+        Object.assign(selection,{file,fileName:file.name,format,preview:res.preview,excluded:new Set(),includeArchived:false});
+      }catch(error){selection.error=error.message||'文件读取失败，请重新选择';}
+      selection.reading=false;
+      if(ui.importState!==selection||!currentInput())return;
+      P().refresh();
+      if(selection.error)document.querySelector('#view .lm-import-error')?.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    };
+    if(form)form.onsubmit=event=>{event.preventDefault();task(async()=>{
+      if(fileInput!==currentInput()||!form.isConnected||!submit||submit.disabled||ui.importWrites.has(roleId))return;
+      if(selected!==memoryImport(roleId)||!selected?.file||!selected.preview)throw new Error('请先选择导入文件');
+      const groups=selected.preview.groups||[];
+      const scopes=new Set([...boxes].filter(box=>box.checked).map(box=>box.value));
       if(!scopes.size&&groups.length)throw new Error('请至少勾选一个分组');
-      if(!submitImport||submitImport.disabled)return;
-      const qs=new URLSearchParams({mode:'execute',format:ui.importState.format,roleId,includeArchived:includeArchived?'1':'0'});
-      let body=ui.importState.file;
+      const qs=new URLSearchParams({mode:'execute',format:selected.format,roleId,includeArchived:form.elements.includeArchived.checked?'1':'0'});
+      let body=selected.file;
       if(scopes.size<groups.length){
         qs.set('scopes','mask');
         body=new Blob([groups.map(g=>scopes.has(g.scopeKey)?'1':'0').join(''),'\n',body]);
       }
-      const res=await importRequest(submitImport,'正在写入记忆库…',()=>
-        P().apiRaw(`/api/engine/memory/import?${qs.toString()}`,body,'application/octet-stream'));
-      P().setState(res.state);ui.importState=null;ui.memTab='cards';
-      await refreshMemoryCards(roleId);
-      P().toast(`已成功导入 ${res.result.importedCount} 条记忆`+(res.result.skippedDuplicateCount?`（跳过重复 ${res.result.skippedDuplicateCount} 条）`:''));
+      ui.importWrites.set(roleId,selected);
+      lock(true);
+      let res;
+      try{
+        res=await P().apiRaw('/api/engine/memory/import?'+qs,body,'application/octet-stream');
+      }catch(error){
+        if(ui.importWrites.get(roleId)!==selected)return;
+        ui.importWrites.delete(roleId);
+        if(currentInput()){P().refresh();throw error;}
+        return;
+      }
+      if(ui.importWrites.get(roleId)!==selected)return;
+      ui.importWrites.delete(roleId);
+      if(ui.importState===selected)ui.importState=null;
+      P().setState(res.state);
+      ui.memCache.delete(roleId);
+      const life=ui.lifeMemoryViews.get(roleId);
+      if(life){life.response=null;life.request=null;}
+      if(!currentInput())return;
+      ui.memTab='cards';
+      P().refresh();
+      P().toast('已成功导入 '+res.result.importedCount+' 条记忆'+(res.result.skippedDuplicateCount?'（跳过重复 '+res.result.skippedDuplicateCount+' 条）':''));
     });};
   }
 
@@ -1591,7 +1650,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
         P().setState(res.state);P().closeModal();await refreshMemoryCards(roleId);P().toast(res.card.locked?'已保存并锁定记忆':'记忆已保存');
       });return;
     }
-    if(action==='lm-pick-import'){document.querySelector('#lm-import-file')?.click();return;}
+    if(action==='lm-pick-import'){control.parentElement.querySelector('#lm-import-file')?.click();return;}
     if(action==='lm-export-json'){
       const roleId=control.dataset.roleId;if(!roleId)return;
       const resp=await window.PipiNetwork.request('/api/engine/memory/export?roleId='+encodeURIComponent(roleId),{credentials:'same-origin',responseType:'blob'});
@@ -1696,7 +1755,12 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     watchdog=setTimeout(()=>{if(foreground(events))replaceDeadFeed(events);},45000);
   }
   function feedVisibility(){
-    if(!document.hidden&&following)followPeer();
+    if(!document.hidden&&following){
+      if(peerChannel&&Date.now()-lastPeerAt>12000){
+        try{peerChannel.postMessage('ping-peer');}catch{}
+        followPeer(3000);
+      }else followPeer();
+    }
     if(document.hidden)stopWatchdog();
     else if(watchdog===null)armWatchdog(ui.events);
   }
@@ -1792,17 +1856,17 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   }
   // A second tab can replace the first. The old tab follows revisions until
   // its peer disappears. Only the eight-device limit requires user action.
-  let kicked=false,peerChannel=null,peerTimer=null,following=false,peerRead=null,peerProgress=null;
+  let kicked=false,peerChannel=null,peerTimer=null,following=false,peerRead=null,peerProgress=null,lastPeerAt=0;
   function leavePeer(){
     clearTimeout(peerTimer);clearTimeout(peerRead);clearTimeout(peerProgress);
-    peerRead=peerProgress=null;following=false;peerChannel?.close();peerChannel=null;
+    peerRead=peerProgress=null;following=false;lastPeerAt=0;peerChannel?.close();peerChannel=null;
   }
-  function followPeer(){
+  function followPeer(timeoutMs=48000){
     following=true;clearTimeout(peerTimer);
     peerTimer=setTimeout(()=>{
       if(!following||!feedWanted||kicked||document.hidden)return;
       following=false;ui.started=false;connectFeed();
-    },48000);
+    },timeoutMs);
   }
   function handleLimit(){
     kicked=true;pause();P()?.paintConnectionMode?.();
@@ -1814,10 +1878,16 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     if(!deviceId||!window.BroadcastChannel||peerChannel)return;
     peerChannel=new window.BroadcastChannel('pipi-feed-'+deviceId);
     peerChannel.onmessage=({data})=>{
+      if(data==='ping-peer'){
+        if(!following&&ui.events&&ui.events.readyState===1&&feedWanted&&!kicked){try{peerChannel?.postMessage('pong-peer');}catch{}}
+        return;
+      }
       if(!following||!feedWanted)return;
+      lastPeerAt=Date.now();
       if(data==='kicked'){handleLimit();return;}
       if(data==='left'){following=false;ui.started=false;connectFeed();return;}
       followPeer();
+      if(data==='pong-peer')return;
       // Send only invalidations across tabs. Coalesce bursts on followers
       // so each streamed token does not cause another authenticated read.
       if(data==='revision'&&!peerRead)peerRead=setTimeout(()=>{
@@ -1856,7 +1926,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     events.addEventListener('replaced',()=>{
       if(!current())return;
       stopWatchdog();events.close();ui.events=null;ui.connected=false;
-      setReconnecting(false);followPeer();
+      setReconnecting(false);lastPeerAt=Date.now();followPeer();
     });
     events.addEventListener('chat_snapshot',event=>{
       if(!current())return;
@@ -1877,6 +1947,23 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
     events.addEventListener('error',()=>{
       if(ui.events!==events||!feedWanted)return;
       disconnected();
+      if(events.status===401){
+        stopWatchdog();events.close();ui.events=null;ui.started=false;
+        const generation=feedGeneration;
+        const check=sync({fresh:true});
+        Promise.resolve(check).finally(()=>{
+          if(feedWanted&&generation===feedGeneration&&!kicked&&!ui.events&&P()?.getState()&&!P().isReadOnly?.()&&reconnectTimer===null){
+            reconnectAttempt=Math.max(reconnectAttempt,1);
+            const delay=Math.min(30000,2000);
+            reconnectTimer=setTimeout(()=>{
+              reconnectTimer=null;
+              if(!feedWanted||generation!==feedGeneration||ui.events||!P()?.getState()||P().isReadOnly?.())return;
+              connectFeed();
+            },delay);
+          }
+        });
+        return;
+      }
       if(events.retryAfter)limitedUntil=Date.now()+events.retryAfter*1000;
       if(events.readyState===2)reconnect(events);
     });
@@ -1886,7 +1973,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
       ui.lastEventAt=Date.now();const data=JSON.parse(event.data);
       if(data.conn_id){
         events.connId=data.conn_id;
-        if(probe){clearTimeout(probe.timer);probe=null;void probeFeed();}
+        if(probe){clearTimeout(probe.timer);probe.controller.abort();probe=null;}
       }
       // A matching cursor proves boot already includes the first revision.
       // Comparing revision alone would miss a restart with a different epoch.
@@ -1917,7 +2004,7 @@ for(const key of ['pipi.phone-direct.v1','pipi.direct-probe.v1']){
   function pause(){
     if(ui.events&&!kicked)peerChannel?.postMessage('left');
     leavePeer();stopWatchdog();feedWanted=false;setReconnecting(false);feedGeneration++;stopPendingWatch();clearTimeout(reconnectTimer);reconnectTimer=null;reconnectAttempt=0;syncRun=null;ui.syncing=false;ui.resync=false;ui.events?.close();ui.events=null;ui.connected=false;ui.lastEventAt=0;ui.started=false;ui.typing.clear();roleProgress.clear();P()?.updateTyping(undefined,false,null);window.PipiPageState?.setFeedHealthy(false);window.WaterdropChat?.setConnected(false);}
-  function stop() {pause();kicked=false;limitedUntil=0;window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.activity.clear();ui.moduleDrafts={};window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
+  function stop() {pause();kicked=false;limitedUntil=0;window.PipiEngine?.clearListCache?.();ui.syncFailed=false;ui.config=null;ui.configRevision=null;ui.readOnEntry=false;ui.loading=null;ui.typing.clear();P()?.updateTyping(undefined,false,null);window.PipiReminders?.reset();ui.memCache.clear();ui.memLoading.clear();ui.memExpanded.clear();ui.memRecallResults.clear();ui.lifeMemoryViews.clear();ui.lifeStickerEditing.clear();ui.memQuery='';ui.importState=null;ui.importWrites.clear();ui.importInputs=new WeakMap();ui.activity.clear();ui.moduleDrafts={};window.PipiUsage?.reset();window.PipiSchedule?.reset();window.PipiModels?.reset();}
   let activityStamp=0;
   function reportActivity(roleId,active){
     if(P().isReadOnly?.())return;

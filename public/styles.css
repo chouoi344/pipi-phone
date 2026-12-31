@@ -387,7 +387,7 @@ html[data-skin="waterdrop"] .about-legal{padding-top:52px;color:#344445;backgrou
 @media(prefers-reduced-motion:reduce){
 *,
 *:before,
-*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 }
 .message-body>.message-bubble+.message-bubble{margin-top:8px}
 .message-body>.message-bubble+.image-bubble{margin-top:8px}
@@ -936,6 +936,8 @@ html[data-skin="moon"] body .view-stack-layer[data-route="chat"] .chat-messages 
 .image-viewer .image-stage{position:absolute;top:var(--safe-top);right:var(--safe-right);bottom:var(--safe-bottom);left:var(--safe-left);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .image-viewer .image-stage img{display:block;width:100%;height:100%;object-fit:contain;will-change:transform;pointer-events:none}
 .image-viewer .image-stage img[hidden]{display:none}
+.image-viewer .image-stage-preview{position:absolute;inset:0;background-position:center;background-repeat:no-repeat;background-size:contain;will-change:transform;pointer-events:none}
+.image-viewer .image-stage-preview[hidden]{display:none}
 .image-loading-label{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;color:#ddd;font-size:14px;pointer-events:none}
 .image-loading-label[hidden]{display:none}
 .unavailable-media{background:#e1e3e5;color:#59616a;object-fit:contain}

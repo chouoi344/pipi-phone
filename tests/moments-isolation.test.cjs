@@ -101,7 +101,7 @@ test('朋友圈正文、发圈动作、评论动作和拍照等待文案剥离�
   await assert.rejects(A.execute('post_moment',{text:'[轻笑]【语音】[耳语]'},f),/朋友圈不能为空/);
   assert.equal(f.getState().moments.length,0);
 });
-test('手动朋友圈一次起草，使用日程和锁脸配图，生图失败仍发布正文',async t=>{
+test('手动朋友圈一次起草，使用日程和锁脸配图，不暗中重写正文，生图失败如实报错不静默发纯文字',async t=>{
   const selfie=R.get('selfie'),at=Date.parse('2026-11-17T10:00:00Z');
   const image='data:image/png;base64,aW1hZ2U=';
   let failPhoto=false;
@@ -130,7 +130,6 @@ test('手动朋友圈一次起草，使用日程和锁脸配图，生图失败�
     f.modelApi.call=async(_s,q)=>{
       q.beforeRequest();
       calls.push(q.purpose);
-      if(q.purpose==='caption'){assert.equal(q.modelId,'isolated');return {message:{content:'{"skip":false,"text":"蓝衬衫和好天气。"}'}};}
       const life=JSON.parse(q.messages[1].content);
       assert.equal(life.activity,'读书');assert.equal(life.weather,'晴');assert.equal(life.outfit,'蓝色衬衫');
       assert.deepEqual(life.changes,['改到室内','窗边座位','新增休息']);
@@ -142,13 +141,21 @@ test('手动朋友圈一次起草，使用日程和锁脸配图，生图失败�
       assert.equal(runtime.initiate(f.roleId,{kind:'moment',instruction:'写一条公开朋友圈。'}),true);
       const deadline=Date.now()+3000;
       while(runtime.isBusy(f.roleId)){if(Date.now()>deadline)throw Error('朋友圈运行超时');await wait(5);}
-      const state=f.getState(),moment=state.moments.at(-1),run=Object.values(state.engine.data.execution.runs).at(-1);
-      assert.deepEqual(calls,failPhoto?['chat']:['chat','caption']);
-      assert.equal(moment.content,failPhoto?'读书很开心。':'蓝衬衫和好天气。');
-      assert.deepEqual(moment.images,failPhoto?[]:[image]);
-      assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,failPhoto?0:1);
-      assert.equal(state.engine.data.actions?.roleMedia?.length||0,failPhoto?0:1);
-      assert.equal(run.modelCompletedAt,at);assert.equal(run.delivered,1);assert.equal(run.status,'completed');
+      const state=f.getState(),run=Object.values(state.engine.data.execution.runs).at(-1);
+      assert.deepEqual(calls,['chat']);
+      if(failPhoto){
+        assert.equal(state.moments.length,2);
+        assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,0);
+        assert.equal(state.engine.data.actions?.roleMedia?.length||0,0);
+        assert.equal(run.status,'failed');
+      }else{
+        const moment=state.moments.at(-1);
+        assert.equal(moment.content,'读书很开心。');
+        assert.deepEqual(moment.images,[image]);
+        assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,1);
+        assert.equal(state.engine.data.actions?.roleMedia?.length||0,1);
+        assert.equal(run.modelCompletedAt,at);assert.equal(run.delivered,1);assert.equal(run.status,'completed');
+      }
     }finally{await runtime.close();}
   }
   assert.equal(generate.mock.callCount(),2);
@@ -165,24 +172,32 @@ test('拍照记账借用支持图片的聊天模型识别小票',async t=>{
   assert.equal(result[0].amountCents,1500);assert.equal(call.mock.callCount(),1);
 });
 
-for(const failure of ['skip','error'])test('手动朋友圈配图检查不通过只留文字：'+failure,async t=>{
+test('手动朋友圈配图成功直接发布原正文不调配文模型，生图失败直接报错不留纯文字',async t=>{
   const f=fixture({capabilities:['text','image']}),at=Date.UTC(2026,10,15,12);
   const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWVQAAAAASUVORK5CYII=';
-  f.mutate(s=>{s.settings.ai.assign.image='image';});
+  f.mutate(s=>{
+    s.settings.ai.models.push({id:'image',sourceId:'isolated',model:'image',kind:'image',capabilities:[]});
+    s.settings.ai.assign.image='image';
+  });
+  let failImage=false,captionCalls=0;
   t.mock.method(Moments,'canAttachPhoto',()=>true);
-  t.mock.method(require('../lib/engine/modules/selfie.cjs'),'generateRolePhoto',async()=>[{id:'photo',image,createdAt:at}]);
+  t.mock.method(require('../lib/engine/modules/selfie.cjs'),'generateRolePhoto',async()=>{
+    if(failImage)throw Object.assign(Error('假生图失败'),{upstreamStatus:500});
+    return [{id:'photo',image,createdAt:at}];
+  });
   t.mock.method(require('../lib/engine/models.cjs'),'resolveCaptionOrImageChat',()=>({modelId:'isolated'}));
   f.modelApi.call=async(_s,q)=>{
-    if(q.purpose==='caption'){
-      if(failure==='error')throw Object.assign(Error('假识图失败'),{upstreamStatus:500});
-      return {message:{content:'{"skip":true}'}};
-    }
+    if(q.purpose==='caption')captionCalls++;
     return {message:{content:'{"skip":false,"text":"今天阳光真好。","imagePrompt":"窗边自拍","kind":"selfie"}'}};
   };
   await Moments.publishManualMoment({...f,signal:new AbortController().signal,clock:()=>at,complete:()=>{}});
+  assert.equal(captionCalls,0);
   const state=f.getState(),moment=state.moments.at(-1);
-  assert.deepEqual(moment.images,[]);
+  assert.deepEqual(moment.images,[image]);
   assert.equal(moment.content,'今天阳光真好。');
-  assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,0);
-  assert.equal(state.engine.data.actions.roleMedia?.length||0,0);
+  assert.equal(state.engine.data.selfie?.photos?.[f.roleId]?.length||0,1);
+  assert.equal(state.engine.data.actions.roleMedia?.length||0,1);
+  failImage=true;
+  await assert.rejects(Moments.publishManualMoment({...f,signal:new AbortController().signal,clock:()=>at+60000,complete:()=>{}}),/假生图失败/);
+  assert.equal(f.getState().moments.length,1);
 });

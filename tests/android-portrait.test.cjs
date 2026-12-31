@@ -25,6 +25,11 @@ test('Android launcher and notification hosts request upright portrait at startu
   }
 });
 
-test('Android no longer declares a floating activity',()=>{
-  assert.ok(!activities.some(activity=>activity.name==='.ChatBubbleActivity'));
+test('Android conversation bubble is an internal resizable document',()=>{
+  const host=activities.find(activity=>activity.name==='.ChatBubbleActivity');
+  assert.ok(host);
+  assert.equal(host.exported,'false');
+  assert.equal(host.allowEmbedded,'true');
+  assert.equal(host.resizeableActivity,'true');
+  assert.equal(host.documentLaunchMode,'always');
 });

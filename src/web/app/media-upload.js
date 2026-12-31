@@ -152,7 +152,10 @@
     return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
   }
   function chatImageMarkup(message,original,alt,sticker=false,prioritize=false){
-    const {thumb,width,height}=message.meta||{},source=!sticker&&!/\.gif(?:[?#]|$)|^data:image\/gif;/i.test(original)&&safeImage(thumb)&&chatPreviewStatus.get(thumb)!==false?thumb:original;
+    const {thumb,width,height}=message.meta||{},animated=/\.gif(?:[?#]|$)|^data:image\/gif;/i.test(original);
+    const validThumb=!sticker&&!animated&&thumb&&safeImage(thumb)&&chatPreviewStatus.get(thumb)!==false?thumb:'';
+    const autoThumb=!thumb&&!sticker&&!animated&&deps.mediaThumbnails&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(original)?original+'?thumb=320':'';
+    const source=!sticker&&!animated?(validThumb||(autoThumb&&chatPreviewStatus.get(autoThumb)!==false?autoThumb:original)):original;
     const knownSize=width>0&&height>0,size=knownSize?fitChatImage(width,height):chatImageSizes.get(source);
     const srcset=!sticker&&source!==original&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(original)?` srcset="${esc(source)} 1x,${esc(original)}?thumb=640 2x"`:'';
     const loading=prioritize&&source!==original?'loading="eager" fetchpriority="high"':'loading="lazy"';
@@ -190,8 +193,10 @@
         if(!img.isConnected||img.dataset.mediaPreview!=='thumbnail')return;
         const messageId=img.closest('[data-bubble]').dataset.bubble,message=deps.state.messages.find(item=>item.id===messageId);
         const original=message?.type==='image'?message.content:message?.meta?.image;
-        if(message?.meta?.expired||!safeImage(original)||img.getAttribute('src')!==message?.meta?.thumb)return;
-        rememberChatPreview(message.meta.thumb,false);
+        const autoThumb=!message?.meta?.thumb&&deps.mediaThumbnails&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(original)?original+'?thumb=320':'';
+        const expectedThumb=message?.meta?.thumb||autoThumb;
+        if(message?.meta?.expired||!safeImage(original)||!expectedThumb||img.getAttribute('src')!==expectedThumb)return;
+        rememberChatPreview(expectedThumb,false);
         img.dataset.mediaPreview='original';img.removeAttribute('srcset');img.src=original;
       };
       const loaded=()=>{
@@ -329,16 +334,16 @@
     let index=Number.isInteger(options.index)&&images[options.index]===src?options.index:images.indexOf(src),downloadName='',scale=1,x=0,y=0,dragX=0,dragY=0,dragScale=1,alpha=1;
     let startX=0,startY=0,startPanX=0,startPanY=0,pinchStart=0,pinchScale=1,pinchAnchor,pinchPan,pinched=false,mode='',startedAt=0,gestureMoved=false,closing=false,motion;
     const pointers=new Map(),parent=captureModalParent();deps.modalCloseCallback=parent?()=>restoreModalParent(parent):null;deps.modalReturnFocus=document.activeElement;deps.modalOpen=true;trackModalHistory(!!parent);
-    overlay.innerHTML=`<div class="lightbox image-viewer" role="dialog" aria-modal="true" aria-label="查看图片"><div class="image-stage" tabindex="0" aria-label="图片，可双指缩放、双击放大、左右滑动切图或下拉关闭"><img alt="${esc(alt)}" draggable="false"></div><button type="button" class="lightbox-close" aria-label="关闭图片">${icons.close}</button><span class="image-counter" aria-live="polite"></span><div class="opt-lb-pill" role="group" aria-label="图片操作"><button type="button" data-image-forward>转发</button><button type="button" data-image-favorite>收藏</button><button type="button" class="image-save">保存原图</button></div></div>`;
+    overlay.innerHTML=`<div class="lightbox image-viewer" role="dialog" aria-modal="true" aria-label="查看图片"><div class="image-stage" tabindex="0" aria-label="图片，可双指缩放、双击放大、左右滑动切图或下拉关闭"><div class="image-stage-preview" aria-hidden="true" hidden></div><img alt="${esc(alt)}" draggable="false"></div><button type="button" class="lightbox-close" aria-label="关闭图片">${icons.close}</button><span class="image-counter" aria-live="polite"></span><div class="opt-lb-pill" role="group" aria-label="图片操作"><button type="button" data-image-forward>转发</button><button type="button" data-image-favorite>收藏</button><button type="button" class="image-save">保存原图</button></div></div>`;
     mountModalParent(parent);
     deps.syncOverlayState();window.Pipi.syncNativeChrome();
-    const box=overlay.querySelector(':scope > .image-viewer'),stage=box.querySelector('.image-stage'),save=box.querySelector('.image-save');
+    const box=overlay.querySelector(':scope > .image-viewer'),stage=box.querySelector('.image-stage'),previewLayer=stage.querySelector('.image-stage-preview'),save=box.querySelector('.image-save');
     let img=stage.querySelector('img');
     const loading=document.createElement('span');
     loading.className='image-loading-label';loading.textContent='图片加载中…';loading.setAttribute('role','status');loading.hidden=true;stage.append(loading);
     const pill=box.querySelector('.opt-lb-pill'),forward=box.querySelector('[data-image-forward]'),favorite=box.querySelector('[data-image-favorite]');
     const currentMedia=()=>options.getMedia?options.getMedia(index):currentMediaMessage(options.messageIds?.[index]);
-    const transform=()=>{img.style.transform=`translate(${x+dragX}px,${y+dragY}px) scale(${scale*dragScale})`;box.style.setProperty('--lb-alpha',alpha);};
+    const transform=()=>{const value=`translate(${x+dragX}px,${y+dragY}px) scale(${scale*dragScale})`;img.style.transform=value;previewLayer.style.transform=value;box.style.setProperty('--lb-alpha',alpha);};
     const zoom=value=>{if(img.hidden||stage.matches('.media-expired,.media-unavailable'))return;scale=Math.max(1,Math.min(4,value));if(scale===1){x=0;y=0;}transform();};
     const allowImageActions=allowed=>{
       const message=currentMedia(),messageId=options.messageIds?.[index];
@@ -352,21 +357,51 @@
       stage.classList.remove('media-unavailable');stage.querySelector('.unavailable-viewer-label')?.remove();
       const message=currentMedia(),expired=Boolean(message?.meta?.expired),source=expired?message.meta.thumb:images[index];
       stage.classList.toggle('media-expired',expired);
+      let previewSrc='';
+      if(!expired&&source&&!/\.gif(?:[?#]|$)|^data:image\/gif;/i.test(source)){
+        const isServerMedia=deps.mediaThumbnails&&/^\/api\/media\/[a-f0-9]{32,64}\.(?:png|jpe?g|webp)$/i.test(source);
+        const savedThumb=typeof message?.meta?.thumb==='string'?message.meta.thumb.trim():'';
+        const validSavedThumb=savedThumb&&safeImage(savedThumb)&&chatPreviewStatus.get(savedThumb)!==false?savedThumb:'';
+        if(isServerMedia&&(window.devicePixelRatio||1)>=2)previewSrc=imageThumbnail(source,640);
+        else if(validSavedThumb)previewSrc=validSavedThumb;
+        else if(isServerMedia)previewSrc=imageThumbnail(source,320);
+      }
+      previewLayer.style.backgroundImage='';previewLayer.hidden=true;
       // The same image element can keep painting the preceding source while the next one loads.
       const nextImage=document.createElement('img');
       nextImage.alt=alt;nextImage.draggable=false;nextImage.hidden=true;
       img.replaceWith(nextImage);img=nextImage;
       loading.hidden=expired||!source;
       allowImageActions(false);
-      const loaded=()=>{
-        if(img!==nextImage||!box.isConnected)return;
-        nextImage.hidden=false;loading.hidden=true;
+      let settled=false;
+      if(!expired&&previewSrc&&previewSrc!==source){
+        const showPreview=()=>{
+          if(settled||img!==nextImage||!box.isConnected)return;
+          previewLayer.style.backgroundImage=`url("${previewSrc.replace(/[\\"\r\n]/g,encodeURIComponent)}")`;
+          previewLayer.hidden=false;loading.hidden=true;
+        };
+        const previewProbe=new Image();
+        previewProbe.onload=showPreview;
+        previewProbe.onerror=()=>{};
+        previewProbe.src=previewSrc;
+        if(previewProbe.complete&&previewProbe.naturalWidth)showPreview();
+      }
+      const reveal=()=>{
+        if(settled||img!==nextImage||!box.isConnected)return;
+        settled=true;
+        nextImage.hidden=false;previewLayer.hidden=true;previewLayer.style.backgroundImage='';loading.hidden=true;
         allowImageActions(!expired);
+      };
+      const loaded=()=>{
+        if(settled||img!==nextImage||!box.isConnected)return;
+        if(typeof nextImage.decode==='function')void nextImage.decode().then(reveal,reveal);
+        else reveal();
       };
       nextImage.onload=loaded;
       nextImage.onerror=()=>{
         if(img!==nextImage||!box.isConnected||expired)return;
-        loading.hidden=true;stage.classList.add('media-unavailable');
+        settled=true;
+        loading.hidden=true;previewLayer.hidden=true;previewLayer.style.backgroundImage='';stage.classList.add('media-unavailable');
         const label=document.createElement('span');label.className='unavailable-viewer-label';label.textContent='图片不可用';stage.append(label);
       };
       let expiryLabel=stage.querySelector('.expired-viewer-label');
@@ -392,7 +427,7 @@
       try{await act(id?'message.favorite':'image.favorite',id?{id,roleId:currentMedia()?.roleId}:{image});toast('已加入收藏');}
       catch(err){toast(err.message);}finally{if(box.isConnected&&!currentMedia()?.meta?.expired)favorite.disabled=false;}
     };
-    const move=step=>{const next=index+step;if(next<0||next>=images.length)return false;index=next;paint();if(!reduceMotion.matches)motion=img.animate([{transform:`translateX(${step>0?60:-60}px)`,opacity:.5},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'cubic-bezier(.32,.72,0,1)'});return true;};
+    const move=step=>{const next=index+step;if(next<0||next>=images.length)return false;index=next;paint();const target=!img.hidden?img:!previewLayer.hidden?previewLayer:null;if(target&&!reduceMotion.matches)motion=target.animate([{transform:`translateX(${step>0?60:-60}px)`,opacity:.5},{transform:'translateX(0)',opacity:1}],{duration:200,easing:'cubic-bezier(.32,.72,0,1)'});return true;};
     box.querySelector('.lightbox-close').onclick=()=>closeModal();
     let tapTimer=0,tapPoint=null,wasTap=true,doubleTapHandled=false,lastPointerType='';
     stage.onclick=event=>{

@@ -12,6 +12,23 @@ test('local-day ranges include today and fixed seven-day trend across DST',()=>{
   assert.equal(U.report(s,{range:'7',now:Date.parse('2026-11-02T08:30:00Z')}).summary.count,4);
   assert.throws(()=>U.report(s,{range:'bad'}),/时间范围/);
 });
+test('工具用量明细仅保留数量、已知原因和到期时间，旧记录不补猜测值',()=>{
+  const now=Date.now(),s=state([]),retryAt=now+1000;
+  const privateData={name:'PRIVATE_NAME',arguments:'PRIVATE_DETAILS',text:'PRIVATE_TEXT',key:'PRIVATE_KEY'};
+  const details=[
+    {sent:3,requested:2},{sent:3,requested:0},{sent:2,reason:'rejected'},{sent:0,reason:'paused',retryAt},
+    {sent:0,reason:'capacity'},{sent:0,reason:'disabled'},{sent:0,reason:'empty'},{sent:0,reason:'finish'}
+  ];
+  for(const toolOffer of details)U.record(s,{...row(new Date(now)),success:toolOffer.reason!=='rejected',toolOffer:{...privateData,...toolOffer}},now);
+  const report=U.report(s,{now});
+  assert.deepEqual(report.logs.items.map(x=>x.toolOffer).reverse(),details);
+  assert.equal(report.summary.count,details.length);assert.equal(report.logs.failedTotal,1);
+  assert.doesNotMatch(JSON.stringify([s.engine.usage,report]),/PRIVATE_/);
+  for(const toolOffer of [undefined,null,-3,{},[],{sent:'3'},{sent:-1},{sent:1.5},{sent:Infinity},{sent:0,reason:'PRIVATE_REASON'}])
+    assert.equal(U.details({toolOffer}).toolOffer,undefined);
+  assert.deepEqual(U.details({toolOffer:{sent:1,requested:-1,retryAt,reason:'PRIVATE_REASON'}}).toolOffer,{sent:1});
+  assert.deepEqual(U.details({toolOffer:{sent:0,reason:'paused',retryAt:Number.MAX_SAFE_INTEGER}}).toolOffer,{sent:0,reason:'paused'});
+});
 test('old rows have unknown duration/error; API exposes only display data and caps logs',()=>{
   const s=state(Array.from({length:502},(_,i)=>row('2026-11-17T12:00:00Z',{at:Date.parse('2026-11-17T12:00:00Z')+i,success:false})));
   const result=U.report(s,{now:Date.parse('2026-11-17T13:00:00Z')});

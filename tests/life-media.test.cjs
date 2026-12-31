@@ -5,19 +5,24 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const S=require('../lib/state.cjs'),Photo=require('../lib/engine/modules/selfie.cjs'),Core=require('../lib/engine/photo-core.cjs');
 const {createSynthesisQueue}=require('../lib/synthesis-queue.cjs');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-test('group photos vary framing and keep the role body reference consistent',()=>{
+test('group photos vary framing and keep the role body reference consistent without smile micromanagement',()=>{
   assert.deepEqual(Photo.validateShotPlan([{angle:'侧面'},{}],2),[{angle:'侧面'},{}]);
   const shots=Core.buildShotPrompts({role:{faceReferences:['face'],bodyReferences:['body']},rawPrompt:'轻轻笑一点',count:2,scheduleState:{mood:'高兴',outfit:'白衬衣',scene:'家里'},shotPlan:[{framing:'近景',expression:'闭嘴轻笑'},{framing:'全身',angle:'侧面'}]});
   assert.deepEqual(shots[0].references,['face','body']);assert.deepEqual(shots[1].references,['face','body']);
-  assert.match(shots[0].prompt,/当前心情底色：高兴/);assert.match(shots[0].prompt,/不夸张咧嘴或露齿/);assert.match(shots[1].prompt,/本组第2\/2张/);
+  assert.match(shots[0].prompt,/当前心情底色：高兴/);assert.match(shots[0].prompt,/轻轻笑一点/);assert.doesNotMatch(shots[0].prompt,/不夸张咧嘴或露齿/);assert.match(shots[1].prompt,/本组第2\/2张/);
 });
 test('continuation inherits visible scene instead of current schedule and updates mood',()=>{
   const [shot]=Core.buildShotPrompts({role:{},rawPrompt:'再笑一点',mode:'edit',sourceImage:'source',scheduleState:{outfit:'新衣服',scene:'新地点',mood:'愉快'}});
   assert.doesNotMatch(shot.prompt,/新衣服|新地点/);assert.match(shot.prompt,/愉快/);assert.match(shot.prompt,/原图实际可见的衣服/);
 });
-test('history resolves exact group ordinal and refuses missing targets',()=>{
+test('history resolves explicit group ordinal without letting chat text intercept selection',()=>{
   const state={engine:{data:{selfie:{photos:{r:[{id:'one',groupId:'a',photoIndex:1,groupCount:2},{id:'two',groupId:'a',photoIndex:2,groupCount:2},{id:'new',groupId:'b',photoIndex:1,groupCount:1}]}}}}};
-  assert.equal(Photo.selectPhoto(state,'r',{prompt:'刚才那组第二张'}).id,'two');assert.equal(Photo.selectPhoto(state,'r',{}).id,'new');assert.throws(()=>Photo.selectPhoto(state,'r',{sourcePhotoId:'one',prompt:'刚才那组第二张'}),/不一致/);assert.throws(()=>Photo.selectPhoto(state,'r',{sourcePhotoId:'missing'}),/找不到/);
+  assert.equal(Photo.selectPhoto(state,'r',{photoIndex:2,userText:'不要第一张，发第二张'}).id,'two');
+  assert.equal(Photo.selectPhoto(state,'r',{groupId:'a',photoIndex:2,userText:'不要第一张，发第二张'}).id,'two');
+  assert.equal(Photo.selectPhoto(state,'r',{sourcePhotoId:'two',userText:'不要第一张，发第二张'}).id,'two');
+  assert.equal(Photo.selectPhoto(state,'r',{}).id,'new');
+  assert.throws(()=>Photo.selectPhoto(state,'r',{sourcePhotoId:'one',photoIndex:2}),/不一致/);
+  assert.throws(()=>Photo.selectPhoto(state,'r',{sourcePhotoId:'missing'}),/找不到/);
 });
 test('each generated photo is reported before a later shot fails',async t=>{
   const state=sampleState(),role=state.roles[0],P=require('../lib/providers.cjs');
@@ -62,38 +67,30 @@ test('continuation keeps original identity snapshot and generic edits use user p
   const edit=Photo.buildPhotoPlan(state,role,{kind:'edit',prompt:'把背景改蓝',userImage:'user-image'});
   assert.deepEqual(edit.references,['user-image']);assert.match(edit.prompt,/仅按本次要求调整/);
 });
-test('user framing, capture, ratio and closed-mouth smile win over conflicting AI details',()=>{
+test('AI aspectRatio, rawPrompt and shotPlan are preserved verbatim while presets supplement without overwriting',()=>{
   const role={faceReferences:['face'],bodyReferences:['body']};
-  const userText='给我拍张照片，只要半身，定时自拍，9:16，笑一点，别露牙。';
   const [shot]=Core.buildShotPrompts({
-    role,userText,outfitImage:'clothes',aspectRatio:'16:9',
+    role,outfitImage:'clothes',aspectRatio:'16:9',
     rawPrompt:'全身，对镜自拍，横图 16:9，露齿笑，窗边自然光。',
     shotPlan:[{capture:'手持自拍',framing:'全身，头到脚',angle:'左前侧',action:'轻轻回头',expression:'露出牙齿灿烂大笑'}]
   });
-  assert.equal(shot.ratio,'9:16');
-  assert.equal(shot.userRatio,'9:16');
+  assert.equal(shot.ratio,'16:9');
   assert.equal(shot.roleInFrame,true);
-  assert.equal(shot.size,'1152x2048');
+  assert.equal(shot.size,'2048x1152');
   assert.deepEqual(shot.references,['face','body','clothes']);
   assert.match(shot.referenceRoles[2],/只参考衣服/);
-  assert.ok(shot.prompt.includes('用户原话：'+userText));
-  assert.match(shot.prompt,/具体画面（模型补充）：窗边自然光/);
-  assert.doesNotMatch(shot.prompt,/露出牙齿灿烂大笑|横图 16:9/);
-  assert.deepEqual(shot.spec,{angle:'左前侧',action:'轻轻回头',capture:'定时自拍',framing:'半身',expression:'笑一点。嘴唇自然闭合，不露齿。'});
+  assert.match(shot.prompt,/本次画面要求：全身，对镜自拍，横图 16:9，露齿笑，窗边自然光。/);
+  assert.deepEqual(shot.spec,{capture:'手持自拍',framing:'全身，头到脚',angle:'左前侧',action:'轻轻回头',expression:'露出牙齿灿烂大笑'});
 });
-test('numbered user requests select body references per shot and preserve deliberate expression',()=>{
+test('multi-shot selfie preserves per-shot AI shotPlan and body references verbatim',()=>{
   const role={faceReferences:['face'],bodyReferences:['body']};
-  const userText='拍两张。第一张近景，别笑。第二张从头到脚，微笑。';
   const shots=Core.buildShotPrompts({
-    role,userText,count:2,rawPrompt:'窗边自然光。',
-    shotPlan:[{framing:'全身',expression:'嘴角上扬'},{framing:'半身',expression:'不要微笑'}]
+    role,count:2,rawPrompt:'窗边自然光。',
+    shotPlan:[{framing:'近景',expression:'平静不笑'},{framing:'从头到脚',expression:'自然微笑'}]
   });
   assert.deepEqual(shots.map(shot=>shot.references),[['face','body'],['face','body']]);
   assert.deepEqual(shots.map(shot=>shot.spec.framing),['近景','从头到脚']);
-  assert.deepEqual(shots.map(shot=>shot.spec.expression),['不微笑。','微笑']);
-  assert.ok(shots.every(shot=>shot.prompt.includes('用户原话：'+userText)));
-  assert.doesNotMatch(shots[0].prompt,/嘴角上扬/);
-  assert.doesNotMatch(shots[1].prompt,/不要微笑/);
+  assert.deepEqual(shots.map(shot=>shot.spec.expression),['平静不笑','自然微笑']);
 });
 test('scene and food never infer a visible role, and generic edits only use supplied source images',()=>{
   const role={faceReferences:['face'],bodyReferences:['body'],appearancePrompt:'固定外貌'};
@@ -107,62 +104,55 @@ test('scene and food never infer a visible role, and generic edits only use supp
     assert.deepEqual(continued.references,['old']);
     assert.doesNotMatch(continued.prompt,/人物身份|日程衣服|日程心情|日程地点/);
   }
-  const [edit]=Core.buildShotPrompts({...base,kind:'edit',hasHumanOverride:true,userImage:'upload',userText:'把背景改蓝。'});
+  const [edit]=Core.buildShotPrompts({...base,kind:'edit',hasHumanOverride:true,userImage:'upload'});
   assert.deepEqual(edit.references,['upload']);
   assert.match(edit.prompt,/仅按本次要求调整/);
   assert.doesNotMatch(edit.prompt,/人物身份|固定外貌|日程衣服|日程心情|日程地点|默认手机自拍/);
 });
-test('explicit empty frame prevents role references and overrides a conflicting angle',()=>{
+test('explicit noPerson flag drops role references and keeps rawPrompt verbatim',()=>{
   const role={faceReferences:['face'],bodyReferences:['body'],appearancePrompt:'固定外貌'};
-  const rawPrompt='对镜自拍，带笑意，侧面，窗外雨景。';
-  for(const userText of ['窗外的雨，不要人物，俯拍。','你不入镜，只拍窗外雨景，俯拍。']){
-    const shots=Core.buildShotPrompts({
-      role,userText,rawPrompt,count:2,userImage:'userIdentity',outfitImage:'clothes',
-      scheduleState:{outfit:'日程衣服',mood:'高兴'},
-      shotPlan:[
-        {framing:'全身',capture:'自拍',expression:'灿烂大笑',angle:'仰拍'},
-        {framing:'半身',capture:'对镜自拍',action:'轻轻回眸',angle:'背面'}
-      ]
-    });
-    for(const shot of shots){
-      assert.equal(shot.roleInFrame,false);
-      assert.deepEqual(shot.references,[]);
-      assert.deepEqual(shot.spec,{angle:'俯拍'});
-      assert.match(shot.prompt,/窗外雨景/);
-      assert.match(shot.prompt,/保持同一主体与环境/);
-      assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|表情|对镜自拍|参考图用途（严格按编号）/);
-    }
+  const rawPrompt='窗外雨景，俯拍。';
+  const shots=Core.buildShotPrompts({
+    role,noPerson:true,rawPrompt,count:2,userImage:'userIdentity',outfitImage:'clothes',
+    scheduleState:{outfit:'日程衣服',mood:'高兴'},
+    shotPlan:[{angle:'俯拍',expression:'灿烂大笑'},{angle:'俯拍'}]
+  });
+  for(const shot of shots){
+    assert.equal(shot.roleInFrame,false);
+    assert.deepEqual(shot.references,[]);
+    assert.deepEqual(shot.spec,{angle:'俯拍'});
+    assert.match(shot.prompt,/人物不入镜/);
+    assert.match(shot.prompt,/窗外雨景，俯拍/);
+    assert.match(shot.prompt,/保持同一主体与环境/);
+    assert.doesNotMatch(shot.prompt,/固定外貌|日程衣服|灿烂大笑|参考图用途（严格按编号）/);
   }
 });
 
-test('portrait uses one candid-photo baseline and filters AI studio style and template poses',()=>{
-  const userText='在窗边给我拍一张，手里拿着书。';
-  const rawPrompt='站在窗边，影棚式布光，柔光箱，明显美颜，皮肤光滑无瑕，电影级调色，轻轻回眸，右前侧约45度，每张都同一机位，背景是旧书柜。';
+test('portrait keeps AI style and posture words verbatim while attaching default baseline as lower priority',()=>{
+  const rawPrompt='站在窗边，影棚式布光，柔光箱，明显美颜，皮肤光滑无瑕，电影级调色，轻轻回眸，右前侧约45度，背景是旧书柜。';
   const [shot]=Core.buildShotPrompts({
-    role:{faceReferences:['face']},userText,rawPrompt,stylePrompt:Core.LEGACY_SELFIE_STYLE,
-    shotPlan:[{capture:'把手机固定在桌上，柔光箱',framing:'半身，棚拍',angle:'自然平视、左前侧约45度',action:'把书放下、固定的姿势、轻轻回眸',expression:'眼神放松、照片精修'}]
+    role:{faceReferences:['face']},rawPrompt,stylePrompt:Core.LEGACY_SELFIE_STYLE,
+    shotPlan:[{capture:'把手机固定在桌上，柔光箱',framing:'半身，棚拍',angle:'自然平视、左前侧约45度',action:'把书放下、轻轻回眸',expression:'眼神放松'}]
   });
   assert.equal(shot.prompt.split(Core.SELFIE_STYLE).length,2);
-  assert.ok(shot.prompt.includes('用户原话：'+userText));
+  assert.match(shot.prompt,/本次画面要求具有最高优先级/);
   assert.match(shot.prompt,/以脸部轮廓、下巴形状、双眼间距和口鼻位置识别角色/);
   assert.match(shot.prompt,/身份参考图不决定打光、构图、画风和修饰效果/);
-  assert.match(shot.prompt,/站在窗边，背景是旧书柜/);
-  assert.doesNotMatch(shot.prompt,/手机前置|影棚式布光|柔光箱|明显美颜|肤光滑无瑕|电影级调色|轻轻回眸|约45度|同一机位|固定的姿势/);
-  assert.deepEqual(shot.spec,{capture:'把手机固定在桌上',framing:'半身',angle:'自然平视',action:'把书放下',expression:'眼神放松'});
+  assert.ok(shot.prompt.includes('本次画面要求：'+rawPrompt));
+  assert.deepEqual(shot.spec,{capture:'把手机固定在桌上，柔光箱',framing:'半身，棚拍',angle:'自然平视、左前侧约45度',action:'把书放下、轻轻回眸',expression:'眼神放松'});
 });
 
-test('explicit style and posture override only the relevant candid defaults',()=>{
-  const userText='这张用影楼布光，左前侧约45度，不要磨皮和电影感，也别回眸。';
+test('custom stylePrompt attaches intact without overwriting AI rawPrompt',()=>{
+  const rawPrompt='影楼布光，左前侧约45度，轻轻回眸，手放在杯子旁。';
   const [shot]=Core.buildShotPrompts({
-    role:{},userText,stylePrompt:Core.SELFIE_STYLE,
-    rawPrompt:'影楼布光，左前侧约45度，强磨皮，电影级色调，轻轻回眸，手放在杯子旁。',
-    shotPlan:[{capture:'影楼布光',angle:'左前侧约45度',action:'手放在杯子旁，轻轻回眸',expression:'下巴放松、强磨皮'}]
+    role:{},stylePrompt:'温暖胶片色调，自然颗粒感',
+    rawPrompt,
+    shotPlan:[{capture:'影楼布光',angle:'左前侧约45度',action:'手放在杯子旁，轻轻回眸',expression:'下巴放松'}]
   });
   assert.doesNotMatch(shot.prompt,/默认避免棚拍|用现场已有的光线/);
-  assert.ok(shot.prompt.includes('用户原话：'+userText));
-  assert.match(shot.prompt,/具体画面（模型补充）：影楼布光，左前侧约45度，手放在杯子旁/);
-  assert.doesNotMatch(shot.prompt,/强磨皮|电影级色调|轻轻回眸/);
-  assert.deepEqual(shot.spec,{capture:'影楼布光',angle:'左前侧约45度',action:'手放在杯子旁',expression:'下巴放松'});
+  assert.ok(shot.prompt.includes('本次画面要求：'+rawPrompt));
+  assert.ok(shot.prompt.includes('默认画风与拍照质感：温暖胶片色调，自然颗粒感'));
+  assert.deepEqual(shot.spec,{capture:'影楼布光',angle:'左前侧约45度',action:'手放在杯子旁，轻轻回眸',expression:'下巴放松'});
 });
 
 test('portrait series drop fixed fallback poses while a continuation keeps source lighting',()=>{

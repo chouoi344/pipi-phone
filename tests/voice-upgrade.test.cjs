@@ -20,10 +20,10 @@ test('动作与网址不进手动朗读和适配器，保留编号、算式、�
     assert.equal(clean('（叹气）*摸摸头* https://example.com'),'');
   }
 });
-test('语气提示转给适配器，显式 emotion 优先',async t=>{
+test('仅传好友显式指定的情绪，不再从括号动作猜测情绪',async t=>{
   const {ctx}=setup(),calls=[];
   t.mock.method(Providers,'speak',async(s,text,options)=>{calls.push([text,options.emotion]);return audio;});
-  for(const [text,emotion,want] of [[sample,'','温柔'],['（哽咽）好','','难过'],['*轻笑*好','','开心'],['（恼火）好','','生气'],['（一愣）好','','惊讶'],['（小声）好','happy','happy']]){
+  for(const [text,emotion,want] of [[sample,'',''],['（冷笑一声）好','',''],['（哽咽）好','',''],['*轻笑*好','',''],['（恼火）好','',''],['（一愣）好','',''],['（小声）好','happy','happy']]){
     await A.execute('send_voice',{text,emotion},ctx);
     assert.deepEqual(calls.at(-1),[text===sample?'看 好啦，别难过了。':'好',want]);
   }
@@ -54,24 +54,24 @@ test('千问 600 字边界在发请求前收口，其他模型仍为 1000',async
   }
   assert.equal(speak.mock.callCount(),2);
 });
-test('拒绝语音优先，忙碌时含旧情绪模式也由角色决定',async t=>{
+test('明确的语音调用不因对话中出现否定词、忙碌或旧情绪模式被改成文字',async t=>{
   const {s,r,ctx}=setup();
   t.mock.method(Providers,'speak',async()=>audio);
   const denied=['不要发语音','别发语音','先别发语音','别给我发语音','不方便听语音','开会别发语音','打字别发语音','只打字'];
-  for(const userText of denied)assert.equal((await A.execute('send_voice',{text:'好的'}, {...ctx,userText})).delivered,'text',userText);
+  for(const userText of denied)assert.equal((await A.execute('send_voice',{text:'好的'}, {...ctx,userText})).delivered,'voice',userText);
   assert.equal((await A.execute('send_voice',{text:'好'}, {...ctx,userText:'别不发语音'})).delivered,'voice');
   t.mock.method(R.get('schedule'),'currentState',()=>({phone:'glance',activity:'开会'}));
   assert.equal((await A.execute('send_voice',{text:'好'},ctx)).delivered,'voice');
   r.voiceMode='emotional';
-  for(const userText of denied)assert.equal((await sendVoice(s,r,{text:'抱抱',userText})).type,'text');
+  for(const userText of denied)assert.equal((await sendVoice(s,r,{text:'抱抱',userText})).type,'voice');
   assert.equal((await sendVoice(s,r,{text:'抱抱',userText:'在吗'})).type,'voice');
   for(const userText of ['发条语音','发一条语音','念给我听','读给我听','说给我听','语音回复']){
     assert.equal((await sendVoice(s,r,{text:'（轻声）下雨了。',userText}))?.type,'voice');
-    assert.equal(Providers.speak.mock.calls.at(-1).arguments[2].emotion,'温柔');
+    assert.equal(Providers.speak.mock.calls.at(-1).arguments[2].emotion,'');
   }
 });
 async function until(check){const start=Date.now();while(!check()){assert.ok(Date.now()-start<4000,'等待回复超时');await wait(5);}}
-function runtime(t,{hold=0,busy=false,tracked=false,cancelOnNewMessage=false}={}){
+function runtime(t,{hold=0,busy=false,tracked=false,cancelOnNewMessage=false,chooseVoice=true}={}){
   const {s,r}=setup(),config={id:'chat',capabilities:['text','tool_use'],maxContextTokens:128000};
   s.settings.ai.models.push({...config,kind:'chat',sourceId:'local',model:'fixture-chat'});s.settings.ai.assign.chat='chat';
   R.apply(s,'segments',{minSeconds:0,maxSeconds:0});
@@ -85,7 +85,7 @@ function runtime(t,{hold=0,busy=false,tracked=false,cancelOnNewMessage=false}={}
   const modelApi={resolve:()=>config,async call(state,req){
     await req.prepareMessages(config,req.messages);req.beforeRequest?.();
     const offered=req.tools.some(t=>t.function.name==='send_voice');offers.push(offered);
-    const message=offered&&offers.length===1?{content:hold?null:'先看看窗外。',tool_calls:['明天下雨。','记得带伞。'].map((text,i)=>({id:'v'+i,type:'function',function:{name:'send_voice',arguments:JSON.stringify({text})}}))}:{content:'知道啦。'};
+    const message=chooseVoice&&offered&&offers.length===1?{content:hold?null:'先看看窗外。',tool_calls:['明天下雨。','记得带伞。'].map((text,i)=>({id:'v'+i,type:'function',function:{name:'send_voice',arguments:JSON.stringify({text})}}))}:{content:'知道啦。'};
     return {message,model:config,modelId:'chat'};
   }};
   const app=require('../lib/engine/runtime.cjs').create({getState:()=>structuredClone(s),mutate:fn=>{
@@ -102,8 +102,8 @@ function runtime(t,{hold=0,busy=false,tracked=false,cancelOnNewMessage=false}={}
 test('忙碌时仍提供语音工具，由角色决定用不用',async t=>{
   const f=runtime(t,{busy:true});f.send('在吗');await f.done();assert.ok(f.offers.length&&f.offers.every(Boolean));
 });
-for(const [text,busy] of [['开会别发语音',false],['',false],['别发语音',true]])test('模型工具撤掉语音 '+(text||'本轮语音转写'),async t=>{
-  const f=runtime(t,{busy});f.send(text);await f.done();assert.deepEqual(f.offers,[false]);assert.equal(Providers.speak.mock.callCount(),0);
+for(const [text,busy] of [['开会别发语音',false],['',false],['别发语音',true]])test('提供语音工具，模型可以按要求只打字 '+(text||'本轮语音转写'),async t=>{
+  const f=runtime(t,{busy,chooseVoice:false});f.send(text);await f.done();assert.deepEqual(f.offers,[true]);assert.equal(f.sent.at(-1).content,'知道啦。');assert.equal(Providers.speak.mock.callCount(),0);
 });
 test('独立文字与两条语音直接送达，成功后不再向模型索要确认',async t=>{
   const f=runtime(t,{busy:true});f.send('发条语音');await f.done();
@@ -112,7 +112,7 @@ test('独立文字与两条语音直接送达，成功后不再向模型索要�
   for(const m of f.sent.slice(1))assert.equal(m.meta.voiceUnread,true);
 });
 for(const hold of [1,2])for(const cancel of [false,true])test('合成第'+hold+'条语音期间'+(cancel?'取消':'插话')+'不补发',async t=>{
-  const f=runtime(t,{hold,tracked:true}),id=f.send('发条语音');
+  const f=runtime(t,{hold,tracked:true,cancelOnNewMessage:true}),id=f.send('发条语音');
   try{
     await until(()=>Providers.speak.mock.callCount()===hold);
     assert.equal(f.sent.length,hold-1);
@@ -123,11 +123,11 @@ for(const hold of [1,2])for(const cancel of [false,true])test('合成第'+hold+'
   if(!cancel)assert.equal(f.sent.at(-1).content,'知道啦。');
 });
 
-for(const interrupt of [true,false])test('合成时普通插话尊重用户的重新组织回复设置 '+interrupt,async t=>{
+for(const followUp of ['还在吗','先别发语音'])for(const interrupt of [true,false])test('合成时插话遵守重新组织回复设置 '+followUp+' '+interrupt,async t=>{
   const f=runtime(t,{hold:1,cancelOnNewMessage:interrupt});f.send('到哪儿了');
   try{
     await until(()=>Providers.speak.mock.callCount()===1);
-    f.send('还在吗');
+    f.send(followUp);
   }finally{f.release();}
   await f.done();
   assert.equal(f.sent.filter(m=>m.type==='voice').length,interrupt?0:2);
@@ -155,10 +155,14 @@ test('本地 HTTP 检查完整工具到 MiniMax 的语气、气口与停顿报�
     s.settings.ai.models[0].model='speech-'+version+'-hd';
     const result=await A.execute('send_voice',{text:sample+'(breath)我在<#0.45#>这里。'},{...ctx,demoModel:true});
     assert.equal(result.delivered,'voice');
-    assert.equal(bodies.at(-1).voice_setting.emotion,'calm');
+    assert.equal(bodies.at(-1).voice_setting.emotion,undefined);
     assert.equal(bodies.at(-1).text,'看 好啦，别难过了。'+(version==='2.8'?'(breath)我在<#0.45#>这里。':'我在这里。'));
     assert.equal(s.messages.at(-1).meta.voiceUnread,true);
     assert.doesNotMatch(s.messages.at(-1).meta.transcript,/breath|<#|摸摸头|小声/);
+    const withEmotion=await A.execute('send_voice',{text:sample+'(breath)我在<#0.45#>这里。',emotion:'温柔'},{...ctx,demoModel:true});
+    assert.equal(withEmotion.delivered,'voice');
+    assert.equal(bodies.at(-1).voice_setting.emotion,'calm');
+    assert.doesNotMatch(s.messages.at(-1).meta.transcript,/温柔|breath|<#|摸摸头|小声/);
   }
 });
 test('旧情绪模式不替角色按日程决定，空稿不发',async t=>{
@@ -193,10 +197,10 @@ test('未听标记仅随原消息保存，删除或清空后无残留',async t=>
 
 const refusals=['别念给我听','不要念给我听','不用读给我听','先别读出来','别读出来','别念','不用读','先别给我念','不用再读给我听'];
 for(const busy of [false,true]){
-  test('拒读时隐藏工具，拒绝优先于忙碌例外 busy='+busy,async t=>{
-    const f=runtime(t,{busy});
+  test('拒读不改变可用工具，模型自行发文字 busy='+busy,async t=>{
+    const f=runtime(t,{busy,chooseVoice:false});
     for(const text of refusals){
-      f.send(text);await f.done();assert.equal(f.offers.at(-1),false,text);
+      f.send(text);await f.done();assert.equal(f.offers.at(-1),true,text);
     }
     assert.equal(Providers.speak.mock.callCount(),0);
     assert.ok(f.sent.every(m=>m.type==='text'));
@@ -204,16 +208,17 @@ for(const busy of [false,true]){
       f.send(text);await f.done();assert.equal(f.offers.at(-1),true,text);
     }
   });
-  test('拒读时工具执行与情绪模式均不合成 busy='+busy,async t=>{
+  test('引用拒读原话后改口，工具执行与情绪模式均保留语音 busy='+busy,async t=>{
     const {s,r,ctx}=setup(),speak=t.mock.method(Providers,'speak',async()=>audio);
     t.mock.method(R.get('schedule'),'currentState',()=>busy?{activity:'开会',phone:'glance'}:null);
-    for(const userText of [...refusals,'念给我听？算了，别读出来']){
+    for(const previous of refusals){
+      const userText=`刚才说“${previous}”，现在方便了，念给我听吧。`;
       r.voiceMode='only_tool';
-      assert.equal((await A.execute('send_voice',{text:'抱抱你'}, {...ctx,userText})).delivered,'text',userText);
+      assert.equal((await A.execute('send_voice',{text:'抱抱你'}, {...ctx,userText})).delivered,'voice',userText);
       r.voiceMode='emotional';
-      assert.equal((await sendVoice(s,r,{userText,text:'抱抱你'})).type,'text',userText);
+      assert.equal((await sendVoice(s,r,{userText,text:'抱抱你'})).type,'voice',userText);
     }
-    assert.equal(speak.mock.callCount(),0);
+    assert.equal(speak.mock.callCount(),refusals.length*2);
     for(const userText of ['念给我听','读给我听','发条语音']){
       r.voiceMode='only_tool';
       assert.equal((await A.execute('send_voice',{text:'好'}, {...ctx,userText})).delivered,'voice');
@@ -223,7 +228,7 @@ for(const busy of [false,true]){
   });
 }
 test('数字间的乘号不与星号动作混淆',()=>{
-  assert.equal(Voice.cueEmotion('2*3=6，*低头笑*好'),'开心');
+  assert.equal(Voice.prepareSpeech('2*3=6，*低头笑*好').displayText,'2*3=6，好');
   for(const clean of [Voice.cleanSpeechText,Voice.synthesisText]){
     assert.equal(clean('2*3=6，*低头笑*和**重点**'),'2*3=6，和重点');
     assert.equal(clean('2*3*4=24，*摸摸头*好'),'2*3*4=24，好');

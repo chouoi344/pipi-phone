@@ -347,7 +347,7 @@ for(const whole of [false,true])for(const format of ['json','tar'])test((whole?'
   if(whole){
     const command='忘掉'+content.replaceAll('。','');
     const target=f.live.mutate(st=>S.message(st,st.roles[0],'user',command,'text',{status:'pending'})).value;
-    const outcome=R.get('memory').forgetFromChat(f.live.getState(),{...f.live,roleId,dataDir:f.dir,kind:'chat',targetId:target.id});
+    const outcome=await R.executeTool('forget_memory',{keyword:content},{...f.live,roleId,dataDir:f.dir,kind:'chat',targetId:target.id});
     assert.equal(outcome.forgotten,true);
     const hidden=Memory.exportBackup(f.dir,f.live.getState()).cards.find(row=>row.id==='hidden-0');
     assert.equal(hidden.vector_json,'');assert.equal(hidden.vector_key,'');
@@ -397,7 +397,9 @@ for(const whole of [false,true])for(const format of ['json','tar'])test((whole?'
   assert.ok(extraction.length);clean([requests,recall.cards,result,extraction,chats]);
   if(whole){
     assert.doesNotMatch(JSON.stringify([requests,recall.cards,result,extraction,chats]),/白鸽八号/);
-    assert.ok(requests.filter(q=>q.url.endsWith('/rerank')).length>=2);
+    assert.doesNotMatch(JSON.stringify(requests),/（已遗忘）/);
+    // 第 7 站：纯被遗忘查询剥离占位符后不再浪费远端 embedding/rerank，且不向远端发送“（已遗忘）”
+    assert.equal(requests.filter(q=>q.url.endsWith('/rerank')).length,1);
     const redact=policy.forgottenRedactor(state,roleId,f.dir);
     assert.equal(require('../lib/engine/summary-history.cjs').cleanSummary(content,redact),'');
     for(const text of [content,content.replaceAll('。',''),content.replace('。','。 \n')]){

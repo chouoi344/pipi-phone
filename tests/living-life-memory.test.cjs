@@ -350,10 +350,12 @@ test('outreach (主动信息): 1h hold expiry, 5 triggers, night sleep lock, and
   R.apply(s,'outreach',{enabled:true,quietStart:'01:00',quietEnd:'07:00',holdMinutes:60});
   const mutate=fn=>({value:fn(s),state:s});
 
-  // User says "等我忙完找你"
+  // User says "等我忙完找你" -> AI invokes pause_outreach
   const start=Date.UTC(2026,10,16,11,0,0);
   S.message(s,r,'user','先去开会了，等我忙完找你','text',{status:'pending',createdAt:start});
   await Outreach.hooks.afterReceive({getState:()=>s,mutate,roleId:r.id,now:start});
+  assert.equal(s.engine.data.outreach.holds[r.id],undefined);
+  await R.executeTool('pause_outreach',{reason:'先去开会了，等我忙完找你'},{getState:()=>s,mutate,roleId:r.id,now:()=>start,liveChat:true});
   const hold=s.engine.data.outreach.holds[r.id];
   assert.ok(hold);
   const created=hold.createdAt;
@@ -517,10 +519,11 @@ test('schedule keeps distinct scenes, jobs fulfill exact promises and outreach f
   assert.equal(workSlots[0].scene,'公司');
   assert.equal(workSlots[1].scene,'书房');
 
-  // 2. Hold auto-clears when user resumes normal conversation in a later turn
+  // 2. Hold set by pause_outreach auto-clears when user resumes normal conversation in a later turn
   const nowMs=Date.UTC(2026,10,16,12,0,0);
   S.message(s,r,'user','等我一小时后再聊','text',{status:'pending',createdAt:nowMs-120*60000});
   await Outreach.hooks.afterReceive({getState:()=>s,mutate,roleId:r.id,now:nowMs-120*60000});
+  await R.executeTool('pause_outreach',{minutes:60,reason:'等我一小时后再聊'},{getState:()=>s,mutate,roleId:r.id,now:()=>nowMs-120*60000,liveChat:true});
   assert.ok(s.engine.data.outreach.holds[r.id]);
   s.messages.at(-1).status='sent';
   S.message(s,r,'user','今天晚饭吃了牛肉面','text',{status:'pending',createdAt:nowMs-90*60000});

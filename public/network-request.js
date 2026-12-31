@@ -108,14 +108,20 @@
   // SSE frames directly so a throttled stream can wait without reconnect loops.
   function openStream(path){
     const control=new AbortController(),events=new EventTarget();
+    let closed=false,timedOut=false,connectTimer=null;
+    const clearConnect=()=>{if(connectTimer!==null){clearTimeout(connectTimer);connectTimer=null;}};
     events.readyState=0;
-    events.close=()=>{events.readyState=2;control.abort();};
+    events.close=()=>{closed=true;clearConnect();events.readyState=2;control.abort();};
     const emit=(type,data)=>events.dispatchEvent(new MessageEvent(type,{data}));
+    connectTimer=setTimeout(()=>{connectTimer=null;if(!closed){timedOut=true;control.abort();}},10000);
     (async()=>{
       const response=await fetch(path,{signal:control.signal,credentials:'same-origin',cache:'no-store',headers:{Accept:'text/event-stream'}});
+      clearConnect();
       if(control.signal.aborted)return;
       if(!response.ok||!response.headers.get('Content-Type')?.startsWith('text/event-stream')){
+        events.status=response.status;
         if(response.status===429)events.retryAfter=Number(response.headers.get('Retry-After'))||1;
+        response.body?.cancel?.().catch(()=>{});
         throw Error('实时连接不可用');
       }
       const reader=response.body.getReader(),decoder=new TextDecoder();
@@ -139,7 +145,8 @@
         }
       }finally{reader.releaseLock();}
     })().finally(()=>{
-      if(!control.signal.aborted){events.close();emit('error');}
+      clearConnect();
+      if(!closed&&(timedOut||!control.signal.aborted)){events.close();emit('error');}
     }).catch(()=>{});
     return events;
   }

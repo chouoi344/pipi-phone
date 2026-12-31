@@ -8,7 +8,7 @@ const {createApp}=require('../server.cjs');
 const S=require('../lib/state.cjs'),R=require('../lib/engine/registry.cjs');
 const MS=require('../lib/engine/memory-store.cjs'),Models=require('../lib/engine/models.cjs');
 
-async function fixture(t,{embedding=false}={}){
+async function fixture(t,{embedding=false,beforeClose}={}){
   const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'audit59-memory-')),s=S.initial();
   S.apply(s,'role.save',{name:'记忆测试',outreachEnabled:false,momentsAutoEnabled:false});
   const roleId=s.roles[0].id;
@@ -16,6 +16,7 @@ async function fixture(t,{embedding=false}={}){
   if(embedding)s.settings.ai.assign.embedding='test-only';
   const app=createApp({dataDir,host:'127.0.0.1',port:0,initialState:()=>s,mediaTimers:false,providerUrlAllowlist:[]});
   t.after(async()=>{
+    await beforeClose?.();
     await app.close();
     assert.equal(path.dirname(dataDir),path.resolve(os.tmpdir()));
     assert.match(path.basename(dataDir),/^audit59-memory-\w{6}$/);
@@ -169,9 +170,9 @@ for(const endpoint of ['engine','action']){
 
 const browserOptions={skip:!process.env.PIPI_PLAYWRIGHT_MODULE,timeout:60000};
 async function browserFixture(t,width=390){
-  const f=await fixture(t),{chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE);
-  const browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
-  t.after(()=>browser.close());
+  let browser;
+  const f=await fixture(t,{beforeClose:()=>browser?.close()}),{chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE);
+  browser=await chromium.launch({headless:true,executablePath:process.env.PIPI_BROWSER_EXECUTABLE});
   const context=await browser.newContext({viewport:{width,height:844},isMobile:width<600,hasTouch:width<600,
     reducedMotion:'reduce',serviceWorkers:'block'});
   const at=f.cookie.indexOf('=');
@@ -210,6 +211,257 @@ test('04、20 桌面预览原位提示超限，重新选择后只导入勾选的
   await page.locator('#lm-import-exec-form [type=submit]').click();
   await page.locator('#lm-import-exec-form').waitFor({state:'detached'});
   await checkExport(['第二组']);
+});
+
+test('更换记忆文件时取消保留选择，解析失败立即撤销旧预览，重选成功只写入新文件',browserOptions,async t=>{
+  const {page,roleId,checkExport,transfer}=await browserFixture(t,320);
+  await transfer('execute',JSON.stringify(['原有记忆']));
+  await page.evaluate(id=>Pipi.showView('memories',id),roleId);
+  await page.locator('#view [data-mem-tab=migrate]').click();
+  const file=page.locator('#view #lm-import-file'),form=page.locator('#lm-import-exec-form');
+  const error=page.locator('#view .lm-import-error[role=alert]');
+  const chooseA=async()=>{
+    await file.setInputFiles({...jsonFile(['错误时不应导入的 A']),name:'A.json'});
+    await form.waitFor();
+  };
+  await chooseA();
+  await file.setInputFiles([]);
+  assert.equal(await form.count(),1);
+  assert.equal(await page.getByText(/已解析文件.*A\.json/).count(),1);
+  await file.setInputFiles({name:'B.json',mimeType:'application/json',buffer:Buffer.from('{broken')});
+  await error.waitFor();
+  assert.equal(await form.count(),0);
+  assert.equal(await page.getByText(/已解析文件.*A\.json/).count(),0);
+  await screenshot(page,'replacement-invalid');
+  await chooseA();
+  await file.evaluate(input=>{
+    const f=new File(['x'],'oversize.json');
+    Object.defineProperty(f,'size',{value:128*1024*1024+1});
+    Object.defineProperty(input,'files',{configurable:true,value:[f]});
+    input.dispatchEvent(new Event('change',{bubbles:true}));
+    delete input.files;
+  });
+  await error.waitFor();
+  assert.match(await error.innerText(),/128 MB/);
+  assert.equal(await form.count(),0);
+  await checkExport(['原有记忆']);
+  await file.setInputFiles({...jsonFile(['只有 C 应该新增']),name:'C.json'});
+  await form.waitFor();
+  await form.locator('[type=submit]').click();
+  await form.waitFor({state:'detached'});
+  await checkExport(['原有记忆','只有 C 应该新增']);
+});
+
+test('文件选择器还打开时发生同步，取消保留原文件，选择损坏文件撤销原预览',browserOptions,async t=>{
+  const {page,request,roleId,checkExport}=await browserFixture(t);
+  await page.evaluate(id=>Pipi.showView('memories',id),roleId);
+  await page.locator('#view [data-mem-tab=migrate]').click();
+  const form=page.locator('#view #lm-import-exec-form');
+  const pick=page.locator('#view [data-engine-action=lm-pick-import]');
+  const choose=async(pinned,file)=>{
+    const opening=page.waitForEvent('filechooser');
+    await pick.click();
+    const chooser=await opening;
+    const rev=await page.evaluate(()=>Pipi.getState().revision);
+    await request('/api/action',{type:'conversation.pin',payload:{roleId,pinned}});
+    await page.waitForFunction(old=>Pipi.getState().revision>old,rev);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    await chooser.setFiles(file);
+  };
+  await page.locator('#view #lm-import-file').setInputFiles({...jsonFile(collisions.slice(0,2)),name:'A.json'});
+  await form.waitFor();
+  await form.locator('[name=importScope]').first().uncheck();
+  await choose(true,[]);
+  assert.equal(await page.getByText(/已解析文件.*A\.json/).count(),1);
+  assert.deepEqual(await form.locator('[name=importScope]').evaluateAll(inputs=>inputs.map(x=>x.checked)),[false,true]);
+  await choose(false,{name:'B.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
+  await page.locator('#view .lm-import-error[role=alert]').waitFor();
+  assert.equal(await form.count(),0);
+  await checkExport([]);
+  await screenshot(page,'while-picker-open');
+  await choose(true,{...jsonFile(['只导入最后所选文件']),name:'C.json'});
+  await form.locator('[type=submit]').click();
+  await form.waitFor({state:'detached'});
+  await checkExport(['只导入最后所选文件']);
+});
+
+test('切换好友后迟到的旧文件预览不能替换新好友的记忆，也不串写原好友',browserOptions,async t=>{
+  const {page,roleId,request,checkExport}=await browserFixture(t);
+  const other=await page.evaluate(async()=>{
+    await Pipi.act('role.save',{name:'另一位记忆好友',outreachEnabled:false,momentsAutoEnabled:false});
+    return Pipi.getState().roles.find(row=>row.name==='另一位记忆好友').id;
+  });
+  const show=async id=>{
+    await page.evaluate(value=>Pipi.showView('memories',value),id);
+    await page.locator('#view [data-mem-tab=migrate]').click();
+  };
+  await show(roleId);
+  let release,started;
+  const pause=new Promise(resolve=>{release=resolve;}),waiting=new Promise(resolve=>{started=resolve;});
+  await page.route('**/api/engine/memory/import?mode=preview*',async route=>{
+    const response=await route.fetch();
+    started();await pause;
+    await route.fulfill({response});
+  },{times:1});
+  const file=page.locator('#lm-import-file'),form=page.locator('#lm-import-exec-form');
+  try{
+    await file.setInputFiles({...jsonFile(['好友甲的旧预览']),name:'first.json'});
+    await waiting;
+    await show(other);
+    await file.setInputFiles({...jsonFile(['只导入好友乙']),name:'second.json'});
+    await form.waitFor();
+  }finally{release();}
+  await page.waitForResponse(r=>r.url().includes('/api/engine/memory/import?mode=preview'));
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.getByText(/已解析文件.*second\.json/).count(),1);
+  await form.locator('[type=submit]').click();
+  await form.waitFor({state:'detached'});
+  await checkExport([]);
+  const exported=await request('/api/engine/memory/export?roleId='+other);
+  assert.deepEqual(exported.memories.map(m=>m.content),['只导入好友乙']);
+});
+
+test('同步重绘不丢失导入预览、归档选项和分组，写入中不能重复点',browserOptions,async t=>{
+  const {page,request,roleId,checkExport}=await browserFixture(t);
+  await page.evaluate(id=>Pipi.showView('memories',id),roleId);
+  await page.locator('#view [data-mem-tab=migrate]').click();
+  const file=page.locator('#view #lm-import-file'),form=page.locator('#view #lm-import-exec-form');
+  const rows=form.locator('[name=importScope]'),archived=form.locator('[name=includeArchived]');
+  const button=page.locator('#view [data-engine-action=lm-pick-import]'),submit=form.locator('[type=submit]');
+  // Let the server trigger the same unsolicited redraw as another logged-in client.
+  async function sync(pinned){
+    const rev=await page.evaluate(()=>Pipi.getState().revision);
+    await request('/api/action',{type:'conversation.pin',payload:{roleId,pinned}});
+    await page.waitForFunction(old=>Pipi.getState().revision>old,rev);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  }
+  let writes=0;
+  async function hold(mode,work){
+    let release,started;
+    const paused=new Promise(resolve=>{release=resolve;}),ready=new Promise(resolve=>{started=resolve;});
+    await page.route('**/api/engine/memory/import?mode='+mode+'*',async route=>{
+      const res=await route.fetch();started();await paused;await route.fulfill({response:res});
+    },{times:1});
+    try{await work(ready);}finally{release();}
+  }
+  page.on('request',req=>{if(req.url().includes('/api/engine/memory/import?mode=execute'))writes++;});
+  await hold('preview',async ready=>{
+    await file.setInputFiles(jsonFile(collisions.slice(0,2)));await ready;
+    await sync(true);
+    assert.equal(await button.isDisabled(),true);
+    assert.equal(await form.count(),0);
+  });
+  await form.waitFor();
+  await rows.first().uncheck();await archived.check();
+  await page.locator('#view .section-title').last().click();
+  await sync(false);
+  const selection=()=>form.locator('input').evaluateAll(items=>items.map(item=>item.checked));
+  assert.deepEqual(await selection(),[false,true,true]);
+  await hold('execute',async ready=>{
+    await submit.click();await ready;
+    await sync(true);
+    assert.deepEqual(await selection(),[false,true,true]);
+    assert.equal(await submit.isDisabled(),true);
+    assert.equal(await button.isDisabled(),true);
+    assert.equal(await rows.first().isDisabled(),true);
+    await form.evaluate(el=>el.requestSubmit());
+    await screenshot(page,'memory-writing');
+  });
+  await form.waitFor({state:'detached'});
+  assert.equal(writes,1);
+  await checkExport(['第二组']);
+});
+
+test('损坏记忆文件报错前后页面重绘都不会恢复旧文件或吞掉提示',browserOptions,async t=>{
+  const {page,roleId,checkExport}=await browserFixture(t,320);
+  await page.evaluate(id=>Pipi.showView('memories',id),roleId);
+  await page.locator('#view [data-mem-tab=migrate]').click();
+  const file=page.locator('#view #lm-import-file'),form=page.locator('#lm-import-exec-form');
+  const alert=page.locator('#view .lm-import-error[role=alert]');
+  await file.setInputFiles(jsonFile(['旧文件']));await form.waitFor();
+  await page.route('**/api/engine/memory/import?mode=preview*',async route=>{
+    const response=await route.fetch();
+    await page.evaluate(()=>Pipi.refresh());
+    await route.fulfill({response});
+  },{times:1});
+  await file.setInputFiles({name:'new.json',mimeType:'application/json',buffer:Buffer.from('{bad')});
+  await alert.waitFor();const message=await alert.innerText();
+  await page.evaluate(()=>Pipi.refresh());
+  assert.equal(await form.count(),0);
+  assert.ok(message);assert.equal(await alert.innerText(),message);
+  await checkExport([]);
+});
+
+test('从好友配置导入时失败可重试，勾选范围和已有记忆保持不变',browserOptions,async t=>{
+  const {page,roleId,checkExport,transfer}=await browserFixture(t);
+  await transfer('execute',JSON.stringify(['已有记忆']));
+  const view=page.locator('#view');
+  await view.locator('[data-open-chat="'+roleId+'"]').click();
+  await view.locator('[data-action=chat-details]').click();
+  await view.locator('[data-action=open-role-config]').click();
+  await view.locator('[data-life-field=name]').waitFor();
+  await view.locator('[data-life-category=memory]').click();
+  await view.locator('[data-lm-manage]').click();
+  await page.getByText('导入与备份',{exact:true}).last().click();
+  const file=view.locator('#lm-import-file'),form=view.locator('#lm-import-exec-form');
+  await file.setInputFiles(jsonFile(collisions.slice(0,2)));
+  await form.locator('[name=importScope]').first().uncheck();
+  const submit=form.locator('[type=submit]');
+  const requests=[];
+  await page.route('**/api/engine/memory/import?mode=execute*',route=>{
+    requests.push(route.request().postDataBuffer().toString().split('\n')[0]);
+    return requests.length===1?route.fulfill({status:400,json:{error:'隔离测试，未写入'}}):route.continue();
+  });
+  await submit.click();
+  await page.locator('#toast').filter({hasText:'隔离测试，未写入'}).waitFor();
+  await checkExport(['已有记忆']);
+  await page.evaluate(()=>Pipi.refresh());
+  assert.equal(await form.locator('[name=importScope]').first().isChecked(),false);
+  assert.equal(await form.locator('[name=importScope]').last().isChecked(),true);
+  assert.equal(await submit.isEnabled(),true);
+  await screenshot(page,'memory-retry');
+  await submit.click();
+  await view.locator('[data-life-panel="memory"] #lm-search-input').waitFor();
+  await view.getByText('第二组',{exact:true}).first().waitFor();
+  assert.deepEqual(requests,['01','01']);
+  await checkExport(['已有记忆','第二组']);
+});
+
+test('甲的写入回执晚到时保留乙的文件和选择，各自只写入所选记忆',browserOptions,async t=>{
+  const {page,roleId,checkExport,request}=await browserFixture(t);
+  const other=await page.evaluate(async()=>{
+    await Pipi.act('role.save',{name:'乙好友',outreachEnabled:false,momentsAutoEnabled:false});
+    return Pipi.getState().roles.find(row=>row.name==='乙好友').id;
+  });
+  const form=page.locator('#view #lm-import-exec-form'),file=page.locator('#view #lm-import-file');
+  const select=async(id,filename,rows)=>{
+    await page.evaluate(id=>Pipi.showView('memories',id),id);
+    await page.locator('#view [data-mem-tab=migrate]').click();
+    await file.setInputFiles({...jsonFile(rows),name:filename});
+    await form.waitFor();
+  };
+  await select(roleId,'a.json',['甲的记忆']);
+  let release,started;
+  const pending=new Promise(resolve=>{release=resolve;}),ready=new Promise(resolve=>{started=resolve;});
+  await page.route('**/api/engine/memory/import?mode=execute*',async route=>{
+    const response=await route.fetch();started();await pending;await route.fulfill({response});
+  },{times:1});
+  const received=page.waitForResponse(r=>r.url().includes('/api/engine/memory/import?mode=execute'));
+  try{
+    await form.locator('[type=submit]').click();
+    await ready;
+    await select(other,'b.json',collisions.slice(0,2));
+    await form.locator('[name=importScope]').first().uncheck();
+  }finally{release();}
+  await (await received).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.evaluate(()=>Pipi.refresh());
+  assert.equal(await page.locator('#view').getByText(/已解析文件.*b\.json/).count(),1);
+  assert.equal(await form.locator('[name=importScope]').first().isChecked(),false);
+  await form.locator('[type=submit]').click();await form.waitFor({state:'detached'});
+  await checkExport(['甲的记忆']);
+  const exported=await request('/api/engine/memory/export?roleId='+other);
+  assert.deepEqual(exported.memories.map(row=>row.content),['第二组']);
 });
 
 test('06 浏览器全选和大量部分勾选均能写入，导出逐条一致',browserOptions,async t=>{

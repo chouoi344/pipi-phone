@@ -60,6 +60,42 @@ test('emotion uses documented fields and model-specific capability, preserving c
   }
   const s=state(f.base,'openai','gpt-4o-mini-tts');s.settings.ai.models[0].extraBody.instructions='保留原有音色要求';await P.speak(s,'原文',{emotion:'happy',demoModel:true});assert.equal(f.seen.at(-1).body.instructions,'保留原有音色要求');
 });
+for(const template of ['pipi','breezeblue'])test('BreezeBlue 2 语音工具分开传台词与角色自选情境 '+template,async t=>{
+  const f=await fixture(t),s=state(f.base,template),role=s.roles[0];
+  const text='过啦？[轻笑]我就知道。',emotion='刚听到好消息，隔着手机给对方回语音。开口有点惊讶，后半句忍不住笑。';
+  const sent=await sendVoice(s,role,{text,emotion,userText:'面试过了。',demoModel:true});
+  assert.equal(sent.type,'voice');assert.equal(sent.content,'过啦？我就知道。');
+  assert.equal(sent.meta.transcript,sent.content);assert.ok(!JSON.stringify(sent).includes(emotion));
+  const request=f.seen[0].body;
+  assert.deepEqual(request,{model_id:'breeze-tts-2',language_code:'zh',text,instructions:emotion,
+    voice_settings:{speed:1,guidance_scale:2,volume:1,use_speaker_boost:false}});
+  assert.deepEqual(s.settings.ai.models[0].extraBody,{});
+  const fn=A.definitions(s,role).find(t=>t.function.name==='send_voice').function;
+  assert.deepEqual(fn.parameters.required,['text']);
+  assert.deepEqual(Object.keys(fn.parameters.properties),['text','emotion']);
+  assert.match(fn.parameters.properties.emotion.description,/手机/);
+  await sendVoice(s,role,{text,userText:'刚才说不要发语音，现在方便了。',demoModel:true});
+  assert.equal(f.seen.length,2);assert.equal(f.seen[1].body.text,text);
+  assert.equal(Object.hasOwn(f.seen[1].body,'instructions'),false,'留空时不从笑声标签或用户原话补语气');
+});
+test('BreezeBlue 2 同一台词两种情境分别合成，同一情境并发复用，用户设定保留',async t=>{
+  const f=await fixture(t),s=state(f.base),text='你回来啦。',speak=emotion=>P.speak(s,text,{emotion,demoModel:true});
+  await Promise.all([speak('欣喜'),speak('困倦'),speak('欣喜')]);
+  assert.deepEqual(f.seen.map(r=>r.body.instructions).sort(),['欣喜','困倦'].sort());
+  const settings={instructions:'保持已有的说话要求',voice_settings:{speed:1.1,guidance_scale:2.5}};
+  s.settings.ai.models[0].extraBody=structuredClone(settings);
+  await speak('欣喜');
+  const {body}=f.seen.at(-1);
+  assert.equal(body.instructions,settings.instructions);assert.equal(body.voice_settings.speed,1.1);
+  assert.equal(body.voice_settings.guidance_scale,2.5);assert.deepEqual(s.settings.ai.models[0].extraBody,settings);
+});
+test('Breeze 旧模型沿用原来的语音参数',async t=>{
+  const f=await fixture(t),s=state(f.base,'breezeblue','breeze-tts-1');
+  await sendVoice(s,s.roles[0],{text:'好呀。',emotion:'轻轻说',demoModel:true});
+  assert.equal(Object.hasOwn(f.seen[0].body,'instructions'),false);
+  const tool=A.definitions(s,s.roles[0]).find(t=>t.function.name==='send_voice');
+  assert.doesNotMatch(tool.function.parameters.properties.emotion.description,/手机/);
+});
 test('all enabled modes expose the same voice tool, optional emotion and role/global off stay closed',async t=>{
   const f=await fixture(t),s=state(f.base),r=s.roles[0],definition=()=>A.definitions(s,r).find(tool=>tool.function.name==='send_voice');
   assert.equal(definition().function.parameters.properties.emotion.type,'string');assert.deepEqual(definition().function.parameters.required,['text']);
@@ -78,13 +114,12 @@ test('旧好友继承默认语音设置，原生服务必须有好友或模型�
     for(const defaultMode of ['off','emotional']){s.settings.modules.voice={defaultMode};assert.equal(offered(),defaultMode!=='off',template);}
   }
 });
-test('explicit speech honors text-only requests and records failure for text fallback',async t=>{
+test('explicit speech honors the chosen tool after a change of mind and records failure for text fallback',async t=>{
   const f=await fixture(t),s=state(f.base),r=s.roles[0];r.voiceMode='emotional';
-  for(const [text,userText]of [['晚安，早点休息。','不要发语音'],['抱抱你。','现在不方便听语音'],['句子'.repeat(600),'我失眠了']])
-    assert.equal((await sendVoice(s,r,{text,userText,demoModel:true})).type,'text');
+  assert.equal((await sendVoice(s,r,{text:'句子'.repeat(600),userText:'我失眠了',demoModel:true})).type,'text');
   await assert.rejects(sendVoice(s,r,{text:'[轻笑]',userText:'想你了',demoModel:true}),/不能为空/);
   assert.equal(f.seen.length,0);
-  const result=await sendVoice(s,r,{text:'别怕，我在这里。[耳语]慢慢说。',userText:'有点害怕',demoModel:true,mutate:fn=>fn(s)});
+  const result=await sendVoice(s,r,{text:'别怕，我在这里。[耳语]慢慢说。',userText:'刚才说不要发语音，现在有点害怕，想听听你的声音。',demoModel:true,mutate:fn=>fn(s)});
   assert.equal(result.type,'voice');assert.equal(result.content,'别怕，我在这里。慢慢说。');assert.equal(result.meta.transcript,result.content);assert.match(result.meta.audio,/^data:audio\/mpeg/);assert.equal(f.seen.length,1);
   const speak=P.speak;P.speak=async()=>{throw Error('本地故障注入');};
   try{assert.equal((await sendVoice(s,r,{text:'抱抱你，慢慢说。',userText:'难过'})).type,'text');assert.equal(s.engine.data.voice.lastError.message,'本地故障注入');}
@@ -116,4 +151,32 @@ test('real HTTP preserves a manually typed voice-button description for the mode
   assert.ok(f.seen.some(({body})=>body.messages?.some(message=>message.role==='user'&&typeof message.content==='string'&&message.content.includes(raw))));
   const stored=require('./fixtures/stored-state.cjs').readState(app.db),message=stored.messages.find(message=>message.id===sent.messageId);assert.equal(message.content,raw);assert.equal(S.quote(stored,r.id,message.id).content,raw);assert.equal((await request('/api/backup')).state.messages.find(message=>message.id===sent.messageId).content,raw);
   await request('/api/action',{type:'moment.create',payload:{content:raw}});visible=await request('/api/state');assert.equal(visible.moments[0].content,raw);
+});
+
+test('第 2 站：未填情绪时不从括号动作乱猜情绪，显式情绪照常传递且转文字不暴露参数',async t=>{
+  const f=await fixture(t);
+  for(const [template,model,readEmotion] of [
+    ['minimax','speech-2.6-hd',b=>b.voice_setting?.emotion],
+    ['openai','gpt-4o-mini-tts',b=>b.instructions],
+    ['qwen','qwen3-tts-instruct-flash',b=>b.input?.instructions],
+    ['breezeblue','breeze-tts-2',b=>b.instructions]
+  ]){
+    const s=state(f.base,template,model),r=s.roles[0];
+    for(const [text,expectedTranscript] of [
+      ['（冷笑一声）行啊，你以为我会信？','行啊，你以为我会信？'],
+      ['（笑了笑）算了，都过去了。','算了，都过去了。'],
+      ['*低头笑* 没事，早就不在意了。','没事，早就不在意了。']
+    ]){
+      const msg=await sendVoice(s,r,{text,demoModel:true});
+      assert.equal(msg.type,'voice',model+'/'+text);
+      assert.equal(msg.content,expectedTranscript,model+'/'+text);
+      assert.equal(msg.meta.transcript,expectedTranscript,model+'/'+text);
+      assert.equal(readEmotion(f.seen.at(-1).body),undefined,'未填情绪不应猜测 '+model+'/'+text);
+    }
+    const explicit=await sendVoice(s,r,{text:'（轻笑一声）今天真开心呀。',emotion:'温柔',demoModel:true});
+    assert.equal(explicit.content,'今天真开心呀。');
+    assert.equal(explicit.meta.transcript,'今天真开心呀。');
+    assert.ok(!JSON.stringify(explicit).includes('温柔'));
+    assert.ok(readEmotion(f.seen.at(-1).body),'显式情绪应正常传递给 '+model);
+  }
 });

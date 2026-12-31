@@ -40,6 +40,9 @@ const bubbles=s=>s.messages.filter(m=>m.sender==='assistant').map(m=>m.content);
 
 for(const [name,reply] of Object.entries({
   '非流式独立思考字段':json(200,{choices:[{message:{reasoning_content:EN,content:'早啊'},finish_reason:'stop'}]}),
+  '独立思考文本不等于整条标记':json(200,{choices:[{message:{thought:'演示用占位',content:'早啊'},finish_reason:'stop'}]}),
+  '非流式只有签名也要保留正文':json(200,{choices:[{message:{extra_content:{google:{thought_signature:'SIG'}},content:'早啊'},finish_reason:'stop'}]}),
+  '整帧标记下的多个文本块':sse(delta({extra_content:flag,content:[{type:'text',text:'演示占位一'},{type:'text',text:'演示占位二'}]}),delta({content:'早啊'}),delta({},'stop')),
   '非流式正文中夹有草稿':json(200,{choices:[{message:{content:'<think>'+EN+'</think>早啊'},finish_reason:'stop'}]}),
   'Gemini 旁注标记':sse(delta({role:'assistant',content:EN,extra_content:flag}),delta({content:'早啊'}),delta({},'stop')),
   '布尔标记':sse(delta({content:EN,thought:true}),delta({content:'早啊'}),delta({},'stop')),
@@ -63,6 +66,38 @@ test('A7 双语普通段落和空行没有明确分界时，保留原文',async 
   assert.equal(f.hits(),1);
 });
 
+test('非流式整条被标为思考时不发气泡、不写入记录、不再次调用',async t=>{
+  for(const marked of [{extra_content:flag},{thought:true},{is_thought:true},{is_reasoning:true}]){
+    const content=marked.is_reasoning?[{type:'text',text:'演示占位'}]:'演示占位';
+    const message={role:'assistant',content,...marked};
+    const f=await relay(t,json(200,{choices:[{message,finish_reason:'stop'}]}));
+    const row=await chat(t,f.s,f.role)('早');
+    assert.deepEqual(bubbles(f.s),[]);
+    assert.equal(row.status,'error');assert.match(row.error,/没有可用正文/);
+    assert.equal(f.hits(),1);
+    assert.equal(R.hasThoughtOutput(message),true);
+    assert.equal(R.auxiliaryText(message),'');
+    assert.doesNotMatch(JSON.stringify(f.s.messages),/演示占位/);
+  }
+});
+test('音频转写、工具历史和流式预览沿用明确的思考标记，保留独立的签名和原始对象',()=>{
+  const Audio=require('../lib/provider-audio.cjs'),H=require('../lib/engine/tool-history.cjs');
+  const audio=m=>Audio.parseSSE(JSON.stringify({choices:[{message:m,finish_reason:'stop'}]})).choices[0].message.content;
+  const hidden={type:'text',text:'演示占位',thought:true},answer={type:'text',text:'回家吃饭'};
+  const mixed={role:'assistant',content:[hidden,answer]},marked={...mixed,extra_content:flag};
+  const original=structuredClone(marked);
+  assert.equal(audio(mixed),'回家吃饭');assert.equal(audio(marked),'');
+  assert.equal(H.stripThinkingFields(mixed).content,'回家吃饭');
+  assert.equal(H.stripThinkingFields(marked).content,null);
+  assert.deepEqual(marked,original);
+  const events=[],stream=Parser.create({onStreamEvent:event=>events.push(event.type)});
+  stream.feed(Buffer.from(sse(delta({is_thought:1,content:[{type:'text',text:'演示占位',thought_signature:'SIG'}]}),
+    delta({thought:false,content:[answer]}),delta({},'stop')).body));
+  const message=stream.finish().choices[0].message;
+  assert.deepEqual(events,['reasoning','text']);
+  assert.equal(message.content[0].thought_signature,'SIG');
+  assert.equal(R.dialogueText(message),'回家吃饭');
+});
 test('只有思考没有正文时如实报错，不当成消息发出',async t=>{
   for(const [finish,wanted] of [['stop',/没有可用正文/],['length',/思考耗尽了最大回复长度/]])await t.test(finish,async t=>{
     const f=await relay(t,sse(delta({content:EN,extra_content:flag}),delta({},finish))),row=await chat(t,f.s,f.role,streamingModelApi)('早');

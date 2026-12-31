@@ -22,19 +22,20 @@ function clock(){
 test('T1/T2 refill exactly, T3/T4 respect a rolling minute, account quotas are independent',()=>{
   let ms=100;
   const limits=Limits.create({now:()=>ms}),take=(tier,id='a')=>limits.consumeTier(id,tier);
-  for(const [tier,burst,seconds] of [['T2',5,3],['T3',15,60],['T4',180,60],['T1',20,1],['latest',20,1],['read',20,1]]){
+  for(const [tier,burst,seconds] of [['T2',5,3],['history',12,1],['T3',15,60],['T4',180,60],['T1',20,1],['latest',20,1],['read',20,1]]){
     for(let i=0;i<burst;i++)take(tier);
     assert.throws(()=>take(tier),{status:429,retryAfter:seconds,tier});
     take(tier,'b');
   }
-  ms+=999;assert.throws(()=>take('T1'),{retryAfter:1});ms++;take('T1');
+  ms+=499;assert.throws(()=>take('history'),{retryAfter:1});ms++;take('history');assert.throws(()=>take('history'),{retryAfter:1});
+  ms+=499;assert.throws(()=>take('T1'),{retryAfter:1});ms++;take('T1');
   ms+=2000;take('T2');assert.throws(()=>take('T2'),{retryAfter:3});
   ms=48100;assert.throws(()=>take('T4'),{retryAfter:12});
   ms=60099;assert.throws(()=>take('T3'),{retryAfter:1});
   ms++;take('T3');take('T4');
   for(const route of ['/api/chat','/api/chat/send','/api/chat/retry','/api/chat/edit-retry','/api/engine/chat-cancel','/api/chat/runs/12345678/cancel'])assert.equal(Limits.tierFor('POST',route),'T1');
   for(const route of ['/api/sync','/api/messages'])assert.equal(Limits.tierFor('GET',route),'latest');
-  assert.equal(Limits.tierFor('GET','/api/messages',undefined,new URLSearchParams('beforeId=older')),'T2');
+  for(const key of ['beforeId','aroundId','afterId'])assert.equal(Limits.tierFor('GET','/api/messages',undefined,new URLSearchParams(key+'=anchor')),'history');
   for(const route of ['/api/messages/by-id','/api/messages/search','/api/messages/export'])assert.equal(Limits.tierFor('GET',route),'T2');
   assert.equal(Limits.tierFor('POST','/api/action','conversation.read'),'read');
 });
@@ -79,7 +80,9 @@ test('real HTTP: since_seq delta, scoped pong, independent history, read markers
   const delta=await (await get('/api/sync?since_seq='+encodeURIComponent(head.cursor))).json();
   assert.equal(delta.mode,'delta');assert.equal(delta.fromRevision,head.revision);assert.ok(delta.revision>head.revision);
   const read=()=>post('/api/action',{type:'conversation.read',payload:{roleId:'unknown'}});
-  for(let i=0;i<5;i++)assert.notEqual((await get('/api/messages?beforeId=older')).status,429);
+  for(let i=0;i<12;i++)assert.notEqual((await get('/api/messages?beforeId=older')).status,429);
+  await denied(await get('/api/messages?beforeId=older',two),'history');
+  for(let i=0;i<5;i++)assert.notEqual((await get('/api/messages/search')).status,429);
   await denied(await get('/api/messages/search',two),'T2');
   for(let i=0;i<20;i++)assert.notEqual((await read()).status,429);
   await denied(await read(),'read');

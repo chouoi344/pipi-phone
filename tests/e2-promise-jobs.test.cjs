@@ -48,15 +48,21 @@ test('an explicit reminder bound to a promise keeps its one-hour grace through t
     assert.equal(job.status,expected);assert.equal(due.length,expected==='running'?1:0);assert.equal(p.status,expected==='running'?'pending':'expired');
   }
 });
-test('legacy tell waits for quiet hours, keeps awake/outreach gates and quota exemption, and expires after thirty eligible minutes',()=>{
+test('timed tells ignore quiet hours, keep awake and outreach gates, and expire after thirty minutes',()=>{
   const {s,r}=fixture();s.settings.modules.outreach={quietHoursEnabled:true,quietStart:'09:00',quietEnd:'11:00'};s.engine.data.outreach.records={[r.id]:{count:999,unanswered:999}};
   const p=Schedule.addPromise(s,r.id,{type:'tell',content:'到点告知',dueAt:NOW},NOW),job=s.engine.jobs[0];
-  const wake=NOW+60*MIN;
-  assert.equal(J.due(s,NOW).length,0);assert.equal(job.deferredUntil,wake);
-  r.outreachEnabled=false;assert.equal(J.due(s,wake).length,0);r.outreachEnabled=true;
-  const plan=s.engine.data.schedule.days[r.id],slot=plan.slots.find(row=>row.startAt<=wake&&wake<row.endAt);slot.restType='night_sleep';assert.equal(J.due(s,wake).length,0);slot.restType='none';
-  assert.equal(J.due(s,wake).length,1);assert.equal(p.status,'pending');J.finish(s,job.id,{now:wake,deliveredText:true});assert.equal(p.status,'done');assert.equal(s.engine.data.outreach.records[r.id].count,999);
-  const late=Schedule.addPromise(s,r.id,{type:'tell',content:'错过窗口',dueAt:NOW},NOW);assert.equal(J.due(s,wake+30*MIN).length,0);assert.equal(late.status,'expired');
+  assert.equal(O.allowsPromise(s,r.id,NOW),true);assert.equal(O.allowsAutomatic(s,r.id,NOW),false);
+  assert.deepEqual(Schedule.duePromises(s,r.id,NOW).map(row=>row.id),[p.id]);
+  r.outreachEnabled=false;assert.equal(J.due(s,NOW).length,0);r.outreachEnabled=true;
+  const plan=s.engine.data.schedule.days[r.id],slot=plan.slots.find(row=>row.startAt<=NOW&&NOW<row.endAt);
+  slot.restType='night_sleep';assert.equal(J.due(s,NOW).length,0);slot.restType='none';
+  assert.equal(J.due(s,NOW).length,1);assert.equal(p.status,'pending');
+  assert.equal(job.deferredUntil,undefined);assert.equal(J.promiseDeadline(job),NOW+30*MIN);
+  J.finish(s,job.id,{now:NOW,deliveredText:true});
+  assert.equal(p.status,'done');assert.equal(s.engine.data.outreach.records[r.id].count,999);
+  const late=Schedule.addPromise(s,r.id,{type:'tell',content:'错过窗口',dueAt:NOW},NOW);
+  assert.equal(Schedule.duePromises(s,r.id,NOW+30*MIN).length,0);
+  assert.equal(J.due(s,NOW+30*MIN).length,0);assert.equal(late.status,'expired');
 });
 test('empty/photo-only or failed tell is terminal for this occurrence even after recovery',()=>{
   const {s,r}=fixture(),p=Schedule.addPromise(s,r.id,{type:'tell',content:'等待真实结果',dueAt:NOW},NOW),job=s.engine.jobs[0];
@@ -74,7 +80,7 @@ test('outreach has no exact-tell trigger while its independent twelve-hour care 
 });
 test('scheduler is the sole initiation route; claiming and declined initiation remain idempotent',()=>{
   const {s,r}=fixture(),p=Schedule.addPromise(s,r.id,{type:'tell',content:'真实到点调度',dueAt:NOW},NOW);let calls=0;
-  const context={getState:()=>s,mutate:fn=>({value:fn(s)}),isBusy:()=>false,now:NOW,initiate:(id,entry)=>{calls++;assert.equal(id,r.id);assert.equal(entry.jobId,s.engine.jobs[0].id);assert.equal(entry.allowNoAction,true);assert.match(entry.instruction,/真实结果/);return true;}};
+  const context={getState:()=>s,mutate:fn=>({value:fn(s)}),isBusy:()=>false,now:NOW,initiate:(id,entry)=>{calls++;assert.equal(id,r.id);assert.equal(entry.jobId,s.engine.jobs[0].id);assert.equal(entry.allowNoAction,true);assert.match(entry.instruction,/按你的人设自然告知对方/);assert.match(entry.instruction,/\[NO_ACTION\]/);assert.doesNotMatch(entry.instruction,/不发泛泛问候|不要假装已经完成/);return true;}};
   Jobs.jobs[0].run(context);Jobs.jobs[0].run(context);assert.equal(calls,1);assert.equal(p.status,'pending');J.finish(s,s.engine.jobs[0].id,{now:NOW,deliveredText:true});assert.equal(p.status,'done');
 });
 test('new backups retain exact jobs in a compatibility appendix; old-format import reconstructs once and rejects forged links',()=>{

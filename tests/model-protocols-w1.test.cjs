@@ -79,6 +79,12 @@ for(const protocol of Routes.protocols)for(const stream of [true,false])test(pro
   const second=await M.call(s,{messages,tools,retry:false});
   assert.equal(second.message.content,'已收到。');
   const [{body,headers,url},{body:next}]=f.requests;
+  for(const [sentBody,usage,requested] of [[body,first.usage,2],[next,second.usage,0]]){
+    const definitions=protocol==='gemini-native'?sentBody.tools[0].functionDeclarations:sentBody.tools;
+    assert.equal(definitions.length,2);
+    assert.deepEqual(usage.toolOffer,{sent:definitions.length,requested});
+    assert.doesNotMatch(JSON.stringify(sentBody),/toolOffer|toolRetryAt/);
+  }
   assert.equal(f.baseUrl+url,Routes.preview({baseUrl:f.baseUrl,protocol,kind:'chat',model:first.model.model,stream}).url);
   assert.match(JSON.stringify(body),/iVBORw0KGgo/);
   if(protocol==='anthropic-native'){
@@ -101,6 +107,76 @@ for(const protocol of Routes.protocols)for(const stream of [true,false])test(pro
       assert.deepEqual(next.messages.slice(-2).map(m=>m.tool_call_id),['id0','id1']);
     }
   }
+});
+function nativePatResponse(protocol,commands){
+  if(protocol==='anthropic-native')return {stop_reason:'tool_use',content:commands.map(([id,name,input])=>({type:'tool_use',id,name,input}))};
+  if(protocol==='gemini-native')return {candidates:[{finishReason:'STOP',content:{parts:commands.map(([id,name,args],i)=>({
+    functionCall:{id,name,args},...(!i&&{thoughtSignature:'first-sig'})
+  }))}}]};
+  return {status:'completed',output:commands.map(([call_id,name,input],i)=>({type:'function_call',id:'fc'+i,call_id,name,arguments:JSON.stringify(input)}))};
+}
+for(const protocol of Routes.protocols.filter(x=>x!=='openai-compatible')){
+  for(const stream of [false,true])test(protocol+' 同批重放拍一拍只配一份回执，另一编号照常执行 stream='+stream,async t=>{
+    const a=['tap-a','pat_user',{}],b=['tap-b','pat_user',{}];
+    const payload=nativePatResponse(protocol,[a,b,a]),unique=nativePatResponse(protocol,[a,b]);
+    const f=await fixture(t,(res,n)=>{
+      if(n>1)return res.end(JSON.stringify(response(protocol,false)));
+      if(!stream)return res.end(JSON.stringify(payload));
+      res.setHeader('content-type','text/event-stream');
+      const parts=protocol==='anthropic-native'?[
+        ...payload.content.flatMap((content_block,index)=>[{type:'content_block_start',index,content_block},{type:'content_block_stop',index}]),
+        {type:'message_delta',delta:{stop_reason:'tool_use'}},{type:'message_stop'}
+      ]:protocol==='openai-responses'?[{type:'response.completed',response:payload}]:[payload];
+      res.end(parts.map(wire).join(''));
+    });
+    const s=state(f.baseUrl,protocol),messages=[{role:'user',content:'试一下拍一拍。'}];
+    const pats=[{type:'function',function:{name:'pat_user',parameters:{type:'object',properties:{}}}}];
+    const first=await M.call(s,{messages,tools:pats,stream,retry:false});
+    assert.deepEqual(first.message.tool_calls.map(c=>c.id),['tap-a','tap-b']);
+    assert.deepEqual(first.usage.toolOffer,{sent:1,requested:2});
+    messages.push(first.message,...first.message.tool_calls.map(c=>({role:'tool',tool_call_id:c.id,content:'ok'})));
+    const next=await M.call(s,{messages,tools:pats,stream:false,retry:false});
+    assert.equal(next.message.content,'已收到。');
+    const body=f.requests[1].body;
+    if(protocol==='anthropic-native'){
+      assert.deepEqual(body.messages.at(-2).content,unique.content);
+      assert.deepEqual(body.messages.at(-1).content.map(b=>b.tool_use_id),['tap-a','tap-b']);
+    }else if(protocol==='gemini-native'){
+      assert.deepEqual(body.contents.at(-2).parts,unique.candidates[0].content.parts);
+      assert.deepEqual(body.contents.at(-1).parts.map(b=>b.functionResponse.id),['tap-a','tap-b']);
+    }else{
+      assert.deepEqual(body.input.filter(b=>b.type==='function_call'),unique.output);
+      assert.deepEqual(body.input.filter(b=>b.type==='function_call_output').map(b=>b.call_id),['tap-a','tap-b']);
+    }
+  });
+  test(protocol+' 同编号拍一拍参数冲突、其他工具重复和超限仍然拒绝',async t=>{
+    const tap=['same','pat_user',{}],photo=['same','send_photo',{description:'窗台'}],payment=['same','send_transfer',{amount:1}];
+    const groups=[[tap,['same','pat_user',{onlyPat:true}]],[tap,photo],[photo,photo],[payment,payment],Array(9).fill(tap)];
+    const f=await fixture(t,(res,n)=>res.end(JSON.stringify(nativePatResponse(protocol,groups[n-1]))));
+    const s=state(f.baseUrl,protocol);
+    for(const group of groups)await assert.rejects(M.call(s,{messages:[{role:'user',content:'试一下。'}],tools,stream:false,retry:false}),e=>
+      e.code==='PROVIDER_RESPONSE'||group.length===9&&e.code==='TOOL_LIMIT');
+    assert.equal(f.requests.length,groups.length);
+  });
+}
+test('Gemini 拍一拍保留首次签名，签名冲突时拒绝整批，缺少编号时保留独立调用',async t=>{
+  const protocol='gemini-native',tap=['same','pat_user',{onlyPat:true}];
+  const f=await fixture(t,(res,n)=>{
+    const payload=nativePatResponse(protocol,[tap,tap]),parts=payload.candidates[0].content.parts;
+    if(n===1)parts[1].thoughtSignature='first-sig';
+    if(n===2)parts[1].thoughtSignature='other-sig';
+    if(n===3)for(const p of parts)delete p.functionCall.id;
+    res.end(JSON.stringify(payload));
+  });
+  const s=state(f.baseUrl,protocol),request=()=>M.call(s,{messages:[{role:'user',content:'拍一拍'}],
+    tools:[{type:'function',function:{name:'pat_user'}}],stream:false,retry:false});
+  const once=await request();
+  assert.equal(once.message.tool_calls.length,1);
+  assert.deepEqual(once.message.nativeContinuation.blocks,nativePatResponse(protocol,[tap]).candidates[0].content.parts);
+  await assert.rejects(request(),{code:'PROVIDER_RESPONSE'});
+  const separate=await request();
+  assert.equal(new Set(separate.message.tool_calls.map(c=>c.id)).size,2);
+  assert.ok(separate.message.tool_calls.every(c=>c.generatedId));
 });
 for(const protocol of Routes.protocols)test(protocol+' 缺失终态或工具参数损坏时不得执行',()=>{
   const parser=Parser.create({nativeStream:protocol==='openai-compatible'?undefined:protocol});

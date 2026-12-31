@@ -116,7 +116,7 @@ test('private references are omitted and a failed friend does not stop the Momen
    {id:'private-input',roleId:second,sender:'user',type:'text',content:'验证码是 123456'},
    {id:'public-input',roleId:second,sender:'user',type:'text',content:'楼下的花开了'},
   ];
-  s.memories=[{id:'secret',roleId:second,content:'公开日常分享 家庭住址',createdAt:at},{id:'ordinary',roleId:second,content:'公开日常分享 公园散步',createdAt:at}];
+  s.memories=[{id:'secret',roleId:second,content:'公开日常分享 家庭住址：阳光路12号',createdAt:at},{id:'ordinary',roleId:second,content:'公开日常分享 公园散步',createdAt:at}];
   s.engine.data.memory.meta={ordinary:{origin:'auto',sourceMessageIds:['public-input']}};
  });
  const visited=[];
@@ -129,7 +129,9 @@ test('private references are omitted and a failed friend does not stop the Momen
  assert.deepEqual(visited,[first,second]);
  assert.equal(ctx.getState().moments[0].authorId,second);
  assert.equal(ctx.getState().moments[0].content,'傍晚去河堤骑了一圈车。');
- assert.throws(()=>M.assertNoPrivateQuote(ctx.getState(),second,'花开了'),{code:'MOMENT_PRIVATE_QUOTE'});
+ assert.doesNotThrow(()=>M.assertNoPrivateQuote(ctx.getState(),second,'花开了'));
+ assert.doesNotThrow(()=>M.assertNoPrivateQuote(ctx.getState(),second,'填完家庭住址表单'));
+ assert.throws(()=>M.assertNoPrivateQuote(ctx.getState(),second,'家庭住址：阳光路12号'),{code:'MOMENT_PRIVATE_QUOTE'});
  assert.equal(Object.values(ctx.getState().engine.data.lifeMoments.records[first])[0].status,'failed');
 });
 
@@ -160,58 +162,58 @@ test('revoking image permission during generation prevents draft storage',async 
  assert.equal(Panel.view(ctx.getState(),ctx.roleId,{preview:true}).photos.length,0);
 });
 
-test('朋友圈关闭配图仍发文字，生成、写文案和正式发布中途关闭也不写入相册',async()=>{
+test('朋友圈关闭配图仍发文字，生成和正式发布中途关闭也不写入相册且不调配文模型',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
- for(const [stage,setting] of [['allowed',''],['without-caption',''],['caption-unavailable',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['caption','enabled'],['publish','allowImages']]){
-  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=stage==='without-caption'?'':'test-caption';});
+ for(const [stage,setting] of [['allowed',''],['before','autoMomentsPhoto'],['before','enabled'],['before','allowImages'],['photo','autoMomentsPhoto'],['publish','allowImages']]){
+  const ctx=setup(),id=ctx.roleId;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';});
   const disable=()=>ctx.mutate(s=>R.apply(s,setting==='allowImages'?'actions':'selfie',{[setting]:false}));
   if(stage==='before')disable();
   let photos=0,captions=0;
   const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at-60000,endAt:at+600000,activity:'散步',restType:'none'}}),
    generateRolePhoto:async()=>{photos++;if(stage==='photo')disable();return [{id:'shot',image,prompt:'完整拍摄提示',createdAt:at+777}];},
    modelApi:{call:async(_s,q)=>{
-    if(q.purpose==='caption'){captions++;if(stage==='caption-unavailable')throw Object.assign(Error('未配置转述模型'),{code:'PROVIDER_UNCONFIGURED'});if(stage==='caption')disable();}
-    return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'图片文案'}:{skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
+    if(q.purpose==='caption')captions++;
+    return {message:{content:JSON.stringify({skip:false,text:'文字发圈',imagePrompt:'拍一朵花'})}};
    }},
    executeAction:(name,args,c)=>{if(stage==='publish'&&args.images.length)disable();return A.execute(name,args,c);}
   };
   await M.runNow(options);await M.runNow(options);
-  const s=ctx.getState(),withPhoto=['allowed','without-caption','caption-unavailable'].includes(stage);
-  assert.equal(photos,stage==='before'?0:1);assert.equal(captions,['allowed','caption-unavailable','caption','publish'].includes(stage)?1:0);
-  assert.equal(s.moments.length,1);assert.equal(s.moments[0].content,stage==='allowed'?'图片文案':'文字发圈');
+  const s=ctx.getState(),withPhoto=stage==='allowed';
+  assert.equal(photos,stage==='before'?0:1);assert.equal(captions,0);
+  assert.equal(s.moments.length,1);assert.equal(s.moments[0].content,'文字发圈');
   assert.deepEqual(s.moments[0].images,withPhoto?[image]:[]);assert.equal(Panel.album(s,id).total,withPhoto?1:0);
   assert.equal(s.engine.data.actions.roleMedia?.length||0,withPhoto?1:0);
   assert.equal(Object.values(s.engine.data.lifeMoments.records[id])[0].pendingPhoto,undefined);
  }
 });
-test('朋友圈默认无转述模型直接发布；模型适配器注入不隐式启用配文',async t=>{
+test('朋友圈拍完图直接用角色原正文发布，不再额外调用配文模型改写',async t=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),Models=require('../lib/engine/models.cjs');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  for(const mode of ['production-default','injected-default','injected-caption','borrowed-chat']){
   const ctx=setup(),calls=[];let photos=0;ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption=mode==='injected-caption'?'synthetic-caption':'';if(mode==='borrowed-chat')s.settings.ai.assign.chat='test-caption';});
-  const call=async(_s,q)=>{calls.push(q.purpose);if(q.purpose==='caption')assert.equal(q.modelId,mode==='borrowed-chat'?'test-caption':undefined);q.beforeRequest?.();return {message:{content:JSON.stringify(q.purpose==='caption'?{skip:false,text:'真实配文'}:{skip:false,text:'原始文案',imagePrompt:'公园花朵'})}};};
+  const call=async(_s,q)=>{calls.push(q.purpose);q.beforeRequest?.();return {message:{content:JSON.stringify({skip:false,text:'原始文案',imagePrompt:'公园花朵'})}};};
   const mock=mode==='production-default'?t.mock.method(Models,'call',call):null;
   const options={...ctx,now:at,clock:()=>at,scheduleSnapshot:()=>({day:'2026-11-17',version:'stable',phone:'free',currentSlot:{startAt:at-100,endAt:at+600000,activity:'看花',restType:'none'}}),generateRolePhoto:async()=>{photos++;return [{id:'photo',image,prompt:'花朵',createdAt:at}];},...(mode==='production-default'?{}:{modelApi:{call}})};
-  const caption=mode==='injected-caption'||mode==='borrowed-chat';
-  try{await M.runNow(options);await M.runNow(options);assert.deepEqual(calls,caption?['chat','caption']:['chat'],mode);assert.equal(photos,1,mode);assert.equal(ctx.getState().moments.length,1,mode);assert.equal(ctx.getState().moments[0].content,caption?'真实配文':'原始文案',mode);assert.deepEqual(ctx.getState().moments[0].images,[image],mode);}finally{mock?.mock.restore();}
+  try{await M.runNow(options);await M.runNow(options);assert.deepEqual(calls,['chat'],mode);assert.equal(photos,1,mode);assert.equal(ctx.getState().moments.length,1,mode);assert.equal(ctx.getState().moments[0].content,'原始文案',mode);assert.deepEqual(ctx.getState().moments[0].images,[image],mode);}finally{mock?.mock.restore();}
  }
 });
 
-test('朋友圈配文失败不复投，旧草稿可继续；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
- const M=require('../lib/engine/modules/life-moments.cjs'),ctx=setup(),id=ctx.roleId,at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
- let clock=at,photos=0,captions=0;
+test('朋友圈发布失败不复投，旧草稿可继续；旧双记录用拍摄身份去重，相同图片可独立拍摄',async()=>{
+ const M=require('../lib/engine/modules/life-moments.cjs'),A=require('../lib/engine/actions.cjs'),ctx=setup(),id=ctx.roleId,at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
+ let clock=at,photos=0,publishes=0;
  ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';});
  const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'2026-11-17',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
   generateRolePhoto:async()=>{photos++;return [{id:'shot',image,prompt:'拍摄细节',createdAt:at+655}];},
-  modelApi:{call:async(_s,q)=>{if(q.purpose==='caption'&&++captions===1)throw Error('识图暂时失败');return {message:{content:JSON.stringify({skip:false,text:'散步',imagePrompt:'公园'})}};}}
+  modelApi:{call:async()=>({message:{content:JSON.stringify({skip:false,text:'散步',imagePrompt:'公园'})}})},
+  executeAction:(name,args,c)=>{if(++publishes===1)throw Error('写入暂时失败');return A.execute(name,args,c);}
  };
- await assert.rejects(M.runNow({...options,now:clock}),/识图暂时失败/);
+ await assert.rejects(M.runNow({...options,now:clock}),/写入暂时失败/);
  assert.equal(Panel.album(ctx.getState(),id).total,0);
- clock+=300000;assert.equal((await M.runNow({...options,now:clock})).status,'failed');assert.equal(photos,1);assert.equal(captions,1);
- // Simulate a legacy saved decision interrupted before caption generation.
+ clock+=300000;assert.equal((await M.runNow({...options,now:clock})).status,'failed');assert.equal(photos,1);assert.equal(publishes,1);
+ // Simulate a legacy saved decision interrupted after image generation.
  ctx.mutate(s=>{Object.values(s.engine.data.lifeMoments.records[id])[0].status='running';});
- await M.runNow({...options,now:clock});assert.equal(photos,1);assert.equal(captions,2);
+ await M.runNow({...options,now:clock});assert.equal(photos,1);assert.equal(publishes,2);
  ctx.mutate(s=>{
   const media=s.engine.data.actions.roleMedia[0];delete media.photoId;media.createdAt=at;media.prompt='旧图关键词';
   s.engine.data.actions.roleMedia.push({id:'independent',roleId:id,image,prompt:'拍摄细节',createdAt:at+655});
@@ -221,53 +223,53 @@ test('朋友圈配文失败不复投，旧草稿可继续；旧双记录用拍�
  assert.equal(Panel.album(ctx.getState(),id).total,2);
 });
 
-test('发圈起草、生图、配文和发布期间撤销引用的记忆，后续模型不收到旧内容，草稿和图片被丢弃',async()=>{
+test('发圈起草、生图和发布期间撤销引用的记忆，后续模型不收到旧内容，草稿和图片被丢弃',async()=>{
  const M=require('../lib/engine/modules/life-moments.cjs'),R=require('../lib/engine/registry.cjs'),A=require('../lib/engine/actions.cjs'),Mem=require('../lib/engine/memory-store.cjs');
  const at=Date.parse('2026-11-17T10:00:00Z'),secret='微光绿豆花',image='data:image/png;base64,aW1hZ2U=';
- for(const change of ['archive','disable'])for(const stop of ['起草','生图','配文','发布','重试']){
-  const ctx=setup(),id=ctx.roleId,called=[];let clock=at;
+ for(const change of ['archive','disable'])for(const stop of ['起草','生图','发布','重试']){
+  const ctx=setup(),id=ctx.roleId,called=[];let clock=at,attempts=0;
   ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';
    const source=S.message(s,S.role(s,id),'user','早起问好');
    Mem.upsertCard(null,s,id,{id:'used',content:'公开日常分享 '+secret,createdAt:at,sourceMessageIds:[source.id]});});
   const revoke=()=>ctx.mutate(s=>change==='archive'?Mem.setCardStatus(null,s,id,'used',{status:'archived'}):R.apply(s,'memory',{enabled:false}));
   const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'one',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
    modelApi:{call:async(_s,q)=>{
-    const point=q.messages[0].content.includes('自主判断是否在公开朋友圈')?'起草':'配文';called.push(point);
-    assert.equal(JSON.stringify(q.messages).includes(secret),point==='起草');q.beforeRequest();
-    if(stop===point){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}
-    if(stop==='重试'&&point==='配文')throw Error('模型暂不可用');
+    called.push('起草');
+    assert.equal(JSON.stringify(q.messages).includes(secret),true);q.beforeRequest();
+    if(stop==='起草'){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}
     return {message:{content:JSON.stringify({skip:false,text:'今天公园的风很轻。',imagePrompt:'晴朗的天空'})}};
    }},
    generateRolePhoto:async(_s,_r,q)=>{called.push('生图');q.beforeRequest();if(stop==='生图'){revoke();assert.throws(q.beforeRequest,{code:'MOMENT_MEMORY_CHANGED'});}return [{id:'generated',image,prompt:'晴朗的天空',createdAt:at+1}];},
-   executeAction:(name,args,c)=>{if(stop==='发布')revoke();return A.execute(name,args,c);}
+   executeAction:(name,args,c)=>{if(stop==='发布')revoke();if(stop==='重试'&&++attempts===1)throw Error('写入暂不可用');return A.execute(name,args,c);}
   };
   if(stop==='重试'){
-   await assert.rejects(M.runNow({...options,now:clock}),/模型暂不可用/);
+   await assert.rejects(M.runNow({...options,now:clock}),/写入暂不可用/);
    const draft=Object.values(ctx.getState().engine.data.lifeMoments.records[id])[0];
    assert.ok(draft.pendingPhoto);assert.ok(!JSON.stringify(draft.memoryStamp).includes(secret));
    revoke();clock+=300000;
   }
   assert.equal((await M.runNow({...options,now:clock})).status,'cancelled',change+stop);
-  assert.deepEqual(called,['起草','生图','配文'].slice(0,stop==='起草'?1:stop==='生图'?2:3));
+  assert.deepEqual(called,['起草','生图'].slice(0,stop==='起草'?1:2));
   const s=ctx.getState(),draft=Object.values(s.engine.data.lifeMoments.records[id])[0];
   assert.ok(!JSON.stringify(draft).includes(secret));assert.ok(!draft.image);assert.equal(Panel.album(s,id).total,0);assert.equal(s.moments.length,0);
  }
 });
 
 test('旧未完成发圈草稿无法核实记忆时取消；禁用参考记忆的草稿和未引用的卡片不影响发圈',async()=>{
- const M=require('../lib/engine/modules/life-moments.cjs'),MStore=require('../lib/engine/memory-store.cjs');
+ const M=require('../lib/engine/modules/life-moments.cjs'),A=require('../lib/engine/actions.cjs'),MStore=require('../lib/engine/memory-store.cjs');
  const at=Date.parse('2026-11-17T10:00:00Z'),image='data:image/png;base64,aW1hZ2U=';
  for(const mode of ['legacy-memory','legacy-no-memory','new-unused']){
-  const ctx=setup(),id=ctx.roleId;let clock=at,captions=0;
+  const ctx=setup(),id=ctx.roleId;let clock=at,publishes=0;
   ctx.mutate(s=>{s.moments=[];s.settings.ai.assign.caption='test-caption';s.memories=[{id:'public',roleId:id,content:'早起看花',createdAt:at},{id:'private',roleId:id,content:'验证码是保密的',createdAt:at}];M.saveRoleSettings(s,id,{useMemory:mode!=='legacy-no-memory'});});
   const options={...ctx,clock:()=>clock,scheduleSnapshot:()=>({day:'one',version:'one',phone:'free',currentSlot:{startAt:at,endAt:at+3600000,activity:'散步',restType:'none'}}),
-   modelApi:{call:async(_s,q)=>{if(q.purpose==='caption'&&++captions===1)throw Error('暂时失败');return {message:{content:JSON.stringify({skip:false,text:'花开了',imagePrompt:'春天'})}};}},
-   generateRolePhoto:async()=>[{id:'shot',image,prompt:'春天',createdAt:at}]
+   modelApi:{call:async()=>({message:{content:JSON.stringify({skip:false,text:'花开了',imagePrompt:'春天'})}})},
+   generateRolePhoto:async()=>[{id:'shot',image,prompt:'春天',createdAt:at}],
+   executeAction:(name,args,c)=>{if(++publishes===1)throw Error('暂时失败');return A.execute(name,args,c);}
   };
   await assert.rejects(M.runNow({...options,now:clock}),/暂时失败/);
   ctx.mutate(s=>{
    const draft=Object.values(s.engine.data.lifeMoments.records[id])[0];
-   draft.status='running'; // Existing draft from before caption dispatch.
+   draft.status='running'; // Existing draft from before publish dispatch.
    if(mode.startsWith('legacy'))delete draft.memoryStamp;
    else MStore.setCardStatus(null,s,id,'private',{status:'archived'});
    if(mode==='legacy-memory'){
@@ -277,7 +279,7 @@ test('旧未完成发圈草稿无法核实记忆时取消；禁用参考记忆�
    }
   });
   clock+=300000;const expected=mode==='legacy-memory'?'cancelled':'published';
-  assert.equal((await M.runNow({...options,now:clock})).status,expected);assert.equal(captions,expected==='published'?2:1);
+  assert.equal((await M.runNow({...options,now:clock})).status,expected);assert.equal(publishes,expected==='published'?2:1);
   assert.equal(Panel.album(ctx.getState(),id).total,1);assert.equal(ctx.getState().engine.data.selfie.photos[id][0].id,'shot');
  }
 });

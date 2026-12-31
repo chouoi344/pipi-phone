@@ -23,7 +23,7 @@
   const compact=value=>value>=10000?`${(value/10000).toFixed(1)}万`:format(value);
   const purposeLabel=value=>purposes[value]||value||'模型调用';
   const duration=value=>value===null?'耗时未记录':value<1000?`${Math.round(value)} 毫秒`:`${(value/1000).toFixed(1)} 秒`;
-  const dateText=(at,timeOnly=false)=>new Intl.DateTimeFormat('zh-CN',{timeZone:ui.logTimezone,...(timeOnly?{}:{month:'2-digit',day:'2-digit'}),hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at);
+  const dateText=(at,seconds=false)=>new Intl.DateTimeFormat('zh-CN',{timeZone:ui.logTimezone,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',...(seconds&&{second:'2-digit'}),hourCycle:'h23'}).format(at);
   const resultLabel=r=>r.skipped?'已跳过':r.success?'完成':'失败';
   const statusMark=({success,skipped})=>skipped?'<span class="usage-status-mark">–</span>':`<span class="usage-status-mark ${success?'':'error'}">${icon(success?'success':'error')}</span>`;
   function load(page,range,notify=true){
@@ -189,6 +189,16 @@
     if(close){close.innerHTML=P().icons.close;close.setAttribute('aria-label','关闭');}
   }
   function info(){sheet('统计说明',`<div class="usage-info"><p>Token 是模型处理输入、生成回复时使用的计量单位，这里的用量不代表账单金额。</p><p>总用量从已有记录累计，之后持续累加。旧版已经清理的历史记录无法补回。</p><p>今天、7天、15天和一个月分别统计对应范围；一个月按近30天计算。趋势固定显示最近7天，按记录时设置的时区划分。</p><p>成功请求缺少用量时会标注估算。失败请求只计已返回的用量。缓存读写单独列出，不重复累加。明细保留近90天内最新2万条，日志页最多显示最近500条。清理明细不影响累计用量。</p></div>`);}
+  function toolText({sent,requested,reason,retryAt}){
+    if(reason==='rejected')return `请求带了 ${sent} 项，服务商拒收`;
+    if(reason==='paused')return '服务商曾拒收，'+(retryAt?`暂停至 ${dateText(retryAt,true)}`:'暂不提供工具');
+    if(reason==='capacity')return '对话容量不足，未带工具';
+    if(reason==='disabled')return '当前模型未启用工具';
+    if(reason==='finish')return '本次只需回复，不再提供工具';
+    if(reason==='empty')return '本次没有可用工具';
+    if(requested==null)return `请求带了 ${sent} 项`;
+    return `提供 ${sent} 项，`+(requested?`AI 请求调用 ${requested} 次`:'AI 未选用');
+  }
   function showRecord(index){
     const r=ui.logs.items[index],rows=[['时间',dateText(r.at)],['用途',purposeLabel(r.purpose)],['服务商',r.sourceName||'未记录'],['模型',r.model||'未记录'],['耗时',duration(r.durationMs)],['输入 / 输出',`${format(r.inputTokens)} / ${format(r.outputTokens)} Token${r.estimated?'（含估算）':''}`]];
     if(r.skipped)rows.push(['跳过原因',logReason(r)]);
@@ -199,6 +209,7 @@
     }
     const phase={initial:'首次请求',correction:'参数修正',retry:'临时故障重试',fallback:'备用模型',continuation:'工具续调',background:'辅助请求'}[r.phase];
     if(phase)rows.push(['请求类型',(r.continuation&&r.phase!=='continuation'?'工具续调 · ':'')+phase]);
+    if(r.toolOffer)rows.push(['工具',toolText(r.toolOffer)]);
     if(r.replyLimit!=null)rows.push(['本次回复上限',format(r.replyLimit)+' Token']);
     else if(r.replyDefault)rows.push(['本次回复上限','由服务商决定']);
     if(r.reasoningTokens!=null)rows.push(['思考用量',format(r.reasoningTokens)+' Token']);

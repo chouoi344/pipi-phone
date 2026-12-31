@@ -88,6 +88,45 @@ test('同一主模型预览、实发和用量日志使用同一窗口，近期�
   assert.deepEqual((await route.postEngineWorldbookPreview(null,request)).recent[0].worldbook,log);
 });
 
+test('整轮空间不足时，实际用量记为跳过，不丢掉未匹配项，也不影响换大模型重试',async t=>{
+  const {state,role}=fixture([
+    {title:'灯光',constant:true,position:'before_char',content:'凌晨亮灯'},
+    {title:'门铃',keys:['书店'],position:'after_char',content:'门口挂着铜铃'},
+    {title:'猫',keys:['书店'],position:'before_recent',content:'窗边有只白猫'},
+    {title:'沿革',keys:['书店'],content:'旧址'+'甲'.repeat(10000)},
+    {title:'其他',keys:['码头'],content:'停着小船'}
+  ]);
+  for(let i=0;i<15;i++){
+    S.message(state,role,'user','旅行第'+i+'天。'+'我在海边看日出。'.repeat(30));
+    S.message(state,role,'assistant','下次一起去散步。'.repeat(30));
+  }
+  const small={id:'small',model:'small',kind:'chat',capabilities:['text'],maxContextTokens:4096};
+  const large={...small,id:'large',model:'large',maxContextTokens:32768};
+  t.mock.method(Models,'resolveChat',async()=>small);
+  const text='今天去书店吧。',preview=await Pipeline.previewWorldbook(state,role.id,text);
+  assert.deepEqual(preview.counts,{selected:3,skipped:1,unmatched:1});
+  const target=S.message(state,role,'user',text),logs=[],bodies=[];
+  const modelApi={resolveChat:Models.resolveChat,call:async(_,req)=>{
+    for(const config of [small,large]){
+      bodies.push(JSON.stringify(await req.prepareMessages(config,req.messages)));
+      req.onUsage({at:Date.now(),purpose:'chat',model:config.model,modelId:config.id,success:config===large});
+    }
+    return {model:large,message:{content:'好呀。'}};
+  }};
+  await Pipeline.run({getState:()=>state,mutate:fn=>({state,value:fn(state)}),roleId:role.id,targetId:target.id,modelApi,
+    onSummaryDue:()=>{},onUsage:row=>logs.push(Usage.details(row).worldbook)});
+  assert.match(bodies[0],/今天去书店吧/);
+  assert.doesNotMatch(bodies[0],/凌晨亮灯|门口挂着铜铃|窗边有只白猫|旧址|小船/);
+  for(const phrase of ['凌晨亮灯','门口挂着铜铃','窗边有只白猫'])assert.ok(bodies[1].includes(phrase));
+  assert.deepEqual(logs[0]?.counts,{selected:0,skipped:4,unmatched:1});
+  assert.equal(logs[0].usedTokens,0);
+  assert.deepEqual(logs[0].skipped,[...preview.selected,...preview.skipped]);
+  assert.deepEqual(logs[0].unmatched,preview.unmatched);
+  assert.deepEqual(logs[1].counts,preview.counts);
+  assert.deepEqual(logs[1].selected,preview.selected);
+  assert.doesNotMatch(JSON.stringify(logs),/书店|灯光|白猫|铜铃|旧址/);
+});
+
 test('试聊排除已整理、已撤回和其他好友消息，按最近轮数裁剪，保留输入空格',async t=>{
   const {state,role}=fixture([
     {title:'旧记录',keys:['裁掉','已撤','外人','已整理'],content:'不能带入'},

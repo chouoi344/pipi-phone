@@ -31,6 +31,27 @@ function fixture(t,{state=seed(),normalized=true,file=':memory:'}={}){
 }
 const ids=messages=>messages.map(message=>message.id);
 
+test('a search hit and the messages on both sides follow conversation order, including equal times',t=>{
+ for(const normalized of [false,true]){
+  const {reader,state}=fixture(t,{state:seed(),normalized}),roleId=state.roles[0].id;
+  const rows=state.messages.filter(m=>m.roleId===roleId),target=rows[3].id;
+  const center=reader.page({roleId,limit:5,aroundId:target});
+  assert.deepEqual(ids(center.messages),ids(rows.slice(1,6)));
+  assert.ok(center.hasMore&&center.hasNewer);
+  const only=reader.page({roleId,limit:1,aroundId:target});
+  assert.deepEqual(ids(only.messages),[target]);assert.ok(only.hasMore&&only.hasNewer);
+  const tail=reader.page({roleId,limit:5,afterId:rows[5].id});
+  assert.deepEqual(ids(tail.messages),ids(rows.slice(6)));assert.equal(tail.hasNewer,false);
+  const first=reader.page({roleId,limit:5,aroundId:rows[0].id});
+  assert.equal(first.hasMore,false);assert.deepEqual(ids(first.messages),ids(rows.slice(0,3)));
+  const last=reader.page({roleId,limit:5,aroundId:rows.at(-1).id});
+  assert.equal(last.hasNewer,false);assert.deepEqual(ids(last.messages),ids(rows.slice(-3)));
+  assert.throws(()=>reader.page({roleId:state.roles[1].id,limit:5,aroundId:target}),{code:'MESSAGE_ANCHOR_GONE'});
+  assert.throws(()=>reader.page({roleId,limit:5,afterId:randomUUID()}),{code:'MESSAGE_ANCHOR_GONE'});
+  assert.throws(()=>reader.page({roleId,limit:5,afterId:target,beforeId:target}),/定位参数冲突/);
+ }
+});
+
 test('search badges count all 80 matches before the 50-row page in normalized and legacy storage',t=>{
  const state=seed(),[a,b]=state.roles;state.messages=[];
  for(let i=0;i<80;i++)state.messages.push({id:randomUUID(),roleId:a.id,sender:'user',type:'text',content:'badge needle '+i,status:'sent',createdAt:1000+i});

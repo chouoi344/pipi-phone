@@ -198,8 +198,29 @@ public final class TrustedOriginTest {
             server.start();
             try {
                 TrustedOrigin origin = TrustedOrigin.parse("https://127.0.0.1:"+server.getAddress().getPort());
-                failure("address", () -> ServerLogin.login(origin,"never-received")); check(received.get()==0);
+                try {
+                    ServerLogin.login(origin,"never-received");
+                    throw new AssertionError("Expected login failure");
+                } catch (ServerLogin.Failure expected) {
+                    check(expected.field.equals("address"));
+                    check(expected.getMessage().contains("http://"));
+                }
+                check(received.get()==0);
             } finally { server.stop(0); }
+        });
+        test("fromInput strips harmless trailing index.html and detects private LAN hosts", () -> {
+            check(TrustedOrigin.fromInput("https://example.com/index.html").value.equals("https://example.com"));
+            check(TrustedOrigin.fromInput("http://192.168.1.10:8000/index.html/").value.equals("http://192.168.1.10:8000"));
+            check(TrustedOrigin.fromInput("https://example.com/INDEX.HTML").value.equals("https://example.com"));
+            check(TrustedOrigin.fromInput("192.168.1.10").value.equals("https://192.168.1.10"));
+            check(TrustedOrigin.parse("http://192.168.1.10:8000").isPrivateHost());
+            check(TrustedOrigin.parse("http://10.0.0.5:8000").isPrivateHost());
+            check(TrustedOrigin.parse("http://127.0.0.1:8000").isPrivateHost());
+            check(TrustedOrigin.parse("http://[fc00::1]:8000").isPrivateHost());
+            check(!TrustedOrigin.parse("https://example.com").isPrivateHost());
+            check(!TrustedOrigin.parse("https://203.0.113.10").isPrivateHost());
+            try { TrustedOrigin.fromInput("https://example.com/app/index.html"); throw new AssertionError("Accepted nested path"); }
+            catch (IllegalArgumentException expected) {}
         });
         System.out.println("PASS trusted origin/login policy: " + passed + " isolated cases (real HTTP IPv4/IPv6 and untrusted HTTPS)");
     }

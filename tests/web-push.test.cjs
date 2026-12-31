@@ -282,8 +282,8 @@ test('Web Push end-to-end: subscribe, foreground suppression, 10s coalescing, pr
   assert.equal(jwtMatch[2],publicKey);
   assert.ok(WebPushCrypto.verifyVapidJwt(jwtMatch[1],publicKey));
   const payload1=JSON.parse(WebPushCrypto.decryptPayload(received[0].body,{uaPublic:uaPub,uaPrivate:uaPriv,auth:authSecret}).toString('utf8'));
-  assert.equal(payload1.title,'收到新消息');
-  assert.equal(payload1.body,'');
+  assert.equal(payload1.title,'屁屁机');
+  assert.equal(payload1.body,'你收到了一条新消息');
   assert.equal(payload1.scope,setupData.appSessionScope);
   assert.equal(payload1.showName,false);
   assert.equal(payload1.preview,false);
@@ -422,7 +422,7 @@ test('Web Push retry rebuilds preview and badge from the latest subscription and
   await f.nextDelivery();
   await f.push.flush();
   assert.deepEqual(f.sent.map(item=>item.status),[500,201]);
-  assert.deepEqual(f.sent[1].payload,{title:'收到新消息',body:'',roleId:f.role.id,messageId:'first',badge:5,preview:false,showName:false});
+  assert.deepEqual(f.sent[1].payload,{title:'屁屁机',body:'你收到了一条新消息',roleId:f.role.id,messageId:'first',badge:5,preview:false,showName:false});
 });
 
 test('Web Push retry drops newly read, muted, deleted or foreground conversations',async t=>{
@@ -454,11 +454,11 @@ test('Web Push requires separate opt-ins and fails closed after a bad update or 
   const f=pushFixture(t);
   const avatar=f.state.roles[0].avatar='/api/media/'+'c'.repeat(64)+'.webp';
   for(const [preview,showName,title,body] of [
-    [undefined,undefined,'收到新消息',''],
-    [false,true,'阿月','收到新消息'],
-    [true,false,'收到新消息','最新消息预览'],
+    [undefined,undefined,'屁屁机','你收到了一条新消息'],
+    [false,true,'阿月','你收到了一条新消息'],
+    [true,false,'屁屁机','最新消息预览'],
     [true,true,'阿月','最新消息预览'],
-    ['false',1,'收到新消息',''],
+    ['false',1,'屁屁机','你收到了一条新消息'],
   ]){
     const enabled=await f.subscribe(preview,showName);
     assert.deepEqual(enabled,{subscribed:true,preview:preview===true,showName:showName===true});
@@ -475,8 +475,8 @@ test('Web Push requires separate opt-ins and fails closed after a bad update or 
   const next=f.nextDelivery();
   f.publish('hidden');
   await next;
-  assert.equal(f.sent.at(-1).payload.title,'收到新消息');
-  assert.equal(f.sent.at(-1).payload.body,'');
+  assert.equal(f.sent.at(-1).payload.title,'屁屁机');
+  assert.equal(f.sent.at(-1).payload.body,'你收到了一条新消息');
 });
 
 test('Web Push checks the current rows at dispatch, not the original coalesced text',async t=>{
@@ -754,13 +754,13 @@ test('worker intersects local and server permissions across restarts, stale push
     worker.push({data:{json:()=>payload},waitUntil:p=>task=p});await task;
     const item=seen.at(-1);return [item.title,item.body];
   };
-  assert.deepEqual(await push(),['收到新消息',''],'unknown policy');
+  assert.deepEqual(await push(),['屁屁机','你收到了一条新消息'],'unknown policy');
   assert.equal(await privacy(true,false),true);
   worker=start();
-  assert.deepEqual(await push(),['收到新消息','测试正文']);
-  assert.deepEqual(await push({preview:false}),['收到新消息','']);
+  assert.deepEqual(await push(),['屁屁机','测试正文']);
+  assert.deepEqual(await push({preview:false}),['屁屁机','你收到了一条新消息']);
   assert.equal(await privacy(false,true),true);
-  assert.deepEqual(await push(),['阿月','收到新消息']);
+  assert.deepEqual(await push(),['阿月','你收到了一条新消息']);
   assert.equal(await privacy(true,true),true);
   assert.deepEqual(await push(),['阿月','测试正文']);
   const avatar='/api/media/'+'d'.repeat(64)+'.png';
@@ -776,7 +776,8 @@ test('worker intersects local and server permissions across restarts, stale push
   await send({type:'pipi-clear-notifications',roleId:'A',revision:7});
   assert.deepEqual([...open.keys()],['pipi-role-B']);
   assert.equal(await privacy(false,false),true);
-  assert.equal(open.get('pipi-role-B').title,'收到新消息');
+  assert.equal(open.get('pipi-role-B').title,'屁屁机');
+  assert.equal(open.get('pipi-role-B').body,'你收到了一条新消息');
   assert.equal(open.get('pipi-role-B').silent,true);
   assert.equal(await privacy(true,true),true);
   await send({type:'pipi-badge',scope,revision:10,count:0,unread:[]});
@@ -808,18 +809,18 @@ test('worker intersects local and server permissions across restarts, stale push
   assert.equal(open.get('pipi-role-B').data.revision,15);
   assert.equal(badges.at(-1),5);
   const count=badges.length;
-  assert.deepEqual(await push({scope:undefined}),['收到新消息',''],'unbound legacy payload');
-  assert.deepEqual(await push({scope:'2'.repeat(64)}),['收到新消息',''],'another session');
+  assert.deepEqual(await push({scope:undefined}),['屁屁机','你收到了一条新消息'],'unbound legacy payload');
+  assert.deepEqual(await push({scope:'2'.repeat(64)}),['屁屁机','你收到了一条新消息'],'another session');
   assert.equal(seen.at(-1).data.roleId,undefined);
   assert.equal(badges.length,count);
   await send({type:'pipi-clear-all-notifications',clearBadge:true});
   worker=start();
-  assert.deepEqual(await push(),['收到新消息',''],'offline logout');
+  assert.deepEqual(await push(),['屁屁机','你收到了一条新消息'],'offline logout');
   assert.equal(await privacy(true,true),true);
   fail=true;
   assert.equal(await privacy(false,false),false);
   worker=start();
-  assert.deepEqual(await push(),['收到新消息',''],'failed cache write');
+  assert.deepEqual(await push(),['屁屁机','你收到了一条新消息'],'failed cache write');
 });
 
 test('public/sw.js handles valid, invalid, badge, and clear-notifications events safely',async()=>{
@@ -879,8 +880,8 @@ test('public/sw.js handles valid, invalid, badge, and clear-notifications events
   assert.equal(shown[0].options.body,'晚安啦');
   assert.equal(shown[0].options.tag,'pipi-role-role-1');
   assert.equal(shown[0].options.data.roleId,'role-1');
-  assert.equal(shown[1].title,'收到新消息');
-  assert.equal(shown[1].options.body,'');
+  assert.equal(shown[1].title,'屁屁机');
+  assert.equal(shown[1].options.body,'你收到了一条新消息');
   assert.equal(shown[2].options.tag,'pipi-push-test');
   // Reading one conversation closes only its tag, even if an older page sends a badge.
   assert.deepEqual(badges,[['set',3],['clear',0]]);
@@ -953,4 +954,149 @@ test('public/sw.js handles valid, invalid, badge, and clear-notifications events
   const pushPrefs=await pageSandbox.window.PipiChatNotice.setWebPushEnabled(true);
   assert.equal(vapidCalled,true,'PipiPageState.connect must not clobber PipiChatNotice adapter.api');
   assert.equal(pushPrefs.enabled,true);
+});
+
+test('Web Push voice messages show [语音] without leaking transcript, and stickers show [表情]',async t=>{
+  const f=pushFixture(t,{coalesceMs:20});
+  await f.subscribe(true,true);
+  const first=f.nextDelivery();
+  const voice1={id:'v1',roleId:f.role.id,sender:'assistant',status:'sent',type:'voice',content:'私密语音正文一',meta:{transcript:'私密语音转文字一'},createdAt:Date.now()};
+  const voice2={id:'v2',roleId:f.role.id,sender:'assistant',status:'sent',type:'voice',content:'私密语音正文二',meta:{transcript:'私密语音转文字二'},createdAt:Date.now()+1};
+  f.state.messages.push(voice1,voice2);
+  f.role.unread=2;
+  f.push.publishChanges(f.state,[{message:voice1},{message:voice2}]);
+  await first;
+  assert.equal(f.sent[0].payload.body,'[2条] [语音]');
+  assert.doesNotMatch(JSON.stringify(f.sent[0].payload),/私密语音/);
+
+  const second=f.nextDelivery();
+  const sticker={id:'st1',roleId:f.role.id,sender:'assistant',status:'sent',type:'sticker',content:'内部表情描述',createdAt:Date.now()+2};
+  f.state.messages.push(sticker);
+  f.role.unread=3;
+  f.push.publishChanges(f.state,[{message:sticker}]);
+  await second;
+  assert.equal(f.sent[1].payload.body,'[表情]');
+});
+
+test('native Android UI SSE does not suppress companion Web Push unless explicitly visible',async t=>{
+  let androidClient={hash:'session-android',deviceId:'dev_android_1',legacy:false,nativeAndroid:true};
+  const f=pushFixture(t,{activeDevices:()=>androidClient?[androidClient]:[]});
+  await f.subscribe(true,true);
+  const first=f.nextDelivery();
+  f.publish('android-unreported');
+  await first;
+  assert.equal(f.sent.length,1,'unreported native Android UI SSE must not suppress companion Web Push');
+
+  f.push.reportVisibility('session-android','dev_android_1',false,{tabId:'t1'});
+  f.publish('android-visible');
+  await delay(120);
+  await f.push.flush();
+  assert.equal(f.sent.length,1,'explicitly visible Android UI should suppress companion Web Push');
+
+  f.push.reportVisibility('session-android','dev_android_1',true,{tabId:'t1'});
+  const second=f.nextDelivery();
+  f.publish('android-hidden');
+  await second;
+  assert.equal(f.sent.length,2,'paused Android UI must immediately resume companion Web Push');
+});
+
+test('sw.js handles pushsubscriptionchange, fallback showNotification on error, and verifyBinding timeout',async()=>{
+  const source=fs.readFileSync(path.join(__dirname,'..','public','sw.js'),'utf8');
+  const listeners=new Map(),shown=[],fetches=[],store=new Map(),scope='b'.repeat(64);
+  const cache={
+    match:async key=>store.has(key)?{json:async()=>JSON.parse(store.get(key))}:undefined,
+    put:async(key,res)=>{store.set(key,await res.text());},
+    delete:async key=>{store.delete(key);},
+  };
+  let failFirstShow=false,hangStatus=false,vapidSubscribed=true,reduceDuringSubscribe=false;
+  const sandbox={
+    self:{
+      location:{origin:'https://pipi.example'},
+      navigator:{},
+      clients:{matchAll:async()=>[],openWindow:async()=>{}},
+      registration:{
+        getNotifications:async()=>[],
+        showNotification:async(title,options)=>{if(failFirstShow){failFirstShow=false;throw Error('boom');}shown.push({title,options});},
+        pushManager:{subscribe:async opts=>{
+          if(reduceDuringSubscribe){reduceDuringSubscribe=false;await msg({type:'pipi-notification-privacy',scope,preview:false,showName:false,deviceId:'dev_ios_1'});}
+          return {endpoint:'https://web.push.apple.com/rotated',toJSON:()=>({endpoint:'https://web.push.apple.com/rotated',keys:{p256dh:'PUB',auth:'AUTH'}}),options:opts};
+        }},
+      },
+      addEventListener:(name,fn)=>listeners.set(name,fn),
+    },
+    caches:{open:async()=>cache,delete:async()=>true},
+    Response:class {constructor(body){this._b=String(body);}async text(){return this._b;}},
+    URL,URLSearchParams,Uint8Array,AbortController,setTimeout,clearTimeout,
+    atob:s=>Buffer.from(s,'base64').toString('binary'),
+    console:{warn(){}},
+    fetch:async(url,opts={})=>{
+      fetches.push({url,opts});
+      if(hangStatus&&url==='/api/status'){
+        return new Promise((_resolve,reject)=>{
+          opts.signal?.addEventListener('abort',()=>reject(Object.assign(Error('aborted'),{name:'AbortError'})));
+        });
+      }
+      if(url.startsWith('/api/push/vapid?'))return {ok:true,json:async()=>({subscribed:vapidSubscribed,publicKey:Buffer.concat([Buffer.from([0x04]),Buffer.alloc(64,1)]).toString('base64url')})};
+      if(url==='/api/status')return {ok:true,json:async()=>({authenticated:true,appSessionScope:scope,csrfToken:'csrf-123'})};
+      if(url==='/api/push/subscribe')return {ok:true,json:async()=>({subscribed:true})};
+      return {ok:false};
+    },
+  };
+  vm.runInNewContext(source,sandbox);
+  const msg=async data=>{
+    let task,ok;
+    listeners.get('message')({source:{id:'tab-1',url:'https://pipi.example/'},data,ports:[{postMessage:v=>{ok=v;}}],waitUntil:p=>task=p});
+    await task;return ok;
+  };
+  // Verify binding and store deviceId + privacy settings.
+  assert.equal(await msg({type:'pipi-bind',scope}),true);
+  assert.equal(await msg({type:'pipi-notification-privacy',scope,preview:true,showName:false,deviceId:'dev_ios_1'}),true);
+
+  // Fallback showNotification on push error (iOS silent-push revocation guard).
+  let pushTask;
+  failFirstShow=true;
+  listeners.get('push')({data:{json:()=>({scope,title:'阿月',body:'Hi',roleId:'r1',messageId:'m1',preview:true,showName:true,revision:1})},waitUntil:p=>pushTask=p});
+  await pushTask;
+  assert.equal(shown.length,1);
+  assert.equal(shown[0].title,'屁屁机');
+  assert.equal(shown[0].options.body,'你收到了一条新消息');
+
+  // pushsubscriptionchange must NOT resubscribe when server reports unsubscribed.
+  vapidSubscribed=false;
+  let skippedTask;
+  listeners.get('pushsubscriptionchange')({
+    oldSubscription:{options:{applicationServerKey:new Uint8Array([4,1,2,3])}},
+    waitUntil:p=>skippedTask=p,
+  });
+  await skippedTask;
+  assert.equal(fetches.filter(call=>call.url==='/api/push/subscribe').length,0,'must not resubscribe when unsubscribed');
+
+  // pushsubscriptionchange re-reads latest privacy flags before POST (no TOCTOU leak).
+  vapidSubscribed=true;
+  reduceDuringSubscribe=true;
+  let rotateTask;
+  listeners.get('pushsubscriptionchange')({
+    oldSubscription:{options:{applicationServerKey:new Uint8Array([4,1,2,3])}},
+    waitUntil:p=>rotateTask=p,
+  });
+  await rotateTask;
+  const subCall=fetches.find(call=>call.url==='/api/push/subscribe');
+  assert.ok(subCall,'pushsubscriptionchange must POST /api/push/subscribe');
+  assert.equal(subCall.opts.headers['X-CSRF-Token'],'csrf-123');
+  assert.deepEqual(JSON.parse(subCall.opts.body),{
+    deviceId:'dev_ios_1',
+    preview:false,
+    showName:false,
+    subscription:{endpoint:'https://web.push.apple.com/rotated',keys:{p256dh:'PUB',auth:'AUTH'}},
+  });
+
+  // verifyBinding fetch abort timeout avoids deadlocking serialized queue.
+  let hangTask;
+  hangStatus=true;
+  const timers=[];
+  const origSetTimeout=sandbox.setTimeout;
+  sandbox.setTimeout=(fn,ms)=>{const id=origSetTimeout(fn,15);timers.push(ms);return id;};
+  listeners.get('message')({source:{id:'tab-2',url:'https://pipi.example/'},data:{type:'pipi-bind',scope:'c'.repeat(64)},ports:[{postMessage(){}}],waitUntil:p=>hangTask=p});
+  await hangTask;
+  assert.ok(timers.includes(5000),'verifyBinding must set a 5s abort timeout');
 });

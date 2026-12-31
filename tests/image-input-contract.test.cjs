@@ -96,10 +96,12 @@ for(const mode of ['sharp','bridge','neither'])test('upload, JSON, sticker and c
     const record=require('../lib/log.cjs').recent().at(-1);
     assert.equal(record.fields.stage,'native-inspect');assert.equal(record.fields.category,'internal');
     assert.doesNotMatch(JSON.stringify(record),/secret-path-and-content/);
-    for(const raw of ['bad JSON','{}',JSON.stringify({error:'pixels'})]){
+    for(const raw of ['bad JSON','{}']){
       globalThis.__pipiNativeImage.inspectImage=()=>raw;
       await assert.rejects(Media.imageInfo(expected),{status:503,code:'IMAGE_PROCESSING_UNAVAILABLE'});
     }
+    globalThis.__pipiNativeImage.inspectImage=()=>JSON.stringify({error:'pixels'});
+    await assert.rejects(Media.imageInfo(expected),{status:413,code:'IMAGE_TOO_LARGE'});
     globalThis.__pipiNativeImage.inspectImage=()=>JSON.stringify({error:'invalid'});
     await assert.rejects(Media.imageInfo(expected),{status:422,code:'IMAGE_INVALID'});
   }

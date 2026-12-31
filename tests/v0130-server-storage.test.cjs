@@ -154,7 +154,7 @@ test('S1/S6/S10: since responses skip unchanged documents, changed revisions ret
   assert.equal((await f.request('/api/state')).value.revision,full.value.revision);
   assert.equal((await f.request('/api/state?since=invalid')).value.profile.name,'已更改');
   assert.equal((await f.request('/api/state',undefined,{anonymous:true})).status,401);
-  assert.equal(f.app.server.requestTimeout,0);assert.equal(f.app.server.headersTimeout,15000);
+  assert.equal(f.app.server.requestTimeout,0);assert.equal(f.app.server.headersTimeout,70000);assert.equal(f.app.server.keepAliveTimeout,65000);
   f.app.db.prepare('UPDATE app SET json=? WHERE id=1').run(JSON.stringify({revision:88,profile:null}));
   assert.deepEqual((await f.request('/api/state?since=88')).value,{revision:88,unchanged:true});
 });

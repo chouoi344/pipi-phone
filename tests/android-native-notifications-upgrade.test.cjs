@@ -25,7 +25,7 @@ test('Android native notifications use crisp vector ic_notification + brand acce
   assert.match(v33Launcher, /<monochrome\s+android:drawable="@drawable\/ic_launcher_foreground"/);
 });
 
-test('Android native notifications support stacked MessagingStyle, fallback monogram avatar, group summary, quick actions, lockscreen toggle, and ordinary API 30+ conversations', () => {
+test('Android native notifications support stacked MessagingStyle, fallback monogram avatar, group summary, quick actions, lockscreen toggle, and optional API 30+ system bubbles', () => {
   const notif = read('android/app/src/main/java/com/pipiphone/app/PhoneNotifications.java');
   const style = read('android/app/src/main/java/com/pipiphone/app/PhoneNotificationStyle.java');
   const avatar = read('android/app/src/main/java/com/pipiphone/app/PhoneNotificationAvatar.java');
@@ -40,7 +40,9 @@ test('Android native notifications support stacked MessagingStyle, fallback mono
   assert.match(notif, /RemoteInput\.Builder/);
   assert.match(notif, /PhoneNotificationActionReceiver\.ACTION_MARK_READ/);
   assert.match(notif, /pushDynamicShortcut/);
-  assert.doesNotMatch(notif, /BubbleMetadata|bubbleIntent|setAllowBubbles|VISIBLE_BUBBLES/);
+  assert.match(notif, /BubbleMetadata\.Builder\(bubbleIntent\(context, roleId\), shortcutIcon\)/);
+  assert.match(notif,/Build\.VERSION\.SDK_INT >= 30 && prefs\(context\)\.getBoolean\("bubbles_enabled", true\)/);
+  assert.doesNotMatch(notif,/setAutoExpandBubble\(true\)|setAllowBubbles/);
   assert.match(notif, /lockscreenDetailEnabled/);
   assert.match(notif, /applyConversation/);
   assert.match(notif,/enableVibration\(true\)/);assert.match(notif,/USAGE_NOTIFICATION/);
@@ -51,7 +53,8 @@ test('Android native notifications support stacked MessagingStyle, fallback mono
   assert.match(receiver, /acceptIntent/);
   assert.match(receiver, /conversation\.read/);
   assert.match(receiver, /\/api\/chat/);
-  assert.doesNotMatch(manifest,/ChatBubbleActivity/);
+  assert.match(manifest,/ChatBubbleActivity/);
+  assert.doesNotMatch(manifest,/SYSTEM_ALERT_WINDOW/);
   assert.match(manifest, /android:name="\.PhoneNotificationActionReceiver"\s+android:exported="false"/);
   assert.match(keepalive, /lockscreen_detail/);
   assert.match(keepalive, /foregroundAlerts/);
@@ -69,12 +72,12 @@ test('only the main window publishes foreground state and reconciles posted conv
   const resume = main.slice(main.indexOf('    @Override protected void onResume()'), main.indexOf('    @Override protected void onPause()'));
   const pause = main.slice(main.indexOf('    @Override protected void onPause()'), main.indexOf('    @Override protected void onStop()'));
   const destroy = main.slice(main.indexOf('    @Override protected void onDestroy()'), main.indexOf('    @Override public void onRequestPermissionsResult('));
-  assert.doesNotMatch(main+notifications,/isBubbleHost|setBubbleVisible|BubbleSession/);
+  assert.match(dispatcher,/if \(isBubbleHost\(\)\)[\s\S]*?setBubbleVisible[\s\S]*?notificationTargetsCurrentSession[\s\S]*?else/);
   assert.match(dispatcher,/PhoneNotifications\.setVisible[\s\S]*?FcmTransport\.setVisible/);
   assert.match(resume, /setNotificationVisibility\(true\)/);
   assert.match(pause, /setNotificationVisibility\(false\)/);
   assert.doesNotMatch(resume + pause, /PhoneNotifications\.setVisible|FcmTransport\.setVisible|clearMessages/);
-  assert.doesNotMatch(destroy,/bubbleRoleId/);
+  assert.match(destroy,/setBubbleVisible\(this, bubbleRoleId, false\)/);
   assert.match(notifications,/if \(stale\) \{[\s\S]*?history\.removeIf\(row->!ids\.contains\(row\.id\)\)/);
   assert.match(notifications,/replacement\.extras\.putCharSequence\(THROUGH_MESSAGE,latest\)[\s\S]*?manager\.notify\(tag,item\.getId\(\),replacement\)[\s\S]*?else quietCard/);
   assert.match(notifications,/freshAlert=AlertWindow\.system\(throughMessageId\)[\s\S]*?if\(!freshAlert\).*GROUP_ALERT_SUMMARY/);

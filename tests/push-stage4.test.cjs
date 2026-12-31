@@ -14,11 +14,11 @@ async function fixture(t){
 }
 
 test('previews are explicit, natural and contain only permitted message display fields and private avatar references',()=>{
-  const state=initial(),first=Notifications.view(state,null,100);incoming(state,'text',101);incoming(state,'image',101,{type:'image',content:'data:image/png;base64,PRIVATE_IMAGE_BYTES'});incoming(state,'voice',101,{type:'voice',content:'语音',meta:{transcript:'[轻笑]我到了。[耳语]晚点见。',audio:'PRIVATE_AUDIO'}});incoming(state,'payment',101,{type:'transfer',content:'RAW_TRANSACTION_JSON'});
-  const plain=Notifications.view(state,first.cursor,102),preview=Notifications.view(state,first.cursor,102,{preview:true});
-  assert.deepEqual(Object.keys(plain.messages[0]),['id','roleId','createdAt','expiresAt']);assert.equal(Object.hasOwn(plain.conversations[0],'avatar'),false);assert.doesNotMatch(JSON.stringify(plain),/自然消息|明天见|PRIVATE_|RAW_TRANSACTION/);
-  assert.equal(preview.messages[0].preview,'自然消息。 明天见。');assert.deepEqual(preview.messages.slice(1).map(message=>message.preview),['[图片]','我到了。晚点见。','[转账]']);assert.equal(preview.conversations[0].avatar,avatar);assert.doesNotMatch(JSON.stringify(preview),/PRIVATE_|RAW_TRANSACTION|轻笑|耳语|prompt|apiKey/);
-  assert.doesNotMatch(preview.messages[2].preview,/轻笑|耳语/);
+  const state=initial(),first=Notifications.view(state,null,100);incoming(state,'text',101);incoming(state,'image',101,{type:'image',content:'data:image/png;base64,PRIVATE_IMAGE_BYTES'});incoming(state,'voice',101,{type:'voice',content:'[耳语]语音全文内容',meta:{transcript:'[轻笑]我到了。[耳语]晚点见。',audio:'PRIVATE_AUDIO'}});incoming(state,'payment',101,{type:'transfer',content:'RAW_TRANSACTION_JSON'});incoming(state,'forward',101,{type:'forward',content:'我和好友的聊天记录',meta:{entries:[]}});incoming(state,'pat',101,{sender:'system',type:'text',content:'“仅解锁后显示的好友”拍了拍我',meta:{kind:'pat',author:state.roles[0].id}});
+  const plain=Notifications.view(state,first.cursor,102),preview=Notifications.view(state,first.cursor,102,{preview:true}),anonPreview=Notifications.view(state,first.cursor,102,{name:false,preview:true});
+  assert.deepEqual(Object.keys(plain.messages[0]),['id','roleId','createdAt','expiresAt']);assert.equal(Object.hasOwn(plain.conversations[0],'avatar'),false);assert.doesNotMatch(JSON.stringify(plain),/自然消息|明天见|PRIVATE_|RAW_TRANSACTION|我到了|语音全文/);
+  assert.equal(preview.messages[0].preview,'自然消息。 明天见。');assert.deepEqual(preview.messages.slice(1).map(message=>message.preview),['[图片]','[语音]','[转账]','[聊天记录]','拍了拍我']);assert.equal(preview.conversations[0].avatar,avatar);assert.doesNotMatch(JSON.stringify(preview),/PRIVATE_|RAW_TRANSACTION|轻笑|耳语|我到了|晚点见|语音全文|prompt|apiKey/);
+  assert.equal(anonPreview.messages[5].preview,'拍了拍我');assert.equal(Object.hasOwn(anonPreview.conversations[0],'name'),false);
   state.roles[0].avatar='https://outside.invalid/avatar.png';assert.equal(Object.hasOwn(Notifications.view(state,first.cursor,102,{preview:true}).conversations[0],'avatar'),false);
   state.roles[0].muted=true;assert.deepEqual(Notifications.view(state,first.cursor,102,{preview:true}).messages,[]);
 });

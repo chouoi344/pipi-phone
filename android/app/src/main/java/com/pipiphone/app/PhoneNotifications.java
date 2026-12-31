@@ -41,6 +41,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Explicitly enabled self-hosted notification transport; no push vendor SDK. */
 public final class PhoneNotifications {
@@ -58,13 +59,22 @@ public final class PhoneNotifications {
     private static final String STACK_IDS = "pipi.unreadIds";
     private static final String SUMMARY_CONTENT = "pipi.summary";
     private static final String GENERIC_TITLE = "屁屁机";
-    private static final String GENERIC_TEXT = "收到新消息";
+    private static final String GENERIC_TEXT = "你收到了一条新消息";
     private static final int MAX_STACKED_MESSAGES = 6;
     static final Object SYNC_LOCK = new Object();
     static final Object STATE_LOCK = new Object();
+    private static final class RoleMeta {
+        final String name;
+        final String avatar;
+        RoleMeta(String name, String avatar) { this.name = name; this.avatar = avatar; }
+    }
     private static final Map<String, List<PhoneNotificationStyle.MessageItem>> RECENT_HISTORY = new HashMap<>();
+    private static final Map<String, RoleMeta> RECENT_ROLE_META = new HashMap<>();
+    private static final Map<Context, BubbleSession> VISIBLE_BUBBLES = new WeakHashMap<>();
     private static volatile boolean visible;
+    private static volatile boolean webViewActive;
     private static volatile String feedOrigin="", feedCookie="", feedScope="";
+    static void markWebViewActive() { webViewActive = true; }
     private static volatile long feedUntil;
     // SystemUI owns the notification surface, typography and action buttons.
     // Use the saved skin only for our mark and accent, never for message text.
@@ -123,6 +133,10 @@ public final class PhoneNotifications {
     }
 
     static String sessionCookie(Context context, String serverOrigin) {
+        if (AppMode.isLocal(context) && !webViewActive) {
+            String saved = ModeSessionCookies.savedLocalSession(context);
+            if (saved != null) return saved;
+        }
         String value = cookie(serverOrigin);
         if (value != null) return value;
         return AppMode.isLocal(context) ? ModeSessionCookies.savedLocalSession(context) : null;
@@ -149,6 +163,8 @@ public final class PhoneNotifications {
     }
 
     static void updateCursor(Context context,String serverOrigin,long at,JSONArray ids) throws JSONException {
+        // A single chat window must not replace the main feed or consume another friend’s alert.
+        if (context instanceof MainActivity && ((MainActivity) context).isBubbleHost()) return;
         synchronized(STATE_LOCK){
             SharedPreferences settings=prefs(context);
             String bindKey=bindingOrigin(context);
@@ -251,6 +267,7 @@ public final class PhoneNotifications {
             change.putLong("generation", settings.getLong("generation", 0) + 1).apply();
             // Old workers and shortcuts were signed for the previous generation.
             RECENT_HISTORY.clear();
+            RECENT_ROLE_META.clear();
             clearMessages(context);
             if (Build.VERSION.SDK_INT >= 30) Api30.retireChatShortcuts(context);
         }
@@ -276,12 +293,12 @@ public final class PhoneNotifications {
                                 .setSmallIcon(R.drawable.ic_notification).setContentTitle(GENERIC_TITLE)
                                 .setContentText(GENERIC_TEXT).setVisibility(Notification.VISIBILITY_PRIVATE)
                                 .setContentIntent(openApp(context,tag.substring(5)));
-                        addQuickActions(context,fresh,tag.substring(5),through.toString());
+                        if (nameEnabled(context) || previewEnabled(context)) addQuickActions(context,fresh,tag.substring(5),through.toString());
                         Notification child=fresh.build();child.extras.putCharSequence(THROUGH_MESSAGE,through);
                         manager.notify(tag,item.getId(),child);
                     }
                 }
-                settings.edit().remove("bubbles_enabled").putBoolean("ordinary_conversations_v1",true).apply();
+                settings.edit().putBoolean("ordinary_conversations_v1",true).apply();
             }
             if (settings.getBoolean("separate_privacy_controls", false)) {
                 if (Build.VERSION.SDK_INT >= 30 && settings.getBoolean("retire_chat_shortcuts", false)) {
@@ -293,6 +310,7 @@ public final class PhoneNotifications {
             // and text before the user ever visited its preview settings.
             if (settings.contains("generation")) {
                 RECENT_HISTORY.clear();
+                RECENT_ROLE_META.clear();
                 clearMessages(context);
                 if (Build.VERSION.SDK_INT >= 30) Api30.retireChatShortcuts(context);
             }
@@ -346,6 +364,7 @@ public final class PhoneNotifications {
         channels(activity);
         schedule(activity);
         startRealtime(activity);
+        if (local) LocalNodeServer.wake(activity.getApplicationContext());
         return true;
     }
 
@@ -370,6 +389,47 @@ public final class PhoneNotifications {
         }
     }
 
+    // Android owns bubble preferences. Respect any explicit opt-out left by an older build.
+    private static boolean bubblesEnabled(Context context) {
+        return Build.VERSION.SDK_INT >= 30 && prefs(context).getBoolean("bubbles_enabled", true);
+    }
+
+    private static final class BubbleSession {
+        final String roleId, bindKey, cookieDigest;
+        final long generation;
+        BubbleSession(Context context, String roleId) {
+            this.roleId = roleId;
+            bindKey = bindingOrigin(context);
+            generation = currentGeneration(context);
+            cookieDigest = CompatNotificationBinding.cookieDigest(sessionCookie(context, origin(context)));
+        }
+    }
+
+    static void setBubbleVisible(Context context, String roleId, boolean isVisible) {
+        synchronized (STATE_LOCK) {
+            if (!isVisible) {
+                VISIBLE_BUBBLES.remove(context);
+                return;
+            }
+            if (!bubblesEnabled(context) || roleId == null || roleId.isEmpty() || !isEnabled(context)) return;
+            VISIBLE_BUBBLES.put(context, new BubbleSession(context, roleId));
+            try { Api30.suppressBubbleNotification(context, roleId); }
+            catch (RuntimeException error) { android.util.Log.w("PipiNotifications", "无法收起对应会话的通知", error); }
+        }
+    }
+
+    private static boolean bubbleVisible(Context context, String roleId) {
+        if (VISIBLE_BUBBLES.isEmpty() || !bubblesEnabled(context) || !isEnabled(context) || FcmTransport.active(context)) return false;
+        String bindKey = bindingOrigin(context);
+        long generation = currentGeneration(context);
+        String digest = CompatNotificationBinding.cookieDigest(sessionCookie(context, origin(context)));
+        for (BubbleSession bubble : VISIBLE_BUBBLES.values()) {
+            if (bubble.roleId.equals(roleId) && bubble.bindKey.equals(bindKey) && bubble.generation == generation
+                    && !digest.isEmpty() && bubble.cookieDigest.equals(digest)) return true;
+        }
+        return false;
+    }
+
     static boolean foregroundFeedHealthy(String server) {
         return foregroundFeedHealthy(null, server);
     }
@@ -379,6 +439,8 @@ public final class PhoneNotifications {
                 && !feedScope.isEmpty() && feedCookie.equals(CompatNotificationBinding.cookieDigest(current));
     }
     static void setForegroundFeed(Context context,String server,String scope,boolean connected) {
+        // A single chat window must not replace the main feed or consume another friend’s alert.
+        if (context instanceof MainActivity && ((MainActivity) context).isBubbleHost()) return;
         if (server == null || server.isEmpty() || !server.equals(origin(context))) return;
         boolean wasHealthy = feedUntil != 0;
         feedOrigin=server;feedScope=scope;feedCookie=CompatNotificationBinding.cookieDigest(sessionCookie(context, server));
@@ -445,6 +507,7 @@ public final class PhoneNotifications {
                     .remove("cursor").remove("enabled_origin").remove("click_key").remove("click_instance").remove("click_cookie_digest").apply();
             context.getSystemService(JobScheduler.class).cancel(JOB_ID);
             context.getSystemService(JobScheduler.class).cancel(RECONNECT_JOB_ID);
+            LocalWakeAlarm.cancel(context);
             context.getSystemService(NotificationManager.class).cancel(TEST_ID);
             stopRealtime(context);
             clearMessages(context);
@@ -541,6 +604,7 @@ public final class PhoneNotifications {
             // Background-start restrictions are recoverable: the persisted job
             // remains enabled, and the actual mode is visible in native settings.
             connectionStatus(context, "实时连接未获系统允许；已启用系统延迟检查");
+            scheduleReconnect(context, 30);
         }
         }
     }
@@ -622,6 +686,14 @@ public final class PhoneNotifications {
         }
     }
 
+    private static PendingIntent bubbleIntent(Context context, String roleId) {
+        synchronized (STATE_LOCK) {
+            Intent intent = signedIntent(context, ChatBubbleActivity.class, Intent.ACTION_VIEW, roleId, "bubble");
+            int mutability = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | mutability);
+        }
+    }
+
     private static String actionProof(SharedPreferences settings, String action, String roleId, String messageId) {
         return CompatNotificationBinding.sign(settings.getString("click_key", ""),
                 settings.getString("click_instance", "") + ":action:" + action,
@@ -699,6 +771,7 @@ public final class PhoneNotifications {
 
     static void revokeAlerts(Context context) {
         synchronized (STATE_LOCK) {
+            VISIBLE_BUBBLES.clear();
             clearMessages(context);
         }
     }
@@ -706,6 +779,7 @@ public final class PhoneNotifications {
     static void clearMessages(Context context) {
         synchronized (STATE_LOCK) {
             RECENT_HISTORY.clear();
+            RECENT_ROLE_META.clear();
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             for (StatusBarNotification notification : manager.getActiveNotifications()) {
                 if (notification.getTag() != null && notification.getTag().startsWith("chat:")) {
@@ -724,7 +798,9 @@ public final class PhoneNotifications {
             for (StatusBarNotification item : manager.getActiveNotifications()) {
                 if (!tag.equals(item.getTag()) || item.getNotification().extras == null
                         || !throughMessageId.equals(item.getNotification().extras.getCharSequence(THROUGH_MESSAGE))) continue;
+                if (bubbleVisible(context, roleId)) return;
                 RECENT_HISTORY.remove(roleId);
+                RECENT_ROLE_META.remove(roleId);
                 manager.cancel(tag, item.getId());
                 updateGroupSummary(context, manager, null, false);
                 return;
@@ -744,6 +820,24 @@ public final class PhoneNotifications {
     }
 
     static final class AuthenticationExpired extends IOException {}
+    static final class RateLimited extends IOException {
+        final int retryAfterSeconds;
+        RateLimited(int retryAfterSeconds) {
+            super("HTTP 429");
+            this.retryAfterSeconds = retryAfterSeconds;
+        }
+    }
+
+    static int parseRetryAfter(HttpURLConnection connection, int fallback) {
+        String header = connection.getHeaderField("Retry-After");
+        if (header == null) return fallback;
+        try {
+            int parsed = Integer.parseInt(header.trim());
+            return Math.max(1, Math.min(300, parsed));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
 
     static void saveSessionCookie(Context context, HttpURLConnection connection, String serverOrigin, String sentCookie, long generation) {
         synchronized (STATE_LOCK) {
@@ -760,25 +854,35 @@ public final class PhoneNotifications {
     }
 
     private static JSONObject readSnapshot(Context context, String serverOrigin, String sessionCookie, long generation, String path) throws IOException, JSONException {
-        HttpURLConnection connection = connect(serverOrigin, path, sessionCookie, "application/json");
-        connection.setReadTimeout(10000);
-        try {
-            int code = connection.getResponseCode();
-            if (code == 401) throw new AuthenticationExpired();
-            if (code != 200) throw new IOException("HTTP " + code);
-            saveSessionCookie(context, connection, serverOrigin, sessionCookie, generation);
-            try (InputStream input = connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (output.size() + count > 1024 * 1024) throw new IOException("通知响应过大");
-                    output.write(buffer, 0, count);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection connection = connect(serverOrigin, path, sessionCookie, "application/json");
+            connection.setReadTimeout(10000);
+            connection.setRequestProperty("Connection", "close");
+            boolean readingBody = false;
+            try {
+                int code = connection.getResponseCode();
+                if (code == 401) throw new AuthenticationExpired();
+                if (code == 429) throw new RateLimited(parseRetryAfter(connection, 15));
+                if (code != 200) throw new IOException("HTTP " + code);
+                saveSessionCookie(context, connection, serverOrigin, sessionCookie, generation);
+                readingBody = true;
+                try (InputStream input = connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        if (output.size() + count > 1024 * 1024) throw new IOException("通知响应过大");
+                        output.write(buffer, 0, count);
+                    }
+                    return new JSONObject(output.toString("UTF-8"));
                 }
-                return new JSONObject(output.toString("UTF-8"));
+            } catch (IOException error) {
+                if (attempt == 0 && !readingBody && (error instanceof java.io.EOFException || error instanceof java.net.SocketException)) continue;
+                throw error;
+            } finally {
+                connection.disconnect();
             }
-        } finally {
-            connection.disconnect();
         }
+        throw new IOException("读取通知失败");
     }
 
     private static Map<String, JSONObject> conversations(JSONObject result) throws JSONException {
@@ -817,7 +921,7 @@ public final class PhoneNotifications {
     // Never dismiss a replacement posted while its request was in flight.
     private static boolean removeReadNotifications(Context context, NotificationManager manager,
             Map<String, JSONObject> conversations, Map<String, Long> before,
-            Map<String, List<JSONObject>> replacements) throws JSONException {
+            Map<String, List<JSONObject>> replacements, String serverOrigin, String sessionCookie) throws JSONException {
         if (Build.VERSION.SDK_INT >= 30) Api30.reconcileChatShortcuts(context, conversations);
         boolean changed = false;
         for (StatusBarNotification item : manager.getActiveNotifications()) {
@@ -826,6 +930,9 @@ public final class PhoneNotifications {
             if (before != null && !Long.valueOf(item.getPostTime()).equals(before.get(tag))) continue;
             String roleId = tag.substring(5);
             JSONObject role = conversations.get(roleId);
+            // Android closes a bubble when its underlying notification is cancelled.
+            // Explicit mute, deletion or session invalidation still wins.
+            if (role != null && !role.getBoolean("muted") && bubbleVisible(context, roleId)) continue;
             if (role != null && !role.getBoolean("muted") && role.getInt("unread") > 0) {
                 // New deliveries below replace their old card directly.
                 if (replacements != null && (replacements.containsKey(roleId) || role.has("quietThrough"))) continue;
@@ -845,8 +952,23 @@ public final class PhoneNotifications {
                     if(history!=null&&!history.isEmpty()&&previewEnabled(context)){
                         int accent=chatAccent(context);
                         boolean names=nameEnabled(context);
-                        String name=names?role.optString("name",GENERIC_TITLE):GENERIC_TITLE;
-                        Bitmap avatar=names?PhoneNotificationAvatar.fallback(name,accent):PhoneNotificationAvatar.anonymous(context,accent);
+                        RoleMeta cachedMeta=names?RECENT_ROLE_META.get(roleId):null;
+                        String serverName=names?role.optString("name",""):"";
+                        String name=names?(!serverName.isEmpty()?serverName:(cachedMeta!=null&&!cachedMeta.name.isEmpty()?cachedMeta.name:GENERIC_TITLE)):GENERIC_TITLE;
+                        Bitmap tile=null;
+                        if(names){
+                            String avatarPath=role.optString("avatar","");
+                            if(avatarPath.isEmpty()&&cachedMeta!=null)avatarPath=cachedMeta.avatar;
+                            try {
+                                tile=PhoneNotificationAvatar.read(context,serverOrigin,sessionCookie,avatarPath);
+                            } catch (IOException error) {
+                                android.util.Log.w("PipiNotifications", "本地通知头像暂不可用", error);
+                            }
+                            if(tile==null)tile=PhoneNotificationAvatar.fallback(name,accent);
+                        }else{
+                            tile=PhoneNotificationAvatar.anonymous(context,accent);
+                        }
+                        Bitmap avatar=PhoneNotificationAvatar.circular(tile);
                         Notification.Builder card=builder(context,MESSAGE_CHANNEL).setGroup(CHAT_GROUP)
                                 .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY).setOnlyAlertOnce(true)
                                 .setSmallIcon(R.drawable.ic_notification).setColor(accent).setCategory(Notification.CATEGORY_MESSAGE)
@@ -855,7 +977,14 @@ public final class PhoneNotifications {
                                 .setContentTitle(GENERIC_TITLE).setContentText(GENERIC_TEXT).build();
                         PhoneNotificationStyle.apply(card,safe,name,role.getInt("unread"),new ArrayList<>(history),avatar,lockscreenDetailEnabled(context));
                         String latest=history.get(history.size()-1).id;
-                        addQuickActions(context,card,roleId,latest);
+                        if (names || previewEnabled(context)) {
+                            addQuickActions(context,card,roleId,latest);
+                            if (Build.VERSION.SDK_INT >= 30) {
+                                Api30.applyConversation(context, card, roleId, name, avatar, PhoneNotificationAvatar.adaptive(tile, accent),
+                                        signedIntent(context, MainActivity.class, Intent.ACTION_VIEW, roleId, "shortcut")
+                                                .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                            }
+                        }
                         Notification replacement=card.build();
                         replacement.extras.putCharSequence(THROUGH_MESSAGE,latest);
                         JSONArray remaining=new JSONArray();
@@ -867,6 +996,7 @@ public final class PhoneNotifications {
                 }
                 continue;
             }
+            RECENT_ROLE_META.remove(roleId);
             RECENT_HISTORY.remove(roleId);
             manager.cancel(tag, item.getId());
             changed = true;
@@ -897,7 +1027,7 @@ public final class PhoneNotifications {
         Map<String, JSONObject> roles = conversations(result);
         synchronized (STATE_LOCK) {
             if (!sameAccount(context, server, digest, generation)) return;
-            if (removeReadNotifications(context, manager, roles, before, null) && !FcmTransport.active(context)) {
+            if (removeReadNotifications(context, manager, roles, before, null, server, session) && !FcmTransport.active(context)) {
                 boolean details = (nameEnabled(context) || previewEnabled(context)) && lockscreenDetailEnabled(context);
                 updateGroupSummary(context, manager, roles, details);
             }
@@ -926,7 +1056,7 @@ public final class PhoneNotifications {
             Map<String, List<JSONObject>> grouped = groupedMessages(messages, null);
             int accent = chatAccent(context);
             Map<String, Bitmap> avatars = new HashMap<>();
-            if (showName) {
+            if (showName && !visible) {
                 for (String id : grouped.keySet()) {
                     JSONObject role = conversations.get(id);
                     if (role == null || role.getBoolean("muted")) continue;
@@ -947,14 +1077,16 @@ public final class PhoneNotifications {
             if (!currentCursor.equals(cursor)) grouped = groupedMessages(messages, currentCursor.isEmpty() ? null : decodeCursor(currentCursor));
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             boolean removed = removeReadNotifications(context, manager, conversations, null,
-                    visible || !currentCursor.equals(cursor) ? null : grouped);
+                    visible || !currentCursor.equals(cursor) ? null : grouped, serverOrigin, sessionCookie);
             boolean lockscreenPublic = (preview || showName) && lockscreenDetailEnabled(context);
             if (!visible) {
                 for (Map.Entry<String, JSONObject> entry : conversations.entrySet()) {
                     JSONObject role = entry.getValue();
                     if (currentCursor.equals(cursor) && !grouped.containsKey(entry.getKey())
-                            && !role.getBoolean("muted") && role.getInt("unread")>0 && role.has("quietThrough")) {
+                            && !role.getBoolean("muted") && role.getInt("unread")>0 && role.has("quietThrough")
+                            && !bubbleVisible(context,entry.getKey())) {
                         RECENT_HISTORY.remove(entry.getKey());
+                        RECENT_ROLE_META.remove(entry.getKey());
                         quietCard(context,manager,entry.getKey(),role);
                     }
                 }
@@ -966,6 +1098,7 @@ public final class PhoneNotifications {
                     if (batch.isEmpty()) continue;
                     // An older server may still return the name and avatar when name=0.
                     String roleName = showName ? role.optString("name", GENERIC_TITLE) : GENERIC_TITLE;
+                    if (showName) RECENT_ROLE_META.put(roleId, new RoleMeta(roleName, role.optString("avatar", "")));
                     int unread = role.getInt("unread");
                     long latestAt = batch.get(batch.size() - 1).getLong("createdAt");
 
@@ -997,7 +1130,8 @@ public final class PhoneNotifications {
                             ? Collections.singletonList(new PhoneNotificationStyle.MessageItem(GENERIC_TEXT, latestAt))
                             : new ArrayList<>(stacked);
 
-                    Bitmap avatar = showName ? avatars.get(roleId) : PhoneNotificationAvatar.anonymous(context, accent);
+                    Bitmap tile = showName ? avatars.get(roleId) : PhoneNotificationAvatar.anonymous(context, accent);
+                    Bitmap avatar = PhoneNotificationAvatar.circular(tile);
                     Notification publicVersion = builder(context, MESSAGE_CHANNEL)
                             .setSmallIcon(R.drawable.ic_notification).setColor(accent)
                             .setContentTitle(GENERIC_TITLE).setContentText(GENERIC_TEXT).build();
@@ -1011,11 +1145,13 @@ public final class PhoneNotifications {
                             .setWhen(latestAt).setShowWhen(true);
                     PhoneNotificationStyle.apply(notification, publicVersion, roleName, unread, renderItems, avatar, lockscreenPublic);
                     String throughMessageId = batch.get(batch.size() - 1).getString("id");
-                    addQuickActions(context, notification, roleId, throughMessageId);
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        Api30.applyConversation(context, notification, roleId, roleName, avatar,
-                                signedIntent(context, MainActivity.class, Intent.ACTION_VIEW, roleId, "shortcut")
-                                        .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                    if (showName || preview) {
+                        addQuickActions(context, notification, roleId, throughMessageId);
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            Api30.applyConversation(context, notification, roleId, roleName, avatar, PhoneNotificationAvatar.adaptive(tile, accent),
+                                    signedIntent(context, MainActivity.class, Intent.ACTION_VIEW, roleId, "shortcut")
+                                            .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+                        }
                     }
                     if (Build.VERSION.SDK_INT < 26) notification.setDefaults(Notification.DEFAULT_ALL).setPriority(Notification.PRIORITY_HIGH);
                     // A foreground batch records its latest ID. Older siblings
@@ -1033,8 +1169,9 @@ public final class PhoneNotifications {
             }
             if (removed || !visible) updateGroupSummary(context, manager, conversations, lockscreenPublic);
             JSONObject next = decodeCursor(nextCursor);
-            prefs(context).edit().putString("cursor", mergeCursor(currentCursor, next.getLong("at"), next.getJSONArray("ids")))
-                    .putLong("last_check_at",System.currentTimeMillis()).apply();
+            SharedPreferences.Editor progress = prefs(context).edit().putLong("last_check_at", System.currentTimeMillis());
+            if (!visible || grouped.isEmpty()) progress.putString("cursor", mergeCursor(currentCursor, next.getLong("at"), next.getJSONArray("ids")));
+            progress.apply();
             return revision;
             }
         }
@@ -1085,11 +1222,17 @@ public final class PhoneNotifications {
             totalUnread += unread;
             summaryState.put(roleId).put(unread);
             // Never replay old Notification extras, which may contain revoked previews.
-            if (showName && role != null && !role.optString("name", "").isEmpty()
-                    && item.getNotification().extras.getCharSequence(THROUGH_MESSAGE) != null) {
-                inbox.addLine(role.optString("name") + "：" + unread + " 条新消息");
-                summaryState.put(role.optString("name"));
-                namedRows++;
+            if (showName && item.getNotification().extras.getCharSequence(THROUGH_MESSAGE) != null) {
+                String lineName = role != null ? role.optString("name", "") : "";
+                if (lineName.isEmpty()) {
+                    RoleMeta cachedMeta = RECENT_ROLE_META.get(roleId);
+                    if (cachedMeta != null) lineName = cachedMeta.name;
+                }
+                if (!lineName.isEmpty()) {
+                    inbox.addLine(lineName + "：" + unread + " 条新消息");
+                    summaryState.put(lineName);
+                    namedRows++;
+                }
             }
         }
         String fingerprint=summaryState.toString();
@@ -1202,10 +1345,31 @@ public final class PhoneNotifications {
             return "chat:" + currentGeneration(context) + ":" + prefs(context).getString("click_instance", "") + ":";
         }
 
+        static void suppressBubbleNotification(Context context, String roleId) {
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            if (manager == null) return;
+            for (StatusBarNotification item : manager.getActiveNotifications()) {
+                if (!("chat:" + roleId).equals(item.getTag())) continue;
+                Notification notification = item.getNotification();
+                Notification.BubbleMetadata previous = notification.getBubbleMetadata();
+                if (previous == null) return;
+                Notification.BubbleMetadata.Builder bubble = previous.getShortcutId() != null
+                        ? new Notification.BubbleMetadata.Builder(previous.getShortcutId())
+                        : new Notification.BubbleMetadata.Builder(previous.getIntent(), previous.getIcon());
+                if (previous.getDesiredHeightResId() != 0) bubble.setDesiredHeightResId(previous.getDesiredHeightResId());
+                else bubble.setDesiredHeight(previous.getDesiredHeight());
+                bubble.setAutoExpandBubble(previous.getAutoExpandBubble()).setDeleteIntent(previous.getDeleteIntent())
+                        .setSuppressNotification(true);
+                Notification updated = Notification.Builder.recoverBuilder(context, notification)
+                        .setBubbleMetadata(bubble.build()).setOnlyAlertOnce(true).build();
+                manager.notify(item.getTag(), item.getId(), updated);
+                return;
+            }
+        }
+
         static void applyConversation(Context context, Notification.Builder builder, String roleId, String roleName,
-                                               Bitmap avatar, Intent shortcutIntent) {
+                                      Bitmap avatar, Bitmap adaptive, Intent shortcutIntent) {
             String shortcutId = shortcutPrefix(context) + roleId;
-            Bitmap adaptive = PhoneNotificationAvatar.adaptive(avatar);
             Icon shortcutIcon = adaptive != null ? Icon.createWithAdaptiveBitmap(adaptive) : Icon.createWithResource(context, R.drawable.ic_notification);
             Person person = new Person.Builder().setKey(roleId).setName(roleName)
                     .setIcon(avatar != null ? Icon.createWithBitmap(avatar) : shortcutIcon).build();
@@ -1225,9 +1389,19 @@ public final class PhoneNotifications {
                     builder.setShortcutId(shortcutId);
                 } catch (RuntimeException error) {
                     android.util.Log.w("PipiNotifications", "推送对话快捷方式失败", error);
+                    return;
+                }
+                if (bubblesEnabled(context)) {
+                    try {
+                        builder.setBubbleMetadata(new Notification.BubbleMetadata.Builder(bubbleIntent(context, roleId), shortcutIcon)
+                                .setDesiredHeight(600)
+                                .setSuppressNotification(bubbleVisible(context, roleId))
+                                .build());
+                    } catch (RuntimeException error) {
+                        android.util.Log.w("PipiNotifications", "无法附加气泡，保留普通通知", error);
+                    }
                 }
             }
-
         }
     }
 }

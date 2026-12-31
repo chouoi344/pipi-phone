@@ -93,14 +93,14 @@ function simulateTimeout(t,expected){
 }
 const aborting=signal=>new Promise((_,reject)=>{checkAbort(signal);signal.addEventListener('abort',()=>reject(signal.reason),{once:true});});
 
-test('an embedding timeout uses the whole 3.5s recall budget and skips reranking',async t=>{
-  const f=recallFixture();simulateTimeout(t,[3500]);
+test('an embedding timeout uses the whole 6.5s recall budget and skips reranking',async t=>{
+  const f=recallFixture();simulateTimeout(t,[6500]);
   const result=await Memory.recallForPrompt(f.state,f.roleId,'金桔',{modelApi:{embed:async(_s,_q,{signal})=>aborting(signal),rerank:async()=>assert.fail('recall deadline already elapsed')}});
   assert.equal(result.cards[0].content,'喜欢金桔');
 });
 
 test('reranking shares the embedding deadline and its timeout keeps lexical recall',async t=>{
-  const f=recallFixture();simulateTimeout(t,[3500]);let embeddingSignal,ranked=false;
+  const f=recallFixture();simulateTimeout(t,[6500]);let embeddingSignal,ranked=false;
   const result=await Memory.recallForPrompt(f.state,f.roleId,'金桔',{modelApi:{
     embed:async(_s,_q,{signal})=>{embeddingSignal=signal;return [1,0];},
     rerank:async(_s,_q,_c,{signal})=>{assert.equal(signal,embeddingSignal);ranked=true;return aborting(signal);}

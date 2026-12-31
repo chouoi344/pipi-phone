@@ -53,14 +53,14 @@ test('F-30 收款能力与好友实际收到的工具一致，失效绑定退回
   ai.assign.chat='';assert.equal(availability(s,friend).modelReady,false);
   assert.equal(S.publicState(s,{runtimeModels:false}).paymentAvailability,undefined);
 });
-test('F-30 某个服务明确拒绝工具后能力同步，切回可用的主模型不串卡',async()=>{
+test('F-30 第 6 站：单次工具拒绝不再进入 30 分钟静默暂停，能力保持与配置同步不串卡',async()=>{
   const {s,friend,personal,other}=fixture();
   personal.capabilities.push('tool_use');
   const resolved=await M.resolveChat(s,'chat',{role:friend});
   B.observed(resolved,{type:'tools'});
-  assert.equal(availability(s,friend).canReceive,false);
+  assert.equal(availability(s,friend).canReceive,true);
   assert.equal(availability(s,other).canReceive,true);
-  assert.ok(!(await M.resolveChat(s,'chat',{role:friend})).capabilities.includes('tool_use'));
+  assert.ok((await M.resolveChat(s,'chat',{role:friend})).capabilities.includes('tool_use'));
 });
 const row=(model,at=Date.now(),extra={})=>({modelId:'card',model,at,purpose:'chat',inputTokens:4,outputTokens:7,success:true,estimated:false,...extra});
 function totalsMatch(report){

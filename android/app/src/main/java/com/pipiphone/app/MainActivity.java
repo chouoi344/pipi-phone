@@ -22,6 +22,10 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
@@ -156,10 +160,17 @@ public class MainActivity extends Activity {
     private AppUpdater appUpdater;
     private String updateEntryScript;
     private String pendingRoleId, pendingDownloadUrl, pendingDownloadCookie;
+    private String bubbleRoleId;
+    private SharedPreferences.OnSharedPreferenceChangeListener bubbleSessionListener;
     private Intent pendingNotificationIntent;
     private String bundleStatus = "尚未连接服务器";
     private boolean pageReady, backInFlight, changingNotificationSwitch, initialConnect, paused, notificationsAfterLogin;
     private boolean recoveringRenderer;
+    private boolean pendingRendererRecreate;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback activeNetworkCallback;
+    private Network latestActiveNetwork;
+    private long lastNetworkWakeAt;
     private String notificationPermissionOrigin;
     private int topInset, bottomInset, leftInset, rightInset, imeHeight, connectionGeneration, loginGeneration;
     private boolean imeOpen, lightStatusBarIcons, lightNavigationIcons, webCanBack;
@@ -232,7 +243,7 @@ public class MainActivity extends Activity {
             @Override public String currentCookie() { return PhoneNotifications.cookie(currentOrigin()); }
             @Override public boolean trustedPage() { return web != null && origin.isAppPage(web.getUrl()); }
             @Override public void checkpoint(Runnable completed) {
-                if (!origin.isAppPage(web.getUrl())) { completed.run(); return; }
+                if (web == null || !origin.isAppPage(web.getUrl())) { completed.run(); return; }
                 web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",ignored -> completed.run());
             }
         });
@@ -277,6 +288,18 @@ public class MainActivity extends Activity {
         initialConnect = startupMode == AppMode.Value.UNSET
                 || startupMode == AppMode.Value.SERVER && !prefs.contains("server_origin");
         takeIntent(getIntent());
+        if (isBubbleHost()) {
+            // Android can keep a collapsed task alive after its notification is gone.
+            // Retire the old task as soon as its privacy or login binding changes.
+            bubbleSessionListener = (settings, key) -> {
+                if (key == null || "generation".equals(key) || "click_instance".equals(key)
+                        || "enabled".equals(key) || "enabled_origin".equals(key)) {
+                    closeExpiredBubble();
+                }
+            };
+            PhoneNotifications.prefs(this).registerOnSharedPreferenceChangeListener(bubbleSessionListener);
+            if (closeExpiredBubble()) return;
+        }
         if (startupMode == AppMode.Value.UNSET) showFirstLaunchMode();
         else if (startupMode == AppMode.Value.LOCAL) {
             initialConnect = false;
@@ -360,7 +383,7 @@ public class MainActivity extends Activity {
                 String currentCookies = cookies.getCookie(readyOrigin.value + "/");
                 if (currentCookies != null) for (String cookie : currentCookies.split(";"))
                     if (cookie.trim().equals("pipi_local_gate=" + gate)) gateMatches = true;
-                boolean keepCurrentPage = gateMatches && readyOrigin.value.equals(origin.value) && pageReady
+                boolean keepCurrentPage = web != null && gateMatches && readyOrigin.value.equals(origin.value) && pageReady
                         && readyOrigin.isAppPage(web.getUrl()) && errorPanel == null;
                 origin = readyOrigin;
                 cookies.setCookie(readyOrigin.value + "/",
@@ -402,7 +425,7 @@ public class MainActivity extends Activity {
             removeLocalStartup();
             LocalNodeServer.wake(getApplicationContext());
             offerRecoveredPhoto();
-            if (origin != null && origin.isAppPage(web.getUrl())) {
+            if (web != null && origin != null && origin.isAppPage(web.getUrl())) {
                 web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pipi:native-resume'))", null);
             }
         } else {
@@ -422,7 +445,7 @@ public class MainActivity extends Activity {
 
     // Settings in the trusted client already provide the full notifications page.
     private boolean hasNotificationPage() {
-        return pageReady && assets != null && assets.enabled && origin.isAppPage(web.getUrl());
+        return web != null && pageReady && assets != null && assets.enabled && origin.isAppPage(web.getUrl());
     }
 
     private void connectFromLocal() {
@@ -596,6 +619,7 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation") private void createWebView() {
+        PhoneNotifications.markWebViewActive();
         web = new WebView(this) {
             @Override public boolean onKeyPreIme(int key, KeyEvent event) {
                 if (Build.VERSION.SDK_INT >= 30 && key == KeyEvent.KEYCODE_BACK && imeOpen) {
@@ -677,6 +701,7 @@ public class MainActivity extends Activity {
         try { assets = new AssetBundle(getApplicationContext(),prefs,destination,()->scopeForReading(destination)); }
         catch (Exception error) { showError("安装包页面资源有问题：" + error.getMessage()); return; }
         final AssetBundle nextAssets = assets;
+        if (isBubbleHost()) nextAssets.forBubble(bubbleRoleId);
         if (AppMode.isLocal(this)) nextAssets.useLocalMode();
         warmBoot=!AppMode.isLocal(this)&&warmStartAvailable(nextAssets);showConnecting();
         bundleStatus = AppMode.isLocal(this) ? "本机离线模式正在启动" : "内置页面正在启动，正在核对服务器协议";
@@ -712,9 +737,11 @@ public class MainActivity extends Activity {
                 }
                 updateSettingsStatus();
                 if (nextAssets.requiresServerPage() && allowServerNavigation) {
-                    nextAssets.useServerMode();
-                    startupMark("server_page");
-                    web.loadUrl(destination.value + (enterChats ? "/?android_entry=chats" : "/"));
+                    if (web != null) {
+                        nextAssets.useServerMode();
+                        startupMark("server_page");
+                        web.loadUrl(destination.value + (enterChats ? "/?android_entry=chats" : "/"));
+                    }
                 } else if (pageReady && nextAssets.allowsBusiness()) {
                     PhoneNotifications.onPageFinished(MainActivity.this);
                     FcmTransport.onPageFinished(MainActivity.this);
@@ -780,7 +807,7 @@ public class MainActivity extends Activity {
         String token=assets==null?nativeRecordingToken:assets.currentDocumentToken();
         closeSessionPort();
         revokeMediaSession();
-        if (expired.isEmpty() || !origin.isAppPage(web.getUrl())) return;
+        if (expired.isEmpty() || web == null || !origin.isAppPage(web.getUrl())) return;
         String id=JSONObject.quote(expired),server=JSONObject.quote(origin.value),document=JSONObject.quote(token==null?"":token);
         // Revoke this document's offline claim even before its cache module starts reading.
         // The targeted clear also cancels an in-flight native-scope recovery without touching a new account.
@@ -796,12 +823,12 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(expireForegroundFeed);
         if (AppMode.isLocal(this)) {
             ModeSessionCookies.clearLocalSession(this);
-            web.clearCache(true);
+            if (web != null) web.clearCache(true);
             PhoneNotifications.setForegroundFeed(this,origin.value,"",false);
             return;
         }
         mediaCache.clear(true);
-        web.clearCache(true);
+        if (web != null) web.clearCache(true);
         if (!prefs.edit().remove("media_origin").remove("media_scope").remove("media_cookie_digest")
                 .remove("media_snapshot_scope").remove("media_snapshot_at").commit()) showError("本机缓存身份清理失败，请在系统设置中清除 App 存储后重新登录");
         PhoneNotifications.setForegroundFeed(this,origin.value,"",false);
@@ -894,7 +921,7 @@ public class MainActivity extends Activity {
     }
 
     private void offerSessionPort(WebView view,AssetBundle document,String token) {
-        if(sessionPort!=null || token==null || view!=web || document!=assets || !document.ownsMicrophoneToken(token)
+        if(sessionPort!=null || token==null || view==null || view!=web || document!=assets || !document.ownsMicrophoneToken(token)
                 || !origin.isAppPage(view.getUrl()))return;
         WebMessagePort[] pair=view.createWebMessageChannel();
         sessionPort=pair[0];
@@ -923,6 +950,7 @@ public class MainActivity extends Activity {
     private String handleSessionCommand(String command,boolean trusted,boolean issued) {
         if ("begin".equals(command)) {
             if (!trusted) return "denied";
+            CookieManager.getInstance().flush();
             if (AppMode.isLocal(this)) ModeSessionCookies.saveLocalSession(this, origin.value);
             verifyMediaSession("");PhoneNotifications.resumeAfterLogin(this);updateSettingsStatus();return "ok";
         }
@@ -930,6 +958,13 @@ public class MainActivity extends Activity {
         try {
             JSONObject value=new JSONObject(command);String action=value.optString("action"),scope=value.optString("scope");
             if ("ready".equals(action)) return "ok";
+            if ("collapse-bubble".equals(action)) {
+                if (!isBubbleHost() || !pageReady || paused || !notificationTargetsCurrentSession(getIntent())) return "denied";
+                handler.post(() -> {
+                    if (!paused && !closeExpiredBubble()) systemBubbleBack();
+                });
+                return "queued";
+            }
             if ("verify".equals(action) && assets!=null) {
                 final AssetBundle document=assets;
                 if(document.beginReverification())verifyCompatibility(document,origin,connectionGeneration,false,false);
@@ -1117,6 +1152,13 @@ public class MainActivity extends Activity {
             surface.removeView(connectionLine);
             closeSessionPort();
             view.destroy();
+            if (paused) {
+                localStartGeneration++;
+                localStartPending = false;
+                web = null;
+                pendingRendererRecreate = true;
+                return true;
+            }
             createWebView();
             surface.requestApplyInsets();
             if (retry) connect(null);
@@ -1231,7 +1273,15 @@ public class MainActivity extends Activity {
         @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error) {
             if (view!=web || !request.isForMainFrame()) return;
             int code=error.getErrorCode();
-            if ((code==ERROR_CONNECT || code==ERROR_TIMEOUT || code==ERROR_IO || code==ERROR_HOST_LOOKUP)
+            String description=error.getDescription()==null?"":error.getDescription().toString();
+            boolean transientUnknown=code==ERROR_UNKNOWN&&(
+                    description.contains("ERR_NETWORK_CHANGED")||
+                    description.contains("ERR_CONNECTION_")||
+                    description.contains("ERR_INTERNET_DISCONNECTED")||
+                    description.contains("ERR_NAME_NOT_RESOLVED")||
+                    description.contains("ERR_ADDRESS_UNREACHABLE")||
+                    description.contains("ERR_TIMED_OUT"));
+            if ((code==ERROR_CONNECT || code==ERROR_TIMEOUT || code==ERROR_IO || code==ERROR_HOST_LOOKUP || transientUnknown)
                     && retryEntry(request)) return;
             showError("连接失败：" + error.getDescription());
         }
@@ -1245,7 +1295,10 @@ public class MainActivity extends Activity {
             if (status>=400) showError("服务器返回 " + status + "，请检查连接地址");
         }
         @Override public void onReceivedSslError(WebView view,SslErrorHandler action,SslError error) {
-            action.cancel(); showError("服务器 HTTPS 证书不受信任，请修复证书后重试");
+            action.cancel();
+            if (error == null || error.getUrl() == null || origin.owns(Uri.parse(error.getUrl()))) {
+                showError("服务器 HTTPS 证书不受信任，请修复证书后重试");
+            }
         }
     }
 
@@ -1674,7 +1727,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkpoint() {
-        if (origin.isAppPage(web.getUrl())) web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
+        if (web != null && origin.isAppPage(web.getUrl())) web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
     }
 
     private void backStage(String stage,float progress,String edge) {
@@ -1717,6 +1770,11 @@ public class MainActivity extends Activity {
     }
 
     private void handleRootBack(boolean shouldCheckpoint) {
+        if (isBubbleHost()) {
+            if (shouldCheckpoint) checkpoint();
+            systemBubbleBack();
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         if (lastRootBackAt > 0 && now - lastRootBackAt <= ROOT_BACK_WINDOW_MS) {
             clearRootBackHint();
@@ -1726,6 +1784,12 @@ public class MainActivity extends Activity {
         }
         lastRootBackAt = now;
         showRootBackHint();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void systemBubbleBack() {
+        // Let the OS collapse its embedded task, retaining the bubble and the draft.
+        super.onBackPressed();
     }
 
     private void showRootBackHint() {
@@ -1784,7 +1848,16 @@ public class MainActivity extends Activity {
 
     @android.annotation.TargetApi(30)
     private void dismissKeyboardInput() {
-        if (origin.isAppPage(web.getUrl())) {
+        if (web != null && isBubbleHost()) {
+            // Embedded tasks may not own the window insets controller. Release the
+            // editor as well so an IME cannot immediately reopen over the bubble.
+            android.view.inputmethod.InputMethodManager input = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (input != null) input.hideSoftInputFromWindow(web.getWindowToken(), 0);
+            if (origin.isAppPage(web.getUrl())) {
+                web.evaluateJavascript("document.activeElement?.blur()", null);
+            }
+        }
+        if (web != null && origin.isAppPage(web.getUrl())) {
             web.evaluateJavascript("(function(){var input=document.querySelector('.moment-comment-bar textarea');"
                     + "if(input&&document.activeElement===input&&window.PipiFeatures&&window.PipiFeatures.closeCommentBar)window.PipiFeatures.closeCommentBar();})()",null);
         }
@@ -2233,6 +2306,10 @@ public class MainActivity extends Activity {
         if(SETTINGS_ACTION.equals(intent.getAction())) handler.post(this::showSettings);
         if(notificationTargetsCurrentSession(intent)) {
             pendingRoleId=intent.getStringExtra("roleId"); pendingNotificationIntent=new Intent(intent);
+            if (isBubbleHost()) {
+                bubbleRoleId = pendingRoleId;
+                if (!paused) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, true);
+            }
         }
     }
 
@@ -2279,20 +2356,56 @@ public class MainActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if(hasFocus&&surface!=null)surface.requestApplyInsets();
     }
+    private boolean closeExpiredBubble() {
+        if (!isBubbleHost()) return false;
+        if (isFinishing() || isDestroyed()) return true;
+        if (notificationTargetsCurrentSession(getIntent())) return false;
+        clearPendingNotification();
+        finishAndRemoveTask();
+        return true;
+    }
+
+    protected boolean isBubbleHost() { return false; }
+
     private void setNotificationVisibility(boolean resumed) {
-        PhoneNotifications.setVisible(this, resumed);
-        FcmTransport.setVisible(this, resumed);
+        if (isBubbleHost()) {
+            PhoneNotifications.setBubbleVisible(this, bubbleRoleId,
+                    resumed && notificationTargetsCurrentSession(getIntent()));
+        } else {
+            PhoneNotifications.setVisible(this, resumed);
+            FcmTransport.setVisible(this, resumed);
+        }
     }
 
     @Override protected void onResume() {
-        super.onResume();LocalNodeServer.setForeground(true);paused=false;clearRootBackHint();appUpdater.setVisible(true);
+        super.onResume();
+        if (closeExpiredBubble()) return;
+        LocalNodeServer.setForeground(true);paused=false;clearRootBackHint();appUpdater.setVisible(true);
+        if (pendingRendererRecreate || web == null) {
+            pendingRendererRecreate = false;
+            createWebView();
+            surface.requestApplyInsets();
+            if (AppMode.isLocal(this)) { if (!localStartPending) startLocalNode(false); }
+            else connect(null);
+            applyStatusBarAppearance();
+            if(voicePlayer!=null)voicePlayer.onForeground();
+            setNotificationVisibility(true);
+            return;
+        }
         if (AppMode.isLocal(this) && !localStartPending) startLocalNode(false);
         web.onResume();
         if (entryRetry!=null) {
             handler.removeCallbacks(entryRetry);
             handler.post(entryRetry);
+        } else if (errorPanel!=null && !AppMode.isLocal(this) && hasUsableNetwork()) {
+            connect(null);
         } else if (pageReady && errorPanel==null && !AppMode.isLocal(this) && origin.isAppPage(web.getUrl())) {
-            postNativeEvent(NativeHostBridge.event("resume"));
+            if (!postNativeEvent(NativeHostBridge.event("resume"))) {
+                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pipi:native-resume'))", null);
+            }
+            if (!mediaNetworkReady && !pendingMediaScope.isEmpty() && assets != null && assets.allowsBusiness()) {
+                verifyMediaSession(pendingMediaScope);
+            }
         }
         if(surface!=null)surface.requestApplyInsets();
         applyStatusBarAppearance();
@@ -2313,18 +2426,113 @@ public class MainActivity extends Activity {
         voiceCapture.cancel();
         if(voicePlayer!=null)voicePlayer.onBackground(screenLockedForVoice());
         paused=true;appUpdater.setVisible(false);
-        if(origin.isAppPage(web.getUrl())) {
+        if(web!=null&&origin.isAppPage(web.getUrl())) {
             web.evaluateJavascript("window.PipiAndroidPage&&window.PipiAndroidPage.checkpoint()",null);
+            if (!AppMode.isLocal(this)) {
+                web.evaluateJavascript("window.PipiChatNotice&&window.PipiChatNotice.reportVisibility(true)",null);
+            }
         }
         if (AppMode.isLocal(this)) {
             if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
             LocalNodeServer.checkpoint(getApplicationContext());
         }
-        web.onPause();
+        if(web!=null)web.onPause();
         runWork(CookieManager.getInstance()::flush, () -> {});
         setNotificationVisibility(false);super.onPause();
     }
+    private boolean hasUsableNetwork() {
+        if (Build.VERSION.SDK_INT < 23 || connectivityManager == null) return true;
+        try {
+            Network active = connectivityManager.getActiveNetwork();
+            if (active == null) return false;
+            NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(active);
+            if (caps == null) return false;
+            if (origin != null && origin.isPrivateHost()) {
+                return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET);
+            }
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL);
+        } catch (RuntimeException error) {
+            return true;
+        }
+    }
+
+    private void handleForegroundNetwork(Network network, NetworkCapabilities caps) {
+        if (isDestroyed() || paused || AppMode.isLocal(this) || origin == null || network == null) return;
+        boolean usable = caps != null && (origin.isPrivateHost()
+                ? (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+                : (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)));
+        if (!usable) return;
+        boolean networkChanged = !network.equals(latestActiveNetwork);
+        latestActiveNetwork = network;
+        if (!networkChanged && errorPanel == null && mediaNetworkReady) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastNetworkWakeAt < 1500 && errorPanel == null && mediaNetworkReady) return;
+        lastNetworkWakeAt = now;
+        if (errorPanel != null && entryRetry == null) {
+            connect(null);
+            return;
+        }
+        if (web != null && pageReady && origin.isAppPage(web.getUrl())) {
+            if (!postNativeEvent(NativeHostBridge.event("network-change"))) {
+                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('pipi:native-resume',{detail:{reason:'network-change'}}))", null);
+            }
+            if (!mediaNetworkReady && !pendingMediaScope.isEmpty() && assets != null && assets.allowsBusiness()) {
+                verifyMediaSession(pendingMediaScope);
+            }
+            if (assets != null && assets.beginReverification()) {
+                verifyCompatibility(assets, origin, connectionGeneration, false, false);
+            }
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (connectivityManager == null) connectivityManager = getSystemService(ConnectivityManager.class);
+        if (connectivityManager == null || activeNetworkCallback != null) return;
+        if (Build.VERSION.SDK_INT >= 23) {
+            try { latestActiveNetwork = connectivityManager.getActiveNetwork(); }
+            catch (RuntimeException ignored) {}
+        }
+        ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
+            @Override public void onAvailable(Network network) {
+                handler.post(() -> {
+                    if (isDestroyed() || connectivityManager == null) return;
+                    NetworkCapabilities caps = null;
+                    try { caps = connectivityManager.getNetworkCapabilities(network); }
+                    catch (RuntimeException ignored) {}
+                    handleForegroundNetwork(network, caps);
+                });
+            }
+            @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                handler.post(() -> handleForegroundNetwork(network, caps));
+            }
+            @Override public void onLost(Network network) {
+                handler.post(() -> {
+                    if (network != null && network.equals(latestActiveNetwork)) latestActiveNetwork = null;
+                });
+            }
+        };
+        try {
+            if (Build.VERSION.SDK_INT >= 24) connectivityManager.registerDefaultNetworkCallback(callback);
+            else connectivityManager.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), callback);
+            activeNetworkCallback = callback;
+        } catch (RuntimeException error) {
+            android.util.Log.w("PipiPhone", "前台网络监听不可用，保留现有重连策略", error);
+        }
+    }
+
     @Override protected void onStop() {
+        if (connectivityManager != null && activeNetworkCallback != null) {
+            try { connectivityManager.unregisterNetworkCallback(activeNetworkCallback); }
+            catch (RuntimeException ignored) {}
+            finally { activeNetworkCallback = null; }
+        }
         if (AppMode.isLocal(this)) {
             if (origin != null) ModeSessionCookies.saveLocalSession(this, origin.value);
             LocalNodeServer.checkpoint(getApplicationContext());
@@ -2333,7 +2541,11 @@ public class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle out) {
         savePhotoState(out);
-        appUpdater.save(out);checkpoint();Bundle history=new Bundle();web.saveState(history);out.putBundle("web_state",history);out.putString("server_origin",origin.value);super.onSaveInstanceState(out);
+        appUpdater.save(out);checkpoint();
+        if (web != null) {
+            Bundle history=new Bundle();web.saveState(history);out.putBundle("web_state",history);
+        }
+        out.putString("server_origin",origin.value);super.onSaveInstanceState(out);
     }
     @Override public void onConfigurationChanged(Configuration config) {super.onConfigurationChanged(config);configureWindow();surface.requestApplyInsets();}
     @Override public boolean onKeyUp(int key,KeyEvent event) {if(key==KeyEvent.KEYCODE_MENU){showSettings();return true;}return super.onKeyUp(key,event);}
@@ -2342,12 +2554,17 @@ public class MainActivity extends Activity {
         if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_BACKGROUND) {
             // Release RAM-only caches under genuine memory pressure (never on TRIM_MEMORY_UI_HIDDEN app switches).
             if (!isDestroyed() && web != null) web.clearCache(false);
+            if (AppMode.isLocal(this)) LocalNodeServer.trimMemory(this);
             if (level == TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_MODERATE) {
                 AssetBundle.trimMemory();
             }
         }
     }
     @Override protected void onDestroy() {
+        if (bubbleSessionListener != null) {
+            PhoneNotifications.prefs(this).unregisterOnSharedPreferenceChangeListener(bubbleSessionListener);
+        }
+        if (isBubbleHost()) PhoneNotifications.setBubbleVisible(this, bubbleRoleId, false);
         cancelEntryRetry();
         discardCameraOutput(takeCameraOutput());
         if (imeLayoutListener != null) {
@@ -2371,7 +2588,11 @@ public class MainActivity extends Activity {
         if(recordingRequest!=null)recordingRequest.deny();
         if(Build.VERSION.SDK_INT>=33 && systemBackCallback!=null)
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback)systemBackCallback);
-        surface.removeView(web);web.destroy();super.onDestroy();
+        if (web != null) {
+            surface.removeView(web);
+            web.destroy();
+        }
+        super.onDestroy();
     }
 
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants) {
@@ -2396,7 +2617,7 @@ public class MainActivity extends Activity {
                 toast("麦克风未开启，可在系统应用设置中允许录音");
             }
         } else if(request==MICROPHONE && recordingRequest!=null) {
-            if(allowed && origin.isAppPage(web.getUrl()) && origin.owns(recordingRequest.getOrigin())) recordingRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            if(allowed && web != null && origin.isAppPage(web.getUrl()) && origin.owns(recordingRequest.getOrigin())) recordingRequest.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
             else {recordingRequest.deny();toast("录音权限未开启，可在系统应用设置中允许麦克风");}
             recordingRequest=null;
         } else if(request==NOTIFICATIONS) {

@@ -18,6 +18,12 @@ final class KeepaliveSettingsTest {
         check(generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("会打开应用信息")&&generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("直接跳过"),"generic autostart names the actual fallback and optional step");
         check(generic.getJSONArray("steps").getJSONObject(2).getString("title").contains("电池")&&generic.getJSONArray("steps").getJSONObject(2).getString("detail").contains("请点进「电池」"),"generic background guide names the actual battery action");
         check(generic.getBoolean("permissionAllowed")&&generic.getInt("channelImportance")==-1,"app permission and channel are distinct");
+        check(generic.getBoolean("exactAlarmAllowed"),"exact alarm allowed reported when granted");
+        LocalWakeAlarm.exactAllowed=false;
+        check(!new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}")).getBoolean("exactAlarmAllowed"),"exact alarm false reported when revoked");
+        LocalWakeAlarm.exactAllowed=true;
+        check(generic.getJSONArray("steps").getJSONObject(1).getString("detail").contains("闹钟和提醒"),"guidance mentions offline exact alarm permission");
+        check(generic.getJSONArray("steps").getJSONObject(2).getString("detail").contains("锁屏"),"guidance mentions lockscreen notifications");
         JSONObject preview=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"test\"}"));
         check(preview.getLong("lastNotificationTest")==456 && preview.getLong("lastNotificationCheck")==123 && !preview.getBoolean("systemPush"),"test and sync timestamps must differ");
         JSONObject missingChannel=new JSONObject(KeepaliveSettings.handle(activity,"{\"action\":\"get\"}"));check(missingChannel.getBoolean("notificationChannelSupported"),"API 26+ exposes channel controls");check(!missingChannel.getBoolean("channelReady"),"a missing channel still needs setup");

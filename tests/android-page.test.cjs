@@ -27,6 +27,7 @@ function fixture(options={}){
   if(options.token)document.querySelector=selector=>selector==='meta[name="pipi-recording"]'?{content:options.token}:shell;
   if(options.pipi)window.Pipi=options.pipi;
   if(options.nativeHost)window.PipiNativeHost=options.nativeHost;
+  if(options.bubbleRole)window.__pipiBubbleRole=options.bubbleRole;
   let route={name:'chat',arg:'one'},ready=true,clears=0,backs=0,retries=0,canBack=true,covered=false,openAllowed=true,confirmed=options.confirmed===true;
   let checkpoint={route,stack:[{name:'chats'}],drafts:[{roleId:'one',text:'未发送草稿'}],chats:[{roleId:'one',name:'好友一',top:144,bottom:false,anchor:'old-message',offset:-12,limit:240,messages:[{id:'old-message',sender:'assistant',content:'已经读过的文字'}]}]};
   const timers=new Map();let sequence=0;
@@ -47,6 +48,24 @@ function cursorPort(f,supported=true,notificationReconcile=false){
   return {sent,port,cursors:()=>sent.filter(row=>row.action==='notification-cursor')};
 }
 const cursorState=messages=>({messages,roles:[],settings:{}});
+test('小窗只恢复图标对应的人，返回只收起小窗，普通网页不受影响',async()=>{
+  const main=fixture();main.api.beginSession(scope);await main.api.flush();
+  const chat=fixture({cache:main.cache,bubbleRole:'two',sessionResume:true,sessionEvents:true,token:'cursor-document'});
+  chat.hydrate(scope);chat.api.beginSession(scope);
+  const peer=cursorPort(chat);
+  const restored=chat.api.restore();
+  assert.equal(restored.route.name,'chat');
+  assert.equal(restored.route.arg,'two');
+  assert.equal(restored.stack.length,0);
+  assert.equal(chat.api.openChat('one',scope),false);
+  assert.deepEqual(chat.messages,[]);
+  assert.equal(chat.api.collapseBubble(),true);
+  assert.equal(peer.sent.filter(row=>row.action==='collapse-bubble').length,1);
+  assert.equal(main.api.collapseBubble(),false);
+  const browser=fixture({web:true,bubbleRole:'two'});
+  assert.equal(browser.pageState.bubbleRole,'');
+  assert.equal(browser.pageState.collapseBubble(),false);
+});
 test('Android asks native to check posted alerts on confirmed unread changes without exposing contact IDs',()=>{
   const f=fixture({sessionResume:true,sessionEvents:true,token:'cursor-document'});
   const state=(...roles)=>({messages:[],roles,settings:{}}),a={id:'private-friend-a',unread:2},b={id:'private-friend-b',unread:1};

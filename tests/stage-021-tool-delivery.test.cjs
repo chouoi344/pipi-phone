@@ -180,7 +180,7 @@ test('providers.generateImage handles OneAPI empty b64_json+url, unpadded/URL-sa
   }
 });
 
-test('all 18 independent public tools expose valid schemas and localMode cleanly filters server-only tools',()=>{
+test('all 21 independent public tools expose valid schemas and localMode cleanly filters server-only tools',()=>{
   const state=S.initial();
   R.ensure(state);
   state.settings.modules.actions={...R.values(state,'actions'),enabled:true};
@@ -208,9 +208,9 @@ test('all 18 independent public tools expose valid schemas and localMode cleanly
   const serverTools=R.tools(state,role,null,{localMode:false});
   assert.deepEqual(serverTools.map(t=>t.function.name),[
     'comment_moment','forget_memory','future_task','handle_payment','like_moment',
-    'memorize_memory','pat_user','post_moment','query_life_schedule','recall_memory',
-    'recall_message','reply_quote','select_message_targets','send_photo',
-    'send_redpacket','send_transfer','send_voice','update_own_profile'
+    'memorize_memory','pat_user','pause_outreach','post_moment','query_life_schedule','recall_memory',
+    'recall_message','reply_quote','search_stickers','select_message_targets','send_photo',
+    'send_redpacket','send_sticker','send_transfer','send_voice','update_own_profile'
   ]);
 
   const localTools=R.tools(state,role,null,{localMode:true});

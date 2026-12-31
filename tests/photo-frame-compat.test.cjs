@@ -54,7 +54,7 @@ test('旧全身照的组照说明只保留一次，重新编号时不重复添�
 test('全身只对本张生效，保留画风、远景、遮挡及无脸图的选择',()=>{
   const core=require('../lib/engine/photo-core.cjs'),role={faceReferences:['主脸']};
   const make=opts=>core.buildShotPrompts({role,...opts})[0].prompt;
-  const shots=core.buildShotPrompts({role,count:2,kind:'outfit',userText:'第一张半身。第二张全身。'});
+  const shots=core.buildShotPrompts({role,count:2,kind:'outfit',rawPrompt:'第一张半身。第二张全身。',shotPlan:[{framing:'半身'},{framing:'全身'}]});
   assert.doesNotMatch(shots[0].prompt,/用足够的拍摄距离/);
   assert.match(shots[1].prompt,/用足够的拍摄距离/);
   assert.doesNotMatch(shots[1].prompt,/只补主参考图/);
@@ -64,10 +64,10 @@ test('全身只对本张生效，保留画风、远景、遮挡及无脸图的�
   assert.doesNotMatch(back,/面向镜头|正对镜头|放大人物/);
   for(const opts of [
     {kind:'outfit',rawPrompt:'半身穿搭'},{kind:'selfie',rawPrompt:'近景自拍'},
-    {kind:'outfit',userText:'不用拍全身',rawPrompt:'窗边的穿搭'}
+    {kind:'outfit',rawPrompt:'不用拍全身，窗边的穿搭'}
   ])assert.doesNotMatch(make(opts),/用足够的拍摄距离/);
   for(const opts of [
-    {rawPrompt:'全身照',role:{bodyReferences:['身材']}}, {rawPrompt:'全身照',userText:'不要人物'},
+    {rawPrompt:'全身照',role:{bodyReferences:['身材']}}, {rawPrompt:'全身照',noPerson:true},
     {rawPrompt:'全身照',kind:'edit',userImage:'原图'}, {rawPrompt:'拍一位陌生人的全身照',othersOnly:true}
   ])assert.doesNotMatch(make(opts),/严格保持参考图|身份复核/);
 });
@@ -153,13 +153,21 @@ test('完整旧框和可验证的 8000 字截断可重排，近似框和边界�
     }
   }
 });
-test('组合画风仅替换被指定的部分，保留多轴同句中的主体、其他要求和原换行',()=>{
+test('预设画风原样保留多行结构，不删减AI画面描述与分镜',()=>{
   const core=require('../lib/engine/photo-core.cjs');
   const stylePrompt='窗边硬光黑白保留毛孔\n二楼小书店';
-  const [a,b]=core.buildShotPrompts({count:2,stylePrompt,userText:'第一张请用自然光。第二张不要磨皮。'});
-  assert.ok(a.prompt.includes('窗边黑白保留毛孔\n二楼小书店'));
-  assert.ok(b.prompt.includes('窗边硬光黑白\n二楼小书店'));
-  for(const shot of [a,b])assert.doesNotMatch(shot.prompt,/严格保持|再次强调|身份复核/);
+  const [a,b]=core.buildShotPrompts({
+    count:2,stylePrompt,
+    rawPrompt:'窗边，使用黑白滤镜，自然光',
+    shotPlan:[{action:'拿起书，黑白滤镜'},{action:'翻页，黑白滤镜'}]
+  });
+  for(const shot of [a,b]){
+    assert.ok(shot.prompt.includes('默认画风与拍照质感：'+stylePrompt));
+    assert.ok(shot.prompt.includes('本次画面要求：窗边，使用黑白滤镜，自然光'));
+    assert.match(shot.prompt,/本次画面要求具有最高优先级/);
+    assert.doesNotMatch(shot.prompt,/严格保持|再次强调|身份复核/);
+  }
+  assert.deepEqual([a.spec,b.spec],[{action:'拿起书，黑白滤镜'},{action:'翻页，黑白滤镜'}]);
 });
 test('空位去重和重复来源仍保护必需图，满额不以首张挤掉用户图',()=>{
   const core=require('../lib/engine/photo-core.cjs');
@@ -169,48 +177,4 @@ test('空位去重和重复来源仍保护必需图，满额不以首张挤掉�
   assert.deepEqual(plan.requiredReferences,['a','b','c','原片','用户']);
   const duplicate=core.selectReferences(role,{sourceImage:'e',userImage:'g'});
   assert.deepEqual(duplicate.requiredReferences,['a','b','c','e','g']);
-});
-
-test('F-71 混写的否定短语随同被覆盖的维度移除，保留其他画面和换行',()=>{
-  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
-  const userText='拍两张自拍，第一张用硬光，第二张要彩色。';
-  for(const ban of ['不要','别','禁用','避免','不要再使用','禁止使用','不想要','别加','别开','请勿添加','不要套用']){
-    const [hard,color]=buildShotPrompts({
-      count:2,privateRequest:true,userText,stylePrompt:'窗边自然光'+ban+'黑白滤镜保留毛孔\n二楼小书店',
-      rawPrompt:'窗边，使用黑白滤镜',shotPlan:[{action:'拿起书，黑白滤镜'},{action:'翻页，黑白滤镜'}]
-    });
-    assert.ok(hard.prompt.includes('拍摄质感与画风：窗边'+ban+'黑白滤镜保留毛孔\n二楼小书店'),ban);
-    assert.ok(color.prompt.includes('拍摄质感与画风：窗边自然光保留毛孔\n二楼小书店'),ban);
-    assert.doesNotMatch(hard.prompt.replace(ban+'黑白滤镜',''),/黑白|滤镜/);
-    assert.doesNotMatch(color.prompt,/黑白|滤镜|不要|别|禁用/);
-    assert.deepEqual([hard.spec,color.spec],[{action:'拿起书'},{action:'翻页'}]);
-  }
-});
-
-test('F-71 模型补充与分镜区分画风的允许和禁止，否定不扩散到下一维度',()=>{
-  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
-  const shot=(stylePrompt,userText='拍张自拍')=>buildShotPrompts({
-    privateRequest:true,stylePrompt,userText,rawPrompt:'窗边，使用黑白滤镜，自然光',
-    shotPlan:[{action:'读书，黑白滤镜',angle:'自然光'}]
-  })[0];
-  const allowed=shot('自然光黑白滤镜');
-  assert.match(allowed.prompt,/具体画面（模型补充）：窗边，使用黑白滤镜，自然光/);
-  assert.equal(allowed.spec.action,'读书，黑白滤镜');
-  for(const denied of [shot('不要黑白滤镜自然光'),shot('自然光','拍张自拍，禁用黑白滤镜')]){
-    assert.match(denied.prompt,/具体画面（模型补充）：窗边，自然光/);
-    assert.deepEqual(denied.spec,{action:'读书',angle:'自然光'});
-  }
-});
-
-test('F-71 共享否定词只随被覆盖的对象迁移，保留模型同句中的动作',()=>{
-  const {buildShotPrompts}=require('../lib/engine/photo-core.cjs');
-  const [color,skin]=buildShotPrompts({
-    privateRequest:true,count:2,stylePrompt:'自然光、不要黑白滤镜和磨皮',
-    userText:'拍两张自拍，第一张彩色，第二张保留毛孔。',
-    rawPrompt:'站在窗边使用黑白滤镜',shotPlan:[{action:'倚着书架使用黑白滤镜'},{action:'翻页使用黑白滤镜'}]
-  });
-  assert.match(color.prompt,/拍摄质感与画风：自然光、不要磨皮\n/);
-  assert.match(skin.prompt,/拍摄质感与画风：自然光、不要黑白滤镜\n/);
-  for(const shot of [color,skin])assert.match(shot.prompt,/具体画面（模型补充）：站在窗边\n/);
-  assert.deepEqual([color.spec,skin.spec],[{action:'倚着书架'},{action:'翻页'}]);
 });

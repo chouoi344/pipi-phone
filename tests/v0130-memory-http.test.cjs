@@ -14,7 +14,13 @@ async function fixture(t){
 }
 test('archived mentions form the first cross-month paginated group; other months and active order remain available',async t=>{
   const f=await fixture(t),state=f.state();
-  for(const [id,date,mentioned,status]of [['jan','2026-01-02',300,'archived'],['mar','2026-03-02',200,'archived'],['nov','2026-11-02',0,'archived'],['oct','2026-10-02',0,'archived'],['active','2026-11-04',0,'active']])MS.upsertCard(f.dataDir,state,f.roleId,{id,content:'searchable '+id,createdAt:Date.parse(date),lastMentionedAt:mentioned,status},{skipMirrorSync:true});f.save(state);
+  // Keep the active control out of daily decay even if maintenance runs between page requests.
+  for(const [id,date,mentioned,status,importance] of [
+    ['jan','2026-01-02',300,'archived'],['mar','2026-03-02',200,'archived'],
+    ['nov','2026-11-02',0,'archived'],['oct','2026-10-02',0,'archived'],
+    ['active','2026-11-04',0,'active',1]
+  ])MS.upsertCard(f.dataDir,state,f.roleId,{id,content:'searchable '+id,createdAt:Date.parse(date),lastMentionedAt:mentioned,status,importance},{skipMirrorSync:true});
+  f.save(state);
   const get=query=>f.request('/api/engine/memory/state?roleId='+f.roleId+'&status=archived&'+query);
   const first=await get('group=month&limit=1');assert.equal(first.month,'recent');assert.deepEqual(first.months,[{month:'recent',count:2,label:'最近聊到过'},{month:'2026-11',count:1},{month:'2026-10',count:1}]);assert.deepEqual(first.cards.map(card=>card.id),['jan']);assert.equal(first.total,2);assert.equal(first.nextOffset,1);
   const second=await get('group=month&month=recent&limit=1&offset=1');assert.deepEqual(second.cards.map(card=>card.id),['mar']);assert.equal(second.nextOffset,null);

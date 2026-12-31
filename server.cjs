@@ -26,7 +26,7 @@ const Waterdrop=require('./lib/waterdrop-activation.cjs');
 const Moon=require('./lib/moon-activation.cjs');
 const Password=require('./lib/password-reset.cjs'),VERSION=require('./package.json').version;
 // Server-only releases keep the cache key shipped in the current web and Android UI.
-const ICON_VERSION='0.16.6';
+const ICON_VERSION='0.16.7';
 const MAX_BACKUP_BYTES=88*1024*1024;
 const zlib=require('node:zlib');
 const compressibleStatic=new Set(['.html','.js','.css','.svg','.webmanifest']);

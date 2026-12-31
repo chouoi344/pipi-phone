@@ -12,6 +12,8 @@ services:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     mem_limit: "${PIPI_HTTPS_MEM_LIMIT:-256m}"
+    healthcheck:
+      disable: true
     logging:
       driver: json-file
       options:

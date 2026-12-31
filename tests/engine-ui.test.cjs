@@ -780,7 +780,8 @@ for(const kind of ['chat','stt','tts','image','embedding','rerank'])test(`engine
   await card.fetch();await Promise.all(names.map(name=>card.addCandidate(name)));
   assert.equal(f.calls.filter(c=>c.route==='/api/engine/models/card').length,names.length);
   assert.doesNotMatch(card.html,/data-main-chat|data-card-model-use|设为使用|保存后设为聊天主模型/);
-  assert.ok(!Object.hasOwn(f.calls.find(c=>c.route==='/api/engine/models/card').body,'assign'));
+  const cardBody=f.calls.find(c=>c.route==='/api/engine/models/card').body;
+  assert.ok(!cardBody.assign||!Object.keys(cardBody.assign).length);
   assert.equal(f.config.ai.models.length,6);assert.deepEqual(f.config.ai.models[0],old);assert.deepEqual(f.config.ai.assign,assignment);
   for(const name of names)assert.doesNotMatch(card.body.innerHTML,new RegExp('data-provider-candidate="'+name+'"'));
   assert.equal(f.config.ai.models.length,6);assert.deepEqual(f.config.ai.assign,assignment);

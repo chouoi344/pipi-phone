@@ -921,8 +921,7 @@
         header.querySelector('[data-provider-menu]').setAttribute('aria-label',name+'更多操作');
       }
       if(control.name==='baseUrl'||control.name==='protocol')refreshPreview();
-      if(control.name==='baseUrl'||control.name==='clearKey'||control.name==='protocol'){draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();}
-      if(control.name==='key'&&draft.pending){draft.pending=null;draft.status='';fetchButton.disabled=false;fetchButton.textContent='获取模型列表';showStatus();}
+      if(control.name==='baseUrl'||control.name==='clearKey'||control.name==='protocol'||control.name==='key'){draft.catalog=null;results=new WeakMap();draft.pages.available=0;draft.status='';draft.pending=null;fetchButton.disabled=false;fetchButton.textContent='获取模型列表';paint(false);showStatus();}
       if(!draft.conflict){draft.error='';errorBox.hidden=true;}
     };
     fetchButton.onclick=async()=>{
@@ -1004,14 +1003,18 @@
         confirmKeyChange([source.name],draft.fields.key?.trim()?'确认使用本次密钥':'确认清除密钥',()=>{
           if(form.isConnected)autoSave(error.keyRevisions[source.id]);
         });
+      }else if(error.code==='STATION_PROBE_WARNING'&&form.isConnected&&typeof P().actionSheet==='function'){
+        P().actionSheet('暂时无法验证模型列表，是否仍要保存当前密钥？',[{label:'仍要保存此密钥',run:()=>{
+          if(form.isConnected)autoSave(undefined,true);
+        }}]);
       }
       error.message=draft.error;
       throw error;
     }
-    async function persist(source,updates=[],expectedModels=[],expectedKeyRevision=draft.source.keyRevision){
+    async function persist(source,updates=[],expectedModels=[],expectedKeyRevision=draft.source.keyRevision,allowUnverified=false){
       const previousCaption=ai().assign.caption;
-      const result=await updateModels('card',{source,kind:draft.kind,expectedExisting:!draft.isNew,
-        expectedBaseUrl:draft.source.baseUrl,expectedKeyRevision,updates,expectedModels}).catch(report);
+      const result=await updateModels('card',{source,kind:draft.kind,assign:{},expectedExisting:!draft.isNew,
+        expectedBaseUrl:draft.source.baseUrl,expectedKeyRevision,updates,expectedModels,...(allowUnverified?{allowUnverified:true}:{})}).catch(report);
       if(updates.length){
         const saved=new Map(result.state.settings.ai.models.map(model=>[model.id,model]));
         for(const [id] of updates)confirmedModels.set(id,saved.get(id)||null);
@@ -1026,9 +1029,9 @@
     // Keep upper inputs and focus intact. Only consume field versions included in this write.
     let revision=0,inFlight;
     const versions={},acknowledged={};
-    function flush(expectedKeyRevision){
+    function flush(expectedKeyRevision,allowUnverified=false){
       const id=draft.source.id;
-      if(inFlight?.revision===revision&&expectedKeyRevision===undefined)return inFlight.job;
+      if(inFlight?.revision===revision&&expectedKeyRevision===undefined&&!allowUnverified)return inFlight.job;
       if((!draftChanged(draft)&&!queues.has(id))||connectionIssue(draft))return queues.get(id);
       if(!Object.keys(draft.fields).length&&!draft.isNew)return queues.get(id);
       const fields={...draft.fields},snapshot={...versions};
@@ -1043,7 +1046,7 @@
         if(source.baseUrl!==undefined)source.baseUrl=source.baseUrl.trim();
         if(source.key?.trim()||source.clearKey||source.baseUrl!==undefined)checkKeySavingAvailable(saved);
         let result;
-        try{result=await persist(source,[],[],expectedKeyRevision);}
+        try{result=await persist(source,[],[],expectedKeyRevision,allowUnverified);}
         catch(error){
           if(saved){
             heading.textContent=saved.name;subtitle.textContent=saved.baseUrl;subtitle.hidden=false;
@@ -1064,10 +1067,17 @@
         }
         const current=sourceFor(id);
         draft.isNew=false;
+        const keyUpdated=Boolean(source.key?.trim()||source.clearKey);
+        if(keyUpdated)E().clearMetadata(id);
         for(const other of drafts.values())if(other.source.id===id){
           // A name-only save must not acknowledge another window's key rotation.
-          if(source.key?.trim()||source.clearKey||!saved||source.baseUrl!==undefined&&endpoint(source.baseUrl)!==endpoint(saved.baseUrl))other.source=current;
+          if(keyUpdated||!saved||source.baseUrl!==undefined&&endpoint(source.baseUrl)!==endpoint(saved.baseUrl))other.source=current;
           else other.source={...other.source,name:current.name,protocol:current.protocol,kind:current.kind,allowNoKey:current.allowNoKey,noKeyReady:current.noKeyReady,localAccessPending:current.localAccessPending};
+          if(keyUpdated){other.catalog=null;other.status='';other.pages.available=0;other.pending=null;}
+        }
+        if(keyUpdated&&source.id==='pipi'&&draft.kind==='chat'&&Array.isArray(result.chatChoices)){
+          draft.catalog=catalogFor('chat',result.chatChoices);
+          draft.status=`获取到 ${draft.catalog.length} 个模型`;
         }
         for(const name of Object.keys(fields)){
           acknowledged[name]=snapshot[name];
@@ -1086,7 +1096,7 @@
           options.hidden=!current.keySet;
           refreshPreview();
           showNote();
-          if(source.id==='pipi')paint();
+          if(keyUpdated||source.id==='pipi'){showStatus();paint();}
           syncInventory(document.querySelector('#view'));
         });
         if(result.autoChatId)finishChatSelection(result.autoChatId);
@@ -1098,8 +1108,8 @@
       return job;
     }
     draft.flush=flush;
-    function autoSave(expected){
-      return run(()=>flush(expected));
+    function autoSave(expected,allowUnverified=false){
+      return run(()=>flush(expected,allowUnverified));
     }
     const commitField=event=>{
       const name=event.target?.name;
@@ -1484,6 +1494,24 @@
         return;
       }
       const {unconfiguredGroups,purposeResults=[]}=result;
+      const updatedIds=new Set(groups.filter(({id})=>keys[id]).map(g=>g.id));
+      for(const other of drafts.values()){
+        const fresh=sourceFor(other.source.id);
+        if(!fresh)continue;
+        if(updatedIds.has(other.source.id)){
+          other.source=fresh;
+          delete other.fields.key;delete other.fields.clearKey;
+          other.needsKey=false;other.error='';other.conflict=false;other.pending=null;
+          E().clearMetadata(other.source.id);
+          if(other.kind==='chat'&&other.source.id==='pipi'&&Array.isArray(result.chatChoices)){
+            other.catalog=catalogFor('chat',result.chatChoices);
+            other.status=`获取到 ${other.catalog.length} 个模型`;
+            other.pages.available=0;
+          }else{
+            other.catalog=null;other.status='';other.pages.available=0;
+          }
+        }
+      }
       const missing=groups.filter(group=>unconfiguredGroups?.includes(group.id)).map(group=>group.label);
       const warnings=result.probeResults?.filter(item=>item.status==='warning').map(item=>item.message||item.label+'尚未验证，请稍后重试。')||[];
       const extra=(missing.length?' '+missing.join('、')+'有模型需要手动配置。':'')+

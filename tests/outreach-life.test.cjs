@@ -59,7 +59,7 @@ test('follow schedule uses global values when today has no plan',async()=>{
  assert.match(entry.instruction,/NO_ACTION/);
  assert.doesNotMatch(entry.instruction,/到了用户设置的联系时间/);
  assert(O.validate(s,'r',entry.outreach,NOW));
- assert(entry.instruction.includes('生活事实：{}'));
+ assert(!entry.instruction.includes('生活事实：'));
  assert.throws(()=>O.saveRoleSettings(s,'r',{mode:'invalid'}));
 });
 test('custom retains quiet, quotas and holds while mode changes invalidate pending messages',async()=>{for(const blocked of ['quiet','daily','unanswered','hold']){const s=fixture();delete s.engine.data.schedule.days.r;O.saveRoleSettings(s,'r',{mode:'custom'});if(blocked==='quiet')s.settings.modules.outreach={quietStart:'09:00',quietEnd:'11:00'};const rec=s.engine.data.outreach.records.r;if(blocked==='daily')rec.count=5;if(blocked==='unanswered')rec.unanswered=2;if(blocked==='hold')s.engine.data.outreach.holds={r:{createdAt:NOW,dueAt:NOW+MIN}};assert.equal(await start(s),undefined,blocked);}for(const mode of ['schedule','custom']){const s=fixture();O.saveRoleSettings(s,'r',{mode},NOW);s.engine.data.outreach.records.r.nextDueAt=NOW-1;const e=await start(s);assert(O.validate(s,'r',e.outreach,NOW));O.saveRoleSettings(s,'r',{mode:mode==='schedule'?'custom':'schedule'});assert.equal(O.validate(s,'r',e.outreach,NOW),false);}});

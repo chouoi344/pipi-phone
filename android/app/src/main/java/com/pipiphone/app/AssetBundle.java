@@ -276,7 +276,7 @@ final class AssetBundle {
             String queryVersion = uri.getQueryParameter("v");
             boolean immutable = !path.endsWith(".html") && !version.isEmpty()
                     && version.equals(queryVersion);
-            boolean versionedIcon = !immutable && "0.16.6".equals(queryVersion)
+            boolean versionedIcon = !immutable && "0.16.7".equals(queryVersion)
                     && (path.startsWith("/icons/ui/") || path.startsWith("/vendor/native-icons/"))
                     && path.endsWith(".svg");
             String cacheControl = localDocument ? "no-store"

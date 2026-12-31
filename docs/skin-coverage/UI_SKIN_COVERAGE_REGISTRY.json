@@ -134358,8 +134358,8 @@
     },
     {
       "file": "public/app.js",
-      "bytes": 402531,
-      "sha256": "8da1ef0de36efb2a6d52445f0a28d3ad837c2508e7252645e5d28fe0679e4e57",
+      "bytes": 409846,
+      "sha256": "4f349471624676960797b94021a0dd9a3eda8c96817685260e7e272abebca772",
       "records": 549
     },
     {
@@ -134448,8 +134448,8 @@
     },
     {
       "file": "public/connection-state.js",
-      "bytes": 15460,
-      "sha256": "c0c0a23b24f6531fa564f890911a52777c40bc23d862b85b13830dd7a042f466",
+      "bytes": 15853,
+      "sha256": "bf7956739c7be668891d43f9c0467473bef034ef39d5537f1de8bc6528d5ff7d",
       "records": 0
     },
     {
@@ -134491,7 +134491,7 @@
     {
       "file": "public/features.js",
       "bytes": 149880,
-      "sha256": "d805dead1af959754ef5e63beac906fddb9de78fb500480aca81221c96da353e",
+      "sha256": "71a51ede73092a6d40a8cb56570b158f71ff3d3582b18cd056ebfbccf746ecd7",
       "records": 386
     },
     {
@@ -134521,7 +134521,7 @@
     {
       "file": "public/index.html",
       "bytes": 8968,
-      "sha256": "af8becad83d9a1fedf0e3221d5635fc9a9df2cd9920cbf2cd30f779c40a75f6e",
+      "sha256": "0f2981bb8b97b0e04644593b0b239af10f6d94d279cce6cea977433145dca0bf",
       "records": 10
     },
     {
@@ -134557,7 +134557,7 @@
     {
       "file": "public/life-preview.html",
       "bytes": 3398,
-      "sha256": "dbff6d7f18b89803895a89df759b4fc2dc94f64d3765e43c60ad99afc8c2243a",
+      "sha256": "d3b6b6fab7f8119761eea2251f7ba7056bf35c1be0984bd9ed21153bba58e126",
       "records": 1
     },
     {
@@ -134610,8 +134610,8 @@
     },
     {
       "file": "public/model-settings.js",
-      "bytes": 106037,
-      "sha256": "d793cbf13b095727fafad188788994d198167fc1e5069907da7cdc091e32c3ad",
+      "bytes": 107702,
+      "sha256": "66fa9dd619271f6083cdd9e08403c981c5079623b31a52eca89791f4c4f6e676",
       "records": 171
     },
     {
@@ -134670,8 +134670,8 @@
     },
     {
       "file": "public/network-request.js",
-      "bytes": 9313,
-      "sha256": "d3c7ca4b0307e82f0c8e8ce6fa25986747391a15bf7bef1d011ea4439f3952ca",
+      "bytes": 9753,
+      "sha256": "28768d5619e62a63edbfcdcb7d6dac044e7449bce3d32e411aaa739859d2c8f5",
       "records": 0
     },
     {
@@ -134916,8 +134916,8 @@
     },
     {
       "file": "src/web/app/settings-pages.js",
-      "bytes": 83909,
-      "sha256": "e14dc286a863b11851658c3d76d6a81f9f9b99199b217d87f92f6a3a347dc8fa",
+      "bytes": 84117,
+      "sha256": "8f171625302c1ee802702edba55782084de0117c7bfe9868fb954ce0fe7a5661",
       "records": 349
     },
     {

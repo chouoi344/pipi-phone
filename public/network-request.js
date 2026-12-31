@@ -10,7 +10,7 @@
   }
   function policy(path,options={}){
     const route=String(path).split('?')[0];
-    if(options.wakeSync||route==='/api/sse/ping'||/^\/api\/sync\?since_seq=/.test(path))return {ms:4000,idle:false};
+    if(options.wakeSync||route==='/api/sse/ping'||/^\/api\/sync\?since_seq=/.test(path))return {ms:8000,idle:false};
     if(route==='/api/updates/check'||route==='/api/updates/install')return {ms:45000,idle:false};
     if(/^\/api\/(?:engine\/models\/(?:test|list|station)|engine\/voices|voice\/(?:speak|transcribe))$/.test(route)){
       const seconds=Number(options.timeoutSeconds??options.model?.timeoutSeconds);

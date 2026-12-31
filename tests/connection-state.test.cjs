@@ -19,7 +19,7 @@ const networkError=()=>new TypeError('Failed to fetch');
 test('an unanswered foreground status check yields to recovery without waiting the full 20s timeout',async()=>{
   const pending=deferred(),f=fixture(()=>pending.promise);
   const check=f.controller.hint('visible');
-  await f.c.advance(4000);
+  await f.c.advance(8000);
   assert.equal(f.calls[0].opts.signal.aborted,true);
   assert.equal((await check).error.code,'PROBE_TIMEOUT');
   pending.resolve(response());await flush();assert.equal(f.reachable.length,0);

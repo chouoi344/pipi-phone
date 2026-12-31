@@ -94,9 +94,9 @@ test('总结输入保留双方说过的话，省去协议记录，摘要边界�
   }
   f.config.maxContextTokens=700;
   f.opts.modelApi.resolve=(s,purpose)=>purpose==='compress'?{...f.config,maxContextTokens:128000}:f.config;
-  let summaryInput;
+  let summaryInput='';
   const previous=f.opts.modelApi.call;
-  f.opts.modelApi.call=async(s,r)=>{if(r.purpose==='compress'){summaryInput=JSON.stringify(r.messages);return {message:{content:'已经办好一件事'},model:f.config,modelId:f.config.id};}return previous(s,r);};
+  f.opts.modelApi.call=async(s,r)=>{if(r.purpose==='compress'){summaryInput+=JSON.stringify(r.messages);return {message:{content:'已经办好一件事'},model:f.config,modelId:f.config.id};}return previous(s,r);};
   await P.run({...f.opts,targetId:f.user('新问题').id});
   assert.ok(!summaryInput.includes('remember_action'));
   assert.ok(summaryInput.includes('已办好'));assert.ok(!summaryInput.includes('已完成的事'));

@@ -5,7 +5,7 @@
   const toastEl = document.getElementById('toast');
   // Native layout/interaction reference: alexiscn/WeChatSwift (MIT code).
   // UI icons use Lucide (ISC/MIT) in /icons/ui and WeUI Icon (MIT) / MDI (Apache-2.0) in /vendor/native-icons.
-  const iconVersion = '0.16.6';
+  const iconVersion = '0.16.7';
   const legacySkinLayout = /Android 10[; )].* Chrome\/74\./.test(globalThis.navigator?.userAgent||"");
   if(legacySkinLayout) document.documentElement.dataset.legacySkinLayout='true';
   const assetIcon = (name, color = false, cls = '') => color
@@ -4062,9 +4062,9 @@
   function paintConnectionMode(){
     const retrying=retryUntil>Date.now(),show=Boolean(state)&&!sessionWritable()&&!bootBlocked&&(localMode==='offline'||Boolean(bootProblem));
     const hint=globalThis.document?.getElementById?.('connection-hint');
-    const connecting=!bootProblem&&(localMode==='checking'||localMode==='suspect'||
-      localMode==='offline'&&typeof connection!=='undefined'&&connection.getState().probing||
-      localMode==='online'&&globalThis.window?.PipiEngine?.reconnecting?.());
+    const connecting=!bootProblem&&(localMode==='checking'||localMode==='suspect')||
+      (localMode==='offline'||Boolean(bootProblem))&&typeof connection!=='undefined'&&connection.getState().probing||
+      localMode==='online'&&globalThis.window?.PipiEngine?.reconnecting?.();
     if(hint)hint.hidden=show||bootBlocked||!connecting;
     const local=typeof isLocalMode==='function'&&isLocalMode();
     const description=local
@@ -4185,7 +4185,19 @@
         window.PipiPageState?.beginSession(scope);window.PipiSkins.configure(data.appearance);
       }
       if(data?.csrfToken)csrf=data.csrfToken;
-      if(reconnecting){const result=await api('/api/state');if(epoch!==authEpoch)return;receiveState(result.state||result);}
+      if(reconnecting){
+        let result;
+        try{result=await api('/api/state');}
+        catch(error){
+          const transient=!error?.stale&&!error?.status&&error?.name!=='AbortError'&&(error?.code==='NETWORK_ERROR'||error?.code==='NETWORK_TIMEOUT'||error?.name==='TypeError');
+          if(!transient||epoch!==authEpoch||boot.running||bootBlocked)throw error;
+          await new Promise(resolve=>setTimeout(resolve,500));
+          if(epoch!==authEpoch||boot.running||bootBlocked)return;
+          result=await api('/api/state');
+        }
+        if(epoch!==authEpoch)return;
+        receiveState(result.state||result);
+      }
       bootProblem='';reconnectStep=0;connection.setOnline('session-confirmed');window.PipiEngine?.start();
       // A cached page can finish boot offline. Resume its tap as soon as
       // the same session and its current friends are available again.
@@ -4424,7 +4436,7 @@
       const read=()=>api(path,undefined,'GET',status,{suppressFailure:true,...(status&&{signal})});
       try{return await read();}
       catch(error){
-        if(error.stale||error.status||error.name==='AbortError'||(error.code!=='NETWORK_ERROR'&&error.name!=='TypeError'))throw error;
+        if(error.stale||error.status||error.name==='AbortError'||(error.code!=='NETWORK_ERROR'&&error.code!=='NETWORK_TIMEOUT'&&error.name!=='TypeError'))throw error;
         if(epoch!==authEpoch||gate.cancelled||signal.aborted)return;
         await new Promise(resolve=>setTimeout(resolve,500));
         if(epoch!==authEpoch||gate.cancelled||signal.aborted)return;

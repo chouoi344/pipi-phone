@@ -157,8 +157,8 @@ for(const vision of [true,false])test('表情包的手写注释优先，不传�
   await f.run(f.user(image,{meta:{stickerId:id}},'image'));
   assert.deepEqual(f.requests.map(r=>r.purpose),['chat']);
   const prompt=JSON.stringify(f.requests[0].messages);
-  assert.match(prompt,/小猫说晚安.*困了.*准备睡觉/);
-  assert.doesNotMatch(prompt,/data:image|未标注/);
+  assert.match(prompt,/（表情包）小猫说晚安/);
+  assert.doesNotMatch(prompt,/标签：|场景：|data:image|未标注/);
 });
 
 for(const direct of [true,false])test('从媒体库读取无注释表情，识图端收到的是原图，主模型识图='+direct,async t=>{

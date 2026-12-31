@@ -433,13 +433,15 @@ test('第 5 站复审回归：否定情绪贴图可命中难过查询、不可�
     st.settings.ai.assign.embedding='emb-ok-m';
   });
   await R.executeTool('search_stickers',{query:'低落'},{...f.ctx(roleId),modelApi:{embed:spyEmbed}});
-  assert.ok(embedBatches.length>=2);
+  assert.ok(embedBatches.length>=1);
+  assert.ok(embedBatches[0].includes('低落'),'merged batch must include query');
   assert.ok(embedBatches[0].every(text=>text.length>0),'empty semanticDocument must not enter embed batch');
   const beforeDimChange=embedBatches.length;
   f.mutate(st=>{st.settings.ai.models.find(m=>m.id==='emb-ok-m').extraBody={dimensions:3};});
   const unitEmbed3=async(_s,inputs)=>{embedBatches.push(inputs);return inputs.map(()=>[1,0,0]);};
   await R.executeTool('search_stickers',{query:'低落'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
-  assert.ok(embedBatches.length>=beforeDimChange+2,'changing extraBody.dimensions must bust sticker vector cache');
+  assert.ok(embedBatches.length>=beforeDimChange+1,'changing extraBody.dimensions must bust sticker vector cache');
+  assert.ok(embedBatches[beforeDimChange].length>1,'dimension change must re-embed missing sticker docs with query');
   // Even with cosine similarity 1.0, polarity guard must block negated/opposed emotions symmetrically
   const semHappy=await R.executeTool('search_stickers',{query:'开心'},{...f.ctx(roleId),modelApi:{embed:unitEmbed3}});
   assert.equal(semHappy.stickers.some(x=>x.stickerId==='sad'),false);

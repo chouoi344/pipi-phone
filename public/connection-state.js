@@ -110,7 +110,7 @@
       let deadline;
       const startedAt=now();
       const wake=/^(?:visible|focus|pageshow|online|network-change|clock)$/.test(why);
-      const timeout=new Promise((_,reject)=>{deadline=setTimer(()=>{job.timeoutError=Object.assign(new Error('探测超时'),{name:'TimeoutError',code:'PROBE_TIMEOUT'});reject(job.timeoutError);job.controller.abort();},wake?4000:20000);});
+      const timeout=new Promise((_,reject)=>{deadline=setTimer(()=>{job.timeoutError=Object.assign(new Error('探测超时'),{name:'TimeoutError',code:'PROBE_TIMEOUT'});reject(job.timeoutError);job.controller.abort();},wake?8000:20000);});
       const race=promise=>Promise.race([promise,timeout,job.cancelled]);
       const fetchStatus=()=>race(Promise.resolve().then(()=>send('/api/status',{method:'GET',credentials:'same-origin',cache:'no-store',signal:job.controller.signal})));
       try{

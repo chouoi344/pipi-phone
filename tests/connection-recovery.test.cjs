@@ -154,7 +154,7 @@ test('T3 throttle waits for Retry-After without tearing down a live stream',asyn
   await c.advance(11999);assert.equal(peers.length,1);
   await c.advance(1);assert.equal(peers.length,2);
 });
-test('4s wake timeout, one slow-send probe, no write replay, T2/T4 silent waits and cancellation on account change',async()=>{
+test('8s wake timeout, one slow-send probe, no write replay, T2/T4 silent waits and cancellation on account change',async()=>{
   const c=clock(),calls=[],probes=[];
   const client=Network.create({setTimer:c.set,clearTimer:c.clear,XHR:null,fetch:async route=>{
     calls.push(route);
@@ -164,8 +164,9 @@ test('4s wake timeout, one slow-send probe, no write replay, T2/T4 silent waits 
   const sync=assert.rejects(client.request('/api/sync?since_seq=hang'),{code:'NETWORK_TIMEOUT'});
   const send=assert.rejects(client.request('/api/chat/send?hang',{onUnanswered:()=>probes.push(c.now())}),{code:'NETWORK_TIMEOUT'});
   await c.advance(3999);assert.equal(probes.length,0);
-  await c.advance(1);await sync;assert.equal(probes.length,1);
-  await c.advance(56000);await send;assert.equal(probes.length,1);assert.equal(calls.length,2);
+  await c.advance(1);assert.equal(probes.length,1);
+  await c.advance(4000);await sync;assert.equal(probes.length,1);
+  await c.advance(52000);await send;assert.equal(probes.length,1);assert.equal(calls.length,2);
   for(const route of ['/api/sync','/api/media/upload','/api/action']){
     const pending=client.request(route,{readAction:route==='/api/action'});
     await c.advance(route==='/api/action'?2249:1999);assert.equal(calls.filter(x=>x===route).length,1);

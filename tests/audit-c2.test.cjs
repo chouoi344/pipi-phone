@@ -77,8 +77,8 @@ test('C2 F-24 text, captions, nested forwards, voice, stickers and quotes use se
   const expected=['蓝风筝','挂图','纸船','开心','大笑','庆祝','挥手','干杯'];
   assert.deepEqual(lookup(nested),expected.sort());
   const model=Pipeline.render(s,nested,false).content;
-  for(const word of expected)assert.ok(model.includes(word),word);
-  assert.doesNotMatch(model,/media|base64|secret|过时转述|转发标题/);
+  for(const word of ['蓝风筝','挂图','纸船','开心'])assert.ok(model.includes(word),word);
+  assert.doesNotMatch(model,/标签：|场景：|图中文字：|media|base64|secret|过时转述|转发标题/);
   const reply=quote=>({type:'text',content:'手写',meta:{quote}});
   assert.deepEqual(lookup(reply({type:'image',image,content:'[图片]',caption:'蓝风筝'})),['手写','蓝风筝'].sort());
   assert.deepEqual(lookup(reply({type:'voice',content:'[语音]',transcript:'纸船'})),['手写','纸船'].sort());

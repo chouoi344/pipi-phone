@@ -6,7 +6,8 @@ const fs=require('node:fs/promises');
 const os=require('node:os');
 const path=require('node:path');
 const sharp=require('sharp');
-const {chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright');
+let chromium=null;
+try{({chromium}=require(process.env.PIPI_PLAYWRIGHT_MODULE||'playwright'));}catch{}
 
 const S=require('../lib/state.cjs');
 const R=require('../lib/engine/registry.cjs');
@@ -144,7 +145,7 @@ test('send_photo attaches server-generated WebP meta.thumb to delivered chat ima
   }
 });
 
-test('browser chat bubble uses server thumbnail without fetching raw PNG, lightbox previews immediately and reveals decoded original',{timeout:30000},async()=>{
+test('browser chat bubble uses server thumbnail without fetching raw PNG, lightbox previews immediately and reveals decoded original',{skip:!chromium,timeout:30000},async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pipi-photo-browser-'));
   let app,browser,context,releaseOriginal=()=>{};
   try{

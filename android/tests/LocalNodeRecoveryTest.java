@@ -59,10 +59,10 @@ public final class LocalNodeRecoveryTest {
             waitFor(()->checkpointHits.get()==1,2000,"coalesced checkpoint executes once");
             Thread.sleep(100);
             check(checkpointHits.get()==1,"duplicate queued checkpoints were dropped");
-            check(LocalWakeAlarm.applied>=1 && LocalWakeAlarm.lastJson.contains("123456"),"checkpoint forwards nextAlarmAt to LocalWakeAlarm");
+            waitFor(()->LocalWakeAlarm.applied>=1 && LocalWakeAlarm.lastJson!=null && LocalWakeAlarm.lastJson.contains("123456"),2000,"checkpoint forwards nextAlarmAt to LocalWakeAlarm");
             check(LocalNodeServer.wakeBlocking(context,4000),"wakeBlocking succeeds");
             check(wakeQuery.get().contains("force=1") && wakeQuery.get().contains("waitMs=4000"),"wakeBlocking passes waitMs query");
-            check(LocalWakeAlarm.lastJson.contains("234567"),"wakeBlocking forwards nextAlarmAt to LocalWakeAlarm");
+            waitFor(()->LocalWakeAlarm.lastJson!=null && LocalWakeAlarm.lastJson.contains("234567"),2000,"wakeBlocking forwards nextAlarmAt to LocalWakeAlarm");
             LocalNodeServer.trimMemory(context);LocalNodeServer.trimMemory(context);
             waitFor(()->trimHits.get()==1,2000,"coalesced trimMemory executes once");
             Object old=field("current");NodeRuntime oldRuntime=NodeRuntime.all.get(0);

@@ -149,8 +149,12 @@ test('runtime.nextLocalWake distinguishes exact reminders, inexact outreach, del
 
 test('local HTTP endpoints /__local/checkpoint, /__local/wake?waitMs=..., and /__local/trim work as contracted', async t => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pipi-step5-local-'));
+  const phoneDir = path.join(dataDir, 'phone-assets');
+  fs.mkdirSync(phoneDir, { recursive: true });
+  fs.writeFileSync(path.join(phoneDir, 'index.html'), '<!doctype html><html></html>');
+  fs.writeFileSync(path.join(phoneDir, 'bundle.json'), JSON.stringify({ assets: { '/index.html': 'test-v1' }, sha256: 'test' }));
   const secret = 'a'.repeat(64);
-  const app = createApp({ localMode: true, localGateSecret: secret, dataDir, publicDir: path.join(root, 'android/app/src/main/assets/phone'), host: '127.0.0.1', port: 0 });
+  const app = createApp({ localMode: true, localGateSecret: secret, dataDir, publicDir: phoneDir, host: '127.0.0.1', port: 0 });
   t.after(async () => { await app.close(); fs.rmSync(dataDir, { recursive: true, force: true }); });
   await app.listen();
   const base = 'http://127.0.0.1:' + app.server.address().port;

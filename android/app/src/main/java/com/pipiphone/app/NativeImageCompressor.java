@@ -17,6 +17,7 @@ import java.util.UUID;
 final class NativeImageCompressor {
     private static final int MAX_EDGE=4096;
     private static final long MAX_INPUT=64L*1024*1024;
+    private static final String READ_FAIL_MSG="无法读取这张图片，请换一张图片或截图后再试";
     static final class Result {
         final Uri uri;
         final int width,height;
@@ -47,24 +48,67 @@ final class NativeImageCompressor {
             BitmapFactory.Options bounds=bounds(context,uri);
             return new Result(uri,bounds.outWidth,bounds.outHeight,header[0]=='G'?"image/gif":"image/webp",true);
         }
-        Bitmap bitmap=Build.VERSION.SDK_INT>=28?Api28.decode(context,uri):decodeLegacy(context,uri);
+        File staged=stageInput(context,uri);
         try{
-            if(blackFrame(bitmap))throw new IOException("这张照片解码后全黑，请换一张图片再试");
-            boolean alpha=bitmap.hasAlpha()||length>=4&&header[0]==(byte)137&&header[1]=='P'&&header[2]=='N'&&header[3]=='G';String extension=alpha?".png":".jpg",name=UUID.randomUUID()+extension;
-            File target=new File(PickedImageProvider.directory(context),name),temporary=new File(target.getParentFile(),name+".tmp");
+            Bitmap bitmap=decodeStatic(staged);
             try{
-                try(FileOutputStream output=new FileOutputStream(temporary)){
-                    if(!bitmap.compress(alpha?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,96,output))throw new IOException("图片处理失败");
+                if(bitmap==null)throw new IOException(READ_FAIL_MSG);
+                if(blackFrame(bitmap))throw new IOException("这张照片解码后全黑，请换一张图片再试");
+                boolean alpha=bitmap.hasAlpha()||length>=4&&header[0]==(byte)137&&header[1]=='P'&&header[2]=='N'&&header[3]=='G';String extension=alpha?".png":".jpg",name=UUID.randomUUID()+extension;
+                File target=new File(PickedImageProvider.directory(context),name),temporary=new File(target.getParentFile(),name+".tmp");
+                try{
+                    try(FileOutputStream output=new FileOutputStream(temporary)){
+                        if(!bitmap.compress(alpha?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,96,output))throw new IOException("图片处理失败");
+                    }
+                    if(!temporary.renameTo(target))throw new IOException("无法保存处理后的图片");
+                    return new Result(PickedImageProvider.uriFor(context,name),bitmap.getWidth(),bitmap.getHeight(),alpha?"image/png":"image/jpeg",false);
+                }finally{if(temporary.exists()&&!temporary.delete())throw new IOException("无法清理图片临时文件");}
+            }finally{if(bitmap!=null)bitmap.recycle();}
+        }finally{if(staged.exists())staged.delete();}
+    }
+    private static File stageInput(Context context,Uri uri) throws IOException {
+        // Copy non-seekable ContentResolver/cloud picker streams to a local temp file first
+        // so ImageDecoder and BitmapFactory both operate on a stable, seekable source.
+        File temporary=File.createTempFile("pipi-img-",".tmp",context.getCacheDir());
+        boolean complete=false;
+        try{
+            long total=0;
+            try(InputStream source=input(context,uri);FileOutputStream output=new FileOutputStream(temporary)){
+                byte[] buffer=new byte[16384];int n;
+                while((n=source.read(buffer))!=-1){
+                    total+=n;
+                    if(total>MAX_INPUT)throw new IOException("图片不能超过 64 MB");
+                    output.write(buffer,0,n);
                 }
-                if(!temporary.renameTo(target))throw new IOException("无法保存处理后的图片");
-                return new Result(PickedImageProvider.uriFor(context,name),bitmap.getWidth(),bitmap.getHeight(),alpha?"image/png":"image/jpeg",false);
-            }finally{if(temporary.exists()&&!temporary.delete())throw new IOException("无法清理图片临时文件");}
-        }finally{bitmap.recycle();}
+            }
+            if(total<=0)throw new IOException("所选图片内容为空，请重新选择");
+            complete=true;
+            return temporary;
+        }finally{if(!complete&&temporary.exists())temporary.delete();}
+    }
+    private static Bitmap decodeStatic(File file) throws IOException {
+        if(Build.VERSION.SDK_INT>=28){
+            Bitmap decoded=null;
+            try{
+                decoded=Api28.decode(file);
+                if(decoded!=null&&!blackFrame(decoded))return decoded;
+            }catch(IOException|RuntimeException ignored){
+                // Fall back to BitmapFactory below for streams ImageDecoder rejects.
+            }
+            if(decoded!=null)decoded.recycle();
+        }
+        return decodeLegacy(file);
     }
     private static BitmapFactory.Options bounds(Context context,Uri uri) throws IOException {
         BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
         try(InputStream stream=input(context,uri)){BitmapFactory.decodeStream(stream,null,options);}
         if(options.outWidth<=0||options.outHeight<=0)throw new IOException("系统无法读取这张图片，请换成 PNG、JPG 或 WebP");
+        return options;
+    }
+    private static BitmapFactory.Options bounds(File file) throws IOException {
+        BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(),options);
+        if(options.outWidth<=0||options.outHeight<=0)throw new IOException(READ_FAIL_MSG);
         return options;
     }
     private static float ratio(int width,int height) {
@@ -73,16 +117,15 @@ final class NativeImageCompressor {
         long pixels=Math.min(16_000_000L,Runtime.getRuntime().maxMemory()/24);
         return (float)Math.min(1,Math.min((double)MAX_EDGE/Math.max(width,height),Math.sqrt((double)pixels/((long)width*height))));
     }
-    private static Bitmap decodeLegacy(Context context,Uri uri) throws IOException {
-        BitmapFactory.Options bounds=bounds(context,uri),options=new BitmapFactory.Options();
+    private static Bitmap decodeLegacy(File file) throws IOException {
+        BitmapFactory.Options bounds=bounds(file),options=new BitmapFactory.Options();
         float ratio=ratio(bounds.outWidth,bounds.outHeight);int width=Math.max(1,Math.round(bounds.outWidth*ratio)),height=Math.max(1,Math.round(bounds.outHeight*ratio));
         options.inPreferredConfig=Bitmap.Config.ARGB_8888;options.inSampleSize=1;
         while(bounds.outWidth/options.inSampleSize>width||bounds.outHeight/options.inSampleSize>height)options.inSampleSize*=2;
-        Bitmap bitmap;
-        try(InputStream stream=input(context,uri)){bitmap=BitmapFactory.decodeStream(stream,null,options);}
-        if(bitmap==null)throw new IOException("系统无法读取这张图片，请换成 PNG、JPG 或 WebP");
+        Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath(),options);
+        if(bitmap==null)throw new IOException(READ_FAIL_MSG);
         try{
-            int orientation="image/jpeg".equals(bounds.outMimeType)?orientation(context,uri):ExifInterface.ORIENTATION_NORMAL;
+            int orientation="image/jpeg".equals(bounds.outMimeType)?orientation(file):ExifInterface.ORIENTATION_NORMAL;
             Matrix matrix=new Matrix();
             switch(orientation){
                 case ExifInterface.ORIENTATION_FLIP_HORIZONTAL:matrix.setScale(-1,1);break;
@@ -97,16 +140,8 @@ final class NativeImageCompressor {
             Bitmap rotated=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);if(rotated!=bitmap)bitmap.recycle();return rotated;
         }catch(IOException|RuntimeException failure){bitmap.recycle();throw failure;}
     }
-    private static int orientation(Context context,Uri uri) throws IOException {
-        if(Build.VERSION.SDK_INT>=24)return Api24.orientation(context,uri);
-        File temporary=File.createTempFile("pipi-exif-",".jpg",context.getCacheDir());
-        try{
-            try(InputStream source=input(context,uri);FileOutputStream output=new FileOutputStream(temporary)){
-                byte[] buffer=new byte[8192];long total=0;int n;
-                while((n=source.read(buffer))!=-1){total+=n;if(total>MAX_INPUT)throw new IOException("图片不能超过 64 MB");output.write(buffer,0,n);}
-            }
-            return new ExifInterface(temporary.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);
-        }finally{if(temporary.exists()&&!temporary.delete())throw new IOException("无法清理图片方向临时文件");}
+    private static int orientation(File file) throws IOException {
+        return new ExifInterface(file.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);
     }
     static boolean blackFrame(Bitmap bitmap){
         boolean opaque=false;
@@ -117,17 +152,12 @@ final class NativeImageCompressor {
         }
         return opaque;
     }
-    @android.annotation.TargetApi(24)
-    private static final class Api24 {
-        static int orientation(Context context,Uri uri) throws IOException {
-            try(InputStream stream=input(context,uri)){return new ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);}
-        }
-    }
     @android.annotation.TargetApi(28)
     private static final class Api28 {
-        static Bitmap decode(Context context,Uri uri) throws IOException {
-            return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.getContentResolver(),uri),(decoder,info,source)->{
+        static Bitmap decode(File file) throws IOException {
+            return android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file),(decoder,info,source)->{
                 decoder.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+                decoder.setOnPartialImageListener(error->error.getError()==android.graphics.ImageDecoder.DecodeException.SOURCE_INCOMPLETE);
                 int width=info.getSize().getWidth(),height=info.getSize().getHeight();float scale=ratio(width,height);
                 if(scale<1)decoder.setTargetSize(Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale)));
             });

@@ -5,7 +5,7 @@
 **专属自托管 AI 角色陪伴小手机 —— 贴近日常聊天软件的自然交互，支持聊天、语音、自拍生图、朋友圈、日程与长期共同记忆。**
 
 [![网页版本](https://img.shields.io/badge/网页版本-v0.16.7-07C160?style=flat-square)](https://github.com/chouoi344/pipi-phone/releases/latest)
-[![安卓版本](https://img.shields.io/badge/安卓_App-0.1.36_%2838%29-3DDC84?style=flat-square)](https://github.com/chouoi344/pipi-phone/releases/latest)
+[![安卓版本](https://img.shields.io/badge/安卓_App-0.1.37_%2839%29-3DDC84?style=flat-square)](https://github.com/chouoi344/pipi-phone/releases/latest)
 [![运行环境](https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square)](#快速开始)
 [![开源协议](https://img.shields.io/badge/License-AGPL--3.0--only-blue?style=flat-square)](LICENSE)
 
@@ -108,8 +108,9 @@ node server.cjs
 
 ## 最新动态与数据须知
 
-**v0.16.7 / 安卓 0.1.36（安装编号 38）**
+**v0.16.7 / 安卓 0.1.37（安装编号 39）**
 
+- 安卓 0.1.37 热修复相册选图时提示「处理图片失败：Input was incomplete.」的问题：先将选中图片落地本机临时缓存，开启残缺图容错，失败时自动改用旧版解码器重试，并以清晰中文提示异常。
 - 修复表情包内部描述与原始数据外壳外泄，聊天不再出现标签、场景或协议外壳字样。
 - 修复服务商面板配置无效与改密钥后列表未及时刷新，放宽唤醒同步超时并增加瞬时重试，减少「服务器无响应」误报。
 - 支持表情包一趟发完并合并冷启动匹配请求；保留原有聊天手感，默认关闭流式输出。详见[更新记录](CHANGELOG.md)。
